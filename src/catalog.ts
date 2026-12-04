@@ -1,7 +1,7 @@
 import { markInstallSurfaceReady } from './pwa';
 
 type GameMenuItem = {
-  id: 'hall' | 'living-world' | 'presidents-shoes' | 'shooters-trigger' | 'wardrobe' | 'sri-lanka-league' | 'ggl-space';
+  id: 'hall' | 'living-world' | 'presidents-shoes' | 'shooters-trigger' | 'wardrobe' | 'sri-lanka-league' | 'ggl-space' | 'big-brothers-racing';
   title: string;
   description: string;
   status: 'PLAY NOW' | 'IN DEVELOPMENT';
@@ -9,6 +9,7 @@ type GameMenuItem = {
 };
 
 const games: GameMenuItem[] = [
+  { id: 'big-brothers-racing', title: 'BIG BROTHERS RACING', description: 'The original 500 m driving warm-up. Steer, brake, accelerate and use NOS.', status: 'PLAY NOW', playable: true },
   { id: 'hall', title: 'HALL', description: 'The Admin Hub Games world. Explore, read, leave something behind and return.', status: 'PLAY NOW', playable: true },
   { id: 'sri-lanka-league', title: 'SRI LANKA LEAGUE', description: 'A Botswana street-football challenge. Move, sprint, kick and score three goals to win.', status: 'PLAY NOW', playable: true },
   { id: 'living-world', title: 'PAWS WORLD', description: 'Name your own dog, explore the open range, care for your companion and guide sheep and goats into the safe pen.', status: 'PLAY NOW', playable: true },
