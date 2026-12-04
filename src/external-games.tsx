@@ -1,5 +1,4 @@
 import { createRoot, type Root } from "react-dom/client";
-import { useEffect } from "react";
 import GGLSpaceGame from "./external/ggl-space/GGLSpaceGame";
 import RacingHub from "./external/big-brothers/RacingHub";
 import "./external-games.css";
@@ -7,8 +6,7 @@ type ExternalGameId = "ggl-space" | "big-brothers-racing";
 let activeRoot: Root | null = null;
 let activeHost: HTMLElement | null = null;
 function GameSurface({ gameId }: { gameId: ExternalGameId }) {
- useEffect(() => { const back=()=>window.dispatchEvent(new CustomEvent("ahg-external-back")); window.addEventListener("ahg-external-back",back); return()=>window.removeEventListener("ahg-external-back",back); },[]);
- return <div className="ahg-external-content">{gameId==="ggl-space"?<GGLSpaceGame embedded/>:<RacingHub/>}</div>;
+ return <div className="ahg-external-content">{gameId==="ggl-space"?<GGLSpaceGame embedded/>:<RacingHub embedded/>}</div>;
 }
 export function launchExternalGame(gameId:ExternalGameId,onBack:()=>void){
  activeRoot?.unmount(); activeHost?.remove();
