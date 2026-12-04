@@ -443,7 +443,6 @@ export function advanceSpaceWorld(state: SpaceState, elapsedWorldMinutes: number
       }
     }
     if (state.worldTimeMinutes - colony.lastContactWorldMinutes > 3 * 1440) colony.trustWithHaven = Math.max(0, colony.trustWithHaven - hours * .025);
-    const residents = (state.population?.people || []).filter(person => person.alive && person.location === ("planet:" + planet.name));
     const motivationNames: Record<string, [string,string]> = {
       exploration: ["Exploration Circle","Map and study the unknown"],
       refuge: ["Safety Coalition","Protect people and preserve reserves"],
