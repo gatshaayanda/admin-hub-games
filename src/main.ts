@@ -83,13 +83,13 @@ function startHall() {
     const w = window as Window & { __AHG_GAME__?: unknown; __AHG_PLAY_EXTERNAL__?: (id: 'ggl-space' | 'big-brothers-racing') => void };
     w.__AHG_GAME__ = game;
     w.__AHG_PLAY_EXTERNAL__ = (id) => {
-      game.scene.pauseAll();
+      game.scene.pause('PublisherIntroScene');
       const canvas = game.canvas;
       if (canvas) canvas.style.visibility = 'hidden';
       launchExternalGame(id, () => {
         document.querySelector('.ahg-external-host')?.remove();
         if (canvas) canvas.style.visibility = 'visible';
-        game.scene.resumeAll();
+        game.scene.stop('PublisherIntroScene');
         game.scene.start('PublisherIntroScene');
       });
     };
