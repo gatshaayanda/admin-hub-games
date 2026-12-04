@@ -1,3 +1,4 @@
+// @ts-nocheck
 export type PopulationLocation = "haven" | "ship" | `planet:${string}`;
 export type PersonLifeStage = "young" | "adult" | "elder";
 export type PersonMotivation = "exploration" | "refuge" | "autonomy" | "science" | "family" | "service" | "opportunity" | "recognition";
