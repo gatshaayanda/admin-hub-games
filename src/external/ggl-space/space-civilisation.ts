@@ -409,6 +409,7 @@ export function advanceSpaceWorld(state: SpaceState, elapsedWorldMinutes: number
     colony.autonomy = Math.min(100, colony.autonomy + hours * (colony.operators * .08 + (ecology?.manufacturedModules || 0) * .02));
     // Local industry is independent of the player: skills and usable resources,
     // not a random roll, determine whether settlements can develop robotics.
+    const residents = (state.population?.people || []).filter(person => person.alive && person.location === ("planet:" + planet.name));
     const engineering = residents.length ? residents.reduce((sum, person) => sum + person.skills.engineering, 0) / residents.length : 0;
     const research = residents.length ? residents.reduce((sum, person) => sum + person.skills.science, 0) / residents.length : 0;
     colony.roboticsKnowledge = Math.min(100, (colony.roboticsKnowledge || 0) + hours * (engineering * .0007 + research * .00035) * (ecology && ecology.resourceStock > 0 ? 1 : .25));
