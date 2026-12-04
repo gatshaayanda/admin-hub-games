@@ -147,7 +147,7 @@ export function readColonySituation(state: SpaceState): ColonySituation | null {
         ? "Maintenance load has reached " + Math.round(ecology.maintenanceLoad) + "%. Local operators need materials and time before further expansion."
         : "Residents are developing their own priorities, customs and production focus. A visit can strengthen the relationship with Haven.";
     return { world, title, detail, need: weakest.key, urgency, identity: colony.collectiveIdentity || "A new frontier community", production: colony.productionFocus || "Local production and repair", customs: colony.customs || [] };
-  }).filter((item): item is ColonySituation => Boolean(item));
+  }).filter((item) => item !== null);
   return candidates.sort((a,b) => b.urgency - a.urgency)[0] || null;
 }
 export type ColonyConversationResult = { ok: boolean; message: string };
