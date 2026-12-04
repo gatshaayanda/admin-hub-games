@@ -94,11 +94,11 @@ export function createPopulationState(seed = 0x47474c, population = 60, worldMin
     person.needs.autonomy = clamp(person.needs.autonomy + axes.autonomy * 2 / average);
     if (unit(seed, Number(person.id.slice(-3)), 42) < .36) {
       const tendencies: Array<{ score: number; motivation: PersonMotivation }> = [
-        { score: axes.solidarity, motivation: unit(seed, Number(person.id.slice(-3)), 43) > .5 ? "family" : "service" },
+        { score: axes.solidarity, motivation: unit(seed, Number(person.id.slice(-3)), 43) > .5 ? "family" as PersonMotivation : "service" as PersonMotivation },
         { score: axes.autonomy, motivation: "autonomy" },
         { score: axes.hierarchy, motivation: "recognition" },
         { score: axes.extraction, motivation: "opportunity" },
-        { score: axes.knowledge, motivation: unit(seed, Number(person.id.slice(-3)), 44) > .5 ? "science" : "exploration" },
+        { score: axes.knowledge, motivation: unit(seed, Number(person.id.slice(-3)), 44) > .5 ? "science" as PersonMotivation : "exploration" as PersonMotivation },
         { score: axes.trauma, motivation: "refuge" },
       ].sort((a,b) => b.score - a.score);
       if (tendencies[0].score > 0) person.motivation = tendencies[0].motivation;
