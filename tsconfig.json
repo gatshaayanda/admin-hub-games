@@ -27,5 +27,10 @@
   },
   "include": [
     "src"
+  ],
+  "exclude": [
+    "src/external/big-brothers/racing-3d-scene.tsx",
+    "src/external/big-brothers/racing-track.ts",
+    "src/external/big-brothers/racing-warmup.tsx"
   ]
 }
