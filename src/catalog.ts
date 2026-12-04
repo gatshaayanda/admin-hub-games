@@ -1,7 +1,7 @@
 import { markInstallSurfaceReady } from './pwa';
 
 type GameMenuItem = {
-  id: 'hall' | 'living-world' | 'presidents-shoes' | 'shooters-trigger' | 'wardrobe' | 'sri-lanka-league';
+  id: 'hall' | 'living-world' | 'presidents-shoes' | 'shooters-trigger' | 'wardrobe' | 'sri-lanka-league' | 'ggl-space' | 'big-brothers-racing';
   title: string;
   description: string;
   status: 'PLAY NOW' | 'IN DEVELOPMENT';
@@ -9,6 +9,8 @@ type GameMenuItem = {
 };
 
 const games: GameMenuItem[] = [
+  { id: 'ggl-space', title: 'GGL SPACE', description: 'Take the helm, fly between worlds, discover the 20-world system and build a civilisation.', status: 'PLAY NOW', playable: true },
+  { id: 'big-brothers-racing', title: 'BIG BROTHERS RACING', description: 'The original 500 m driving warm-up. Steer, brake, accelerate and use NOS.', status: 'PLAY NOW', playable: true },
   {
     id: 'hall',
     title: 'HALL',
@@ -97,7 +99,7 @@ export function renderCatalog(onPlay: (gameId: GameMenuItem['id']) => void) {
 
       <footer class="game-menu-footer">
         <span>ADMIN HUB × PHASER</span>
-        <span>4 PLAY NOW · 2 IN DEVELOPMENT</span>
+        <span>6 PLAY NOW · 2 IN DEVELOPMENT</span>
       </footer>
     </main>
   `);

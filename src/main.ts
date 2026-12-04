@@ -1,5 +1,6 @@
 import './style.css';
 import './mobile-controls';
+import { closeExternalGame, launchExternalGame } from './external-games';
 function startHall() {
   const boot = async () => {
     const [
@@ -79,7 +80,19 @@ function startHall() {
     };
 
     const game = new Phaser.Game(config);
-    (window as Window & { __AHG_GAME__?: unknown }).__AHG_GAME__ = game;
+    const w = window as Window & { __AHG_GAME__?: unknown; __AHG_PLAY_EXTERNAL__?: (id: 'ggl-space' | 'big-brothers-racing') => void };
+    w.__AHG_GAME__ = game;
+    w.__AHG_PLAY_EXTERNAL__ = (id) => {
+      game.scene.pause('PublisherIntroScene');
+      const canvas = game.canvas;
+      if (canvas) canvas.style.visibility = 'hidden';
+      launchExternalGame(id, () => {
+        closeExternalGame();
+        if (canvas) canvas.style.visibility = 'visible';
+        game.scene.stop('PublisherIntroScene');
+        game.scene.start('PublisherIntroScene');
+      });
+    };
   };
 
   void boot().catch(() => {
