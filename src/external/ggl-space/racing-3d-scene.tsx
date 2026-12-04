@@ -4,7 +4,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import * as THREE from "three";
 import { getFirstFootholdCue, habitatStage, recordSpaceChronicle, WORLD_PLANETS } from "./space-civilisation";
 import { SURVEY_WORLDS } from "./space-universe";
-import type { Controls, Phase, Race, SpaceState } from "./racing-warmup";
+import type { Controls, Phase, Race, SpaceState } from "./GGLSpaceGame";
 
 type Props = { raceRef: RefObject<Race>; controlsRef: RefObject<Controls>; phaseRef: RefObject<Phase>; spaceStateRef: RefObject<SpaceState> };
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
