@@ -1,6 +1,6 @@
 import './style.css';
 import './mobile-controls';
-import { launchExternalGame } from './external-games';
+import { closeExternalGame, launchExternalGame } from './external-games';
 function startHall() {
   const boot = async () => {
     const [
@@ -87,7 +87,7 @@ function startHall() {
       const canvas = game.canvas;
       if (canvas) canvas.style.visibility = 'hidden';
       launchExternalGame(id, () => {
-        document.querySelector('.ahg-external-host')?.remove();
+        closeExternalGame();
         if (canvas) canvas.style.visibility = 'visible';
         game.scene.stop('PublisherIntroScene');
         game.scene.start('PublisherIntroScene');
