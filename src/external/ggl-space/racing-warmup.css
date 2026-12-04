@@ -1,0 +1,1439 @@
+.race-hub{min-height:100vh;background:#f7f8f3;color:#172820}.warmup-intro{max-width:980px!important;padding-bottom:22px!important}.warmup-intro h1{font:700 clamp(42px,7vw,76px)/.98 "Space Grotesk",system-ui,sans-serif;letter-spacing:-.055em;margin:14px 0}.warmup-intro>p:not(.big-brothers-eyebrow){max-width:720px;color:#5f6c61;line-height:1.7}.warmup-boundary{margin-top:18px;padding:12px 15px;border-left:4px solid #9fc957;background:#edf3e5;border-radius:0 8px 8px 0;font-size:13px}.warmup-game{max-width:980px!important;padding-top:12px!important}.warmup-hud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}.warmup-hud>div{display:grid;gap:5px;padding:13px 15px;background:#fff;border:1px solid #dce3d7;border-radius:9px}.warmup-hud span{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#657264;font-weight:700}.warmup-hud strong{font:700 clamp(20px,3vw,28px)/1.1 "Space Grotesk",system-ui,sans-serif}.warmup-hud small{font:600 11px system-ui;color:#687568}.warmup-canvas-wrap{position:relative;height:clamp(380px,65vw,560px);overflow:hidden;border:1px solid #cfd8c9;border-radius:12px;background:#8aa96d;box-shadow:0 16px 35px #1a2a2012}.warmup-canvas-wrap canvas{display:block;width:100%;height:100%;touch-action:pan-y}.warmup-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:9px;text-align:center;padding:22px;background:#172820a8;color:#fff;backdrop-filter:blur(3px)}.warmup-overlay>span{font-size:10px;letter-spacing:.18em;font-weight:800;color:#c6f36b}.warmup-overlay strong{font:700 clamp(28px,5vw,42px)/1.1 "Space Grotesk",system-ui,sans-serif}.warmup-overlay p{max-width:440px;margin:0;color:#e3e9df;font-size:13px;line-height:1.6}.warmup-controls{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:14px}.warmup-steering,.warmup-actions{display:flex;gap:9px;flex-wrap:wrap}.warmup-steering button{min-width:92px;min-height:48px;border:1px solid #ccd6c8;border-radius:8px;background:#fff;color:#172820;font-weight:800;cursor:pointer;touch-action:manipulation}.warmup-steering button:disabled{opacity:.4}.warmup-help{font-size:11px;line-height:1.6;color:#687568;margin-top:14px}.race-hub .big-brothers-nav nav a{white-space:nowrap}@media(max-width:640px){.warmup-hud{grid-template-columns:repeat(2,minmax(0,1fr))}.warmup-canvas-wrap{height:440px}.warmup-controls{align-items:stretch;flex-direction:column}.warmup-steering button{flex:1}.warmup-actions{display:grid;grid-template-columns:1fr 1fr}.warmup-actions .big-brothers-button{padding:12px 8px;font-size:12px}.warmup-intro{padding-top:35px!important}}@media(prefers-reduced-motion:reduce){.warmup-canvas-wrap{scroll-behavior:auto}}
+/* Inline home-page game: expand in place so the booking journey stays on screen. */
+.race-inline-promo{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:clamp(20px,4vw,36px);border:1px solid #dce3d7;border-radius:16px;background:#fff}
+.race-inline-promo h2,.race-inline-heading h2{font:700 clamp(26px,4vw,42px)/1.05 "Space Grotesk",system-ui,sans-serif;letter-spacing:-.04em;margin:8px 0}
+.race-inline-promo p:not(.big-brothers-eyebrow),.race-inline-heading p:not(.big-brothers-eyebrow){color:#5f6c61;line-height:1.6;max-width:600px}
+.race-hub-embedded{background:transparent;min-height:0}
+.race-inline-heading{max-width:980px;margin:0 auto;padding:10px 0 18px;display:flex;align-items:flex-start;justify-content:space-between;gap:20px}
+.race-hub-embedded .warmup-game{padding-top:0!important}
+.race-hub-embedded .warmup-canvas-wrap canvas{touch-action:none}
+.race-hub-embedded .warmup-steering button{touch-action:none;user-select:none;-webkit-user-select:none}
+@media(max-width:640px){.race-inline-promo{align-items:flex-start;flex-direction:column}.race-inline-heading{flex-direction:column}.race-inline-heading .big-brothers-button{align-self:flex-start}}
+
+.warmup-driving{display:flex;gap:9px;flex-wrap:wrap}
+.warmup-driving button{min-width:100px;min-height:58px;border:1px solid #ccd6c8;border-radius:12px;background:#eaf3d8;color:#172820;font-weight:800;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+.warmup-driving .down-thrust-button{background:#e0eff8;border-color:#b6d6e8;color:#173849}.warmup-driving .up-thrust-button{background:#eaf3d8;border-color:#c5dba0;color:#263a1d}
+.warmup-driving button:disabled{opacity:.45}
+.warmup-steering{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px}
+.warmup-steering .warmup-wheel{width:104px;height:104px;min-width:104px;min-height:104px;flex:0 0 auto;display:grid;place-items:center;position:relative;padding:0;border:0;border-radius:50%;background:transparent;color:#172820;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;transition:transform 70ms linear;outline-offset:4px}
+.warmup-wheel:active{cursor:grabbing}
+.warmup-wheel:disabled{opacity:.45;cursor:default}
+.wheel-ring{position:absolute;inset:4px;border:9px solid #34483d;border-radius:50%;background:linear-gradient(145deg,#ffffff,#dfe7da);box-shadow:inset 0 0 0 2px #aebbad,0 4px 0 #b5c2b0;display:block}
+.wheel-spoke{position:absolute;left:50%;top:50%;display:block;background:#34483d;border-radius:5px;transform:translate(-50%,-50%)}
+.wheel-spoke.vertical{width:8px;height:34px;top:37%}
+.wheel-spoke.horizontal{width:43px;height:8px;top:66%}
+.wheel-hub{position:absolute;left:50%;top:50%;width:20px;height:20px;border-radius:50%;background:#c6f36b;border:4px solid #34483d;transform:translate(-50%,-50%)}
+.wheel-caption{position:absolute;bottom:17px;font-size:8px;letter-spacing:.12em;font-weight:900;color:#172820;pointer-events:none}
+.steering-caption{font-size:10px;color:#687568;text-align:center;line-height:1.3}
+.warmup-help{margin-bottom:0}
+@media(max-width:640px){
+  .warmup-controls{display:grid;grid-template-columns:minmax(104px,.8fr) minmax(0,1.2fr);align-items:center;gap:12px}
+  .warmup-steering{min-width:0}
+  .warmup-steering .warmup-wheel{width:92px;height:92px;min-width:92px;min-height:92px}
+  .warmup-driving{display:grid;grid-template-columns:1fr;gap:9px;min-width:0}
+  .warmup-driving button{min-width:0;min-height:58px;width:100%;padding:10px 6px;font-size:12px}
+  .warmup-actions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}
+  .warmup-actions .big-brothers-button{padding:12px 8px;font-size:12px}
+  .warmup-help{grid-column:1/-1}
+}
+@media(max-width:360px){.warmup-steering .warmup-wheel{width:80px;height:80px;min-width:80px;min-height:80px}.warmup-wheel .wheel-caption{bottom:13px}}
+
+/* NOS is a dedicated, press-and-hold boost control; preserve the existing mobile layout. */
+.warmup-driving .nos-button{background:#dff0a8;border:2px solid #91b83e;color:#20351d;font-weight:900;box-shadow:inset 0 -3px 0 #b7d875}
+.warmup-driving .nos-button[aria-pressed="true"]{background:#b7ed4e;box-shadow:0 0 0 3px #b7ed4e55,inset 0 -3px 0 #83b92a;transform:translateY(1px)}
+@media(max-width:640px){.warmup-driving .nos-button{min-height:58px}}
+
+
+.warmup-signals{display:flex;justify-content:center;gap:5px;width:100%;margin-top:2px}
+.warmup-steering .warmup-signals button{min-width:0;min-height:32px;padding:5px 8px;border:1px solid #cdd8c7;border-radius:7px;background:#fff;color:#475447;font-size:10px;font-weight:800;line-height:1;touch-action:manipulation}
+.warmup-steering .warmup-signals button.signal-active{background:#fff0c8;border-color:#e3a82e;color:#79500a;box-shadow:inset 0 0 0 1px #e3a82e}
+.warmup-signals button:focus-visible{outline:3px solid #709f34;outline-offset:2px}
+@media(max-width:640px){.warmup-signals{gap:4px}.warmup-steering .warmup-signals button{flex:1;padding:5px 3px;font-size:9px}}
+
+.warmup-steering .warmup-signals button:disabled{opacity:.45;cursor:not-allowed}
+
+.warmup-feedback{margin:10px 0 0;padding:10px 13px;border-radius:8px;font-size:12px;font-weight:700}.warmup-feedback.info{background:#edf3e5;color:#34483d}.warmup-feedback.success{background:#e1f3ce;color:#284a20}.warmup-feedback.error{background:#f8e6e1;color:#7d2f22}
+
+
+/* Mobile-first circuit presentation: keep the track legible and controls thumb-reachable. */
+.warmup-circuit-wrap{height:clamp(380px,62svh,540px);min-height:380px;background:#75965e;touch-action:pan-y}
+.warmup-circuit-wrap canvas{touch-action:pan-y}
+.warmup-circuit-hud{grid-template-columns:repeat(4,minmax(0,1fr))}
+.warmup-engineer{display:flex;align-items:center;gap:11px;margin:12px 0;padding:12px 14px;background:#172820;border:1px solid #30463a;border-radius:12px;color:#f4f7ee;min-height:68px}
+.warmup-engineer .engineer-light{width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#c6f36b;box-shadow:0 0 0 4px #c6f36b20}
+.warmup-engineer strong{display:block;color:#c6f36b;font-size:9px;letter-spacing:.14em}
+.warmup-engineer p{margin:4px 0 0;font-size:12px;line-height:1.45;color:#f4f7ee}
+.warmup-nos{display:grid;gap:7px;margin:12px 0 4px;padding:11px 13px;background:#fff;border:1px solid #dce3d7;border-radius:10px}
+.warmup-nos>div:first-child{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:900;letter-spacing:.08em}
+.warmup-nos>div:first-child span{font-variant-numeric:tabular-nums}
+.nos-track{height:8px;overflow:hidden;border-radius:99px;background:#e5eadd}
+.nos-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#a8d84c,#dcff76);transition:width .12s linear}
+.warmup-circuit-controls{align-items:center}
+.warmup-circuit-controls .warmup-actions{display:grid;gap:8px}
+.warmup-circuit-controls .warmup-actions .big-brothers-button{white-space:nowrap}
+.warmup-circuit-controls .warmup-driving button{min-height:60px}
+.warmup-circuit-controls .warmup-driving .down-thrust-button{background:#f4e5df;border-color:#e2c8bd}
+.warmup-circuit-controls .warmup-driving .nos-button{background:#dff0a8;border:2px solid #91b83e;color:#20351d;font-weight:900}
+.warmup-circuit-controls .warmup-driving .projectile-button{
+  grid-column:3;
+  grid-row:2;
+  justify-self:stretch;
+  min-height:48px!important;
+  padding:8px 10px!important;
+  border-radius:999px!important;
+  font-size:11px!important;
+  line-height:1;
+  font-weight:900;
+  letter-spacing:.06em;
+  background:linear-gradient(135deg,#123f5d,#087e9c);
+  border:2px solid #51d9f3;
+  color:#effcff;
+  box-shadow:0 0 12px #35dff433;
+}
+.warmup-circuit-controls .warmup-driving .projectile-button:active:not(:disabled){background:#12a9c4;transform:translateY(1px)}
+.warmup-circuit-controls .warmup-driving .projectile-button:disabled{opacity:.38}
+.warmup-circuit-controls .warmup-driving .nos-button[aria-pressed="true"]{background:#b7ed4e;box-shadow:0 0 0 3px #b7ed4e55,inset 0 -3px 0 #83b92a}
+.warmup-circuit-controls .warmup-wheel{touch-action:none}
+.warmup-feedback{animation:none}
+@media(max-width:640px){
+  .warmup-circuit-wrap{height:clamp(380px,54svh,480px);min-height:380px;border-radius:14px}
+  .warmup-circuit-hud{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .warmup-circuit-hud>div{padding:10px 12px}
+  .warmup-engineer{align-items:flex-start;padding:11px 12px}
+  .warmup-engineer p{font-size:11px}
+  .warmup-circuit-controls{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;align-items:center}
+  .warmup-circuit-controls .warmup-steering .warmup-wheel{width:84px;height:84px;min-width:84px;min-height:84px}
+  .warmup-circuit-controls .warmup-driving{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(58px,auto));gap:6px}
+  .warmup-circuit-controls .warmup-driving .down-thrust-button{grid-column:1;grid-row:1}
+  .warmup-circuit-controls .warmup-driving .up-thrust-button{grid-column:2;grid-row:1}
+  .warmup-circuit-controls .warmup-driving .nos-button{grid-column:2;grid-row:2}
+  .warmup-circuit-controls .warmup-driving button{min-width:0;min-height:58px;padding:7px 3px;font-size:10px;line-height:1.2;overflow-wrap:anywhere}
+  .warmup-circuit-controls .warmup-actions{grid-column:1/-1;grid-template-columns:1fr 1fr}
+  .warmup-circuit-controls .warmup-actions .big-brothers-button{padding:12px 7px;font-size:12px}
+  .warmup-circuit-controls .warmup-help{grid-column:1/-1}
+}
+@media(max-width:360px){
+  .warmup-circuit-controls{grid-template-columns:76px minmax(0,1fr);gap:7px}
+  .warmup-circuit-controls .warmup-steering .warmup-wheel{width:74px;height:74px;min-width:74px;min-height:74px}
+  .warmup-circuit-controls .warmup-driving{gap:4px}
+  .warmup-circuit-controls .warmup-driving button{font-size:9px}
+}
+
+
+/* Three.js chase-camera racing scene: GPU canvas stays inside the existing protected layout. */
+.racing-3d-root{position:absolute;inset:0;overflow:hidden;background:linear-gradient(#8fb8cf 0%,#d8d8b0 44%,#5f8150 45%,#466d40 100%);touch-action:none}
+.racing-3d-root canvas{display:block;width:100%;height:100%;touch-action:none}
+.racing-3d-root[data-webgl="unavailable"]::after{content:"This browser could not start 3D graphics. Try opening the game in Chrome.";position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#fff;background:#172820e8;font-weight:800}
+.warmup-3d-overlay{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:24px;text-align:center;color:#fff;background:linear-gradient(180deg,#10233355,#102333a8);backdrop-filter:blur(2px);pointer-events:none}
+.warmup-3d-overlay[hidden]{display:none}
+.warmup-3d-overlay>span{font-size:10px;letter-spacing:.18em;font-weight:900;color:#d4ff78}
+.warmup-3d-overlay strong{font:800 clamp(28px,5vw,44px)/1.05 "Space Grotesk",system-ui,sans-serif;text-shadow:0 3px 18px #08151b99}
+.warmup-3d-overlay p{max-width:420px;margin:0;color:#f0f4e9;font-size:13px;line-height:1.6}
+.warmup-circuit-wrap{position:relative;isolation:isolate;background:#628653}
+.warmup-circuit-wrap canvas{touch-action:none}
+@media(max-width:640px){.warmup-3d-overlay{padding:18px}.warmup-3d-overlay p{font-size:12px}}
+
+.warmup-line-legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 0 4px;padding:10px 12px;background:#fff;border:1px solid #dce3d7;border-radius:9px;color:#465447;font-size:10px;font-weight:750}
+.warmup-line-legend span{display:inline-flex;align-items:center;gap:6px}
+.warmup-line-legend i{display:inline-block;width:18px;height:5px;border-radius:5px}
+.warmup-line-legend .line-green{background:#8cf06a}.warmup-line-legend .line-amber{background:#ffd45c}.warmup-line-legend .line-red{background:#ff6258}
+
+.warmup-nos .slip-readout{display:flex;justify-content:space-between;align-items:center;margin-top:2px;font-size:10px;font-weight:900;letter-spacing:.08em;color:#465447}
+.slip-track{height:6px;overflow:hidden;border-radius:99px;background:#e5eadd}
+.slip-track span{display:block;height:100%;border-radius:inherit;background:#e6b347;transition:width .1s linear}
+.slip-track.danger span{background:#df5b4f}
+
+
+/* Cleaner mobile-first racing UI: scene-led feedback, no permanent coach/guide panels. */
+.warmup-line-legend,.warmup-engineer{display:none!important}
+.warmup-signal-chip{position:absolute;z-index:3;top:12px;left:12px;display:flex;align-items:center;gap:8px;max-width:calc(100% - 24px);padding:8px 11px;border:1px solid #ffffff48;border-radius:9px;background:#10251fd9;color:#f7f8f3;font-size:10px;font-weight:900;letter-spacing:.08em;box-shadow:0 4px 16px #07140e30;pointer-events:none}
+.warmup-signal-chip span{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#a9e85b;box-shadow:0 0 0 3px #a9e85b25}
+.warmup-signal-chip.turn span{background:#ffd05a;box-shadow:0 0 0 3px #ffd05a25}.warmup-signal-chip.brake span{background:#ff7769;box-shadow:0 0 0 3px #ff776925}
+.warmup-toast{position:absolute;z-index:4;left:12px;bottom:12px;max-width:calc(100% - 24px);padding:9px 12px;border:1px solid #ffffff45;border-radius:9px;background:#14241fdf;color:#f7f8f3;font-size:11px;font-weight:700;line-height:1.35;box-shadow:0 4px 16px #07140e30;pointer-events:none;animation:warmup-toast-in .16s ease-out}
+.warmup-toast.success{border-left:3px solid #a9e85b}.warmup-toast.info{border-left:3px solid #ffd05a}.warmup-toast.error{border-left:3px solid #ff7769}
+@keyframes warmup-toast-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:640px){
+ .warmup-circuit-hud{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px}.warmup-circuit-hud>div{padding:8px 10px;gap:3px}.warmup-circuit-hud span{font-size:9px}.warmup-circuit-hud strong{font-size:20px}
+ .warmup-circuit-wrap{height:clamp(330px,48svh,430px);min-height:330px}.warmup-nos{margin:8px 0 2px;padding:8px 10px}
+ .warmup-circuit-controls{margin-top:9px;grid-template-columns:78px minmax(0,1fr);gap:8px}.warmup-circuit-controls .warmup-steering .warmup-wheel{width:76px;height:76px;min-width:76px;min-height:76px}
+ .warmup-circuit-controls .warmup-driving{gap:5px}.warmup-circuit-controls .warmup-driving button{min-height:54px;font-size:10px}.warmup-circuit-controls .warmup-actions{margin-top:2px}.warmup-help{font-size:10px;margin-top:8px}
+ .warmup-signal-chip{top:8px;left:8px;padding:7px 9px;font-size:9px}.warmup-toast{left:8px;bottom:8px;max-width:calc(100% - 16px);font-size:10px}
+}
+
+
+/* QA iteration: split steering and pedals into clear left/right thumb zones. */
+.warmup-circuit-controls{display:grid;grid-template-columns:148px minmax(0,1fr);gap:14px;align-items:stretch}
+.warmup-circuit-controls .warmup-steering{display:flex;flex-direction:column;justify-content:center;gap:8px;min-width:0;padding:12px 8px;background:#edf2e8;border:1px solid #d6dfd0;border-radius:14px}
+.warmup-circuit-controls .steering-pad{display:grid;grid-template-columns:1fr 1fr;gap:7px;width:100%}
+.warmup-circuit-controls .steer-button{display:grid;place-items:center;min-width:0;min-height:74px;padding:0;border:1px solid #b9c8b3;border-radius:12px;background:#fff;color:#20352a;font-size:30px;font-weight:900;line-height:1;box-shadow:inset 0 -3px 0 #d7e0d2;touch-action:none;user-select:none;-webkit-user-select:none}
+.warmup-circuit-controls .steer-button:active,.warmup-circuit-controls .steer-button[aria-pressed="true"]{background:#d9efb4;border-color:#8eb84a;box-shadow:inset 0 -1px 0 #a4c66e;transform:translateY(1px)}
+.warmup-circuit-controls .warmup-driving{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:stretch;min-width:0}
+.warmup-circuit-controls .warmup-driving button{min-width:0;min-height:66px;padding:10px 8px;border-radius:12px;font-size:12px;font-weight:900;line-height:1.15;touch-action:none;user-select:none;-webkit-user-select:none}
+.warmup-circuit-controls .warmup-driving .accelerate-button{background:#d9efb4;border:2px solid #91b83e;color:#20351d;box-shadow:inset 0 -3px 0 #b7d875}
+.warmup-circuit-controls .warmup-driving .accelerate-button:active{background:#bce77c;transform:translateY(1px)}
+.warmup-circuit-controls .warmup-driving .down-thrust-button{background:#f5e5df;border:2px solid #dfc1b7;color:#6f2f24}
+.warmup-circuit-controls .warmup-driving .down-thrust-button:active{background:#ebc9be;transform:translateY(1px)}
+.warmup-circuit-controls .warmup-driving .nos-button{grid-column:1/-1;min-height:52px;background:#e5e8fa;border:2px solid #aab2e6;color:#303c83;box-shadow:inset 0 -3px 0 #c6cbef}
+.warmup-circuit-controls .warmup-driving .nos-button[aria-pressed="true"]{background:#cbd1ff;border-color:#6675d5;box-shadow:0 0 0 3px #6675d522,inset 0 -1px 0 #8f9bea}
+.warmup-circuit-controls .warmup-driving button:disabled,.warmup-circuit-controls .steer-button:disabled{opacity:.42;box-shadow:none}
+@media(max-width:640px){
+ .warmup-circuit-controls{grid-template-columns:minmax(116px,.85fr) minmax(0,1.4fr);gap:9px}
+ .warmup-circuit-controls .warmup-steering{padding:10px 6px;gap:8px}
+ .warmup-circuit-controls .steer-button{min-height:70px;font-size:28px}
+ .warmup-circuit-controls .warmup-driving{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .warmup-circuit-controls .warmup-driving button{min-height:62px;padding:8px 5px;font-size:11px}
+ .warmup-circuit-controls .warmup-driving .nos-button{min-height:50px}
+}
+@media(max-width:360px){
+ .warmup-circuit-controls{grid-template-columns:minmax(104px,.8fr) minmax(0,1.35fr);gap:7px}
+ .warmup-circuit-controls .steer-button{min-height:64px}
+ .warmup-circuit-controls .warmup-driving button{font-size:10px;padding:7px 3px}
+}
+
+/* Fresh commit to retrigger the preview for mobile racing-controls QA; gameplay logic unchanged. */
+
+/* QA deployment retry: gameplay and protected PWA installation behavior unchanged. */
+
+
+/* QA handling pass: compact tactical NOS and a less bulky brake control. */
+.warmup-circuit-controls .warmup-driving .nos-button{
+  grid-column:1;
+  justify-self:center;
+  width:max-content;
+  min-width:0!important;
+  min-height:36px!important;
+  padding:7px 14px!important;
+  border-radius:999px!important;
+  font-size:10px!important;
+  letter-spacing:.04em;
+  box-shadow:none;
+}
+.warmup-circuit-controls .warmup-driving .nos-button[aria-pressed="true"]{
+  box-shadow:0 0 0 2px #6675d522;
+}
+.warmup-circuit-controls .warmup-driving .down-thrust-button{
+  align-self:center;
+  min-height:48px;
+  padding:8px 6px;
+  border-radius:10px;
+}
+@media(max-width:640px){
+  .warmup-circuit-controls .warmup-driving .nos-button{
+    min-height:34px!important;
+    padding:6px 13px!important;
+    font-size:10px!important;
+  }
+  .warmup-circuit-controls .warmup-driving .down-thrust-button{
+    min-height:46px;
+    font-size:10px;
+  }
+}
+
+
+/* Driving ergonomics: maintain separate left/right thumb zones with a clear gutter. */
+.warmup-circuit-controls{grid-template-columns:136px minmax(0,1fr);column-gap:18px}
+.warmup-circuit-controls .warmup-steering{padding-inline:10px}
+.warmup-circuit-controls .steering-pad{gap:9px}
+.warmup-circuit-controls .warmup-driving{column-gap:9px;row-gap:8px}
+.warmup-circuit-controls .warmup-driving button{min-height:64px;touch-action:none}
+@media(max-width:640px){
+ .warmup-circuit-controls{grid-template-columns:minmax(112px,.82fr) minmax(0,1.35fr);column-gap:12px}
+ .warmup-circuit-controls .warmup-steering{padding-inline:7px}
+ .warmup-circuit-controls .warmup-driving{column-gap:7px;row-gap:7px}
+}
+@media(max-width:360px){.warmup-circuit-controls{grid-template-columns:minmax(102px,.8fr) minmax(0,1.3fr);column-gap:10px}}
+
+
+/* True left-thumb analog steering, with pedals grouped in a separate right-thumb zone. */
+.warmup-circuit-controls{
+  display:grid!important;
+  grid-template-columns:minmax(120px,.82fr) minmax(0,1.45fr);
+  column-gap:clamp(18px,5vw,34px);
+  row-gap:14px;
+  align-items:center;
+}
+.warmup-circuit-controls .warmup-steering{min-width:0;gap:8px}
+.steering-stick{
+  width:116px;height:76px;max-width:100%;position:relative;display:grid;place-items:center;
+  border:1px solid #c7d3c2;border-radius:999px;background:linear-gradient(180deg,#e6ecdf,#d7e1d0);
+  box-shadow:inset 0 2px 5px #20351d18,0 3px 0 #b5c3b0;touch-action:none;user-select:none;-webkit-user-select:none;
+}
+.steering-stick.is-disabled{opacity:.45}
+.steering-stick-track{position:absolute;left:12%;right:12%;top:50%;height:4px;border-radius:99px;background:#b0bea8;transform:translateY(-50%);pointer-events:none}
+.steering-stick-knob{
+  position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;
+  display:grid;place-items:center;background:linear-gradient(145deg,#fafff3,#c5d8b9);border:3px solid #34483d;
+  box-shadow:0 3px 0 #9eae98,0 5px 12px #20351d22;color:#20351d;font-size:20px;font-weight:900;pointer-events:none;will-change:transform;
+}
+.warmup-circuit-controls .warmup-driving{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0;align-items:stretch;
+}
+.warmup-circuit-controls .warmup-driving button{
+  min-width:0;min-height:76px;padding:12px 6px;border-radius:14px;font-size:clamp(12px,2.5vw,15px);
+  touch-action:none;user-select:none;-webkit-user-select:none;
+}
+.warmup-circuit-controls .warmup-driving .nos-button{grid-column:1/-1;min-height:44px;border-radius:999px}
+.warmup-circuit-controls .warmup-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(max-width:640px){
+  .warmup-circuit-controls{grid-template-columns:minmax(112px,.8fr) minmax(0,1.35fr);column-gap:clamp(16px,5vw,26px);row-gap:12px}
+  .steering-stick{width:100%;height:72px}
+  .steering-stick-knob{width:44px;height:44px;margin:-22px 0 0 -22px}
+  .warmup-circuit-controls .warmup-driving{gap:10px}
+  .warmup-circuit-controls .warmup-driving button{min-height:72px;padding:10px 4px}
+}
+@media(max-width:360px){
+  .warmup-circuit-controls{grid-template-columns:minmax(100px,.78fr) minmax(0,1.3fr);column-gap:14px}
+  .warmup-circuit-controls .warmup-driving{gap:8px}
+  .warmup-circuit-controls .warmup-driving button{min-height:66px;font-size:11px}
+}
+
+
+/* Final mobile control pass: real circular thumbstick + conventional pedal order. */
+.warmup-circuit-controls{
+  grid-template-columns:minmax(96px,.82fr) minmax(0,1.45fr);
+  column-gap:clamp(14px,4vw,24px);
+  align-items:center;
+}
+.warmup-circuit-controls .warmup-steering{
+  min-width:0;
+  padding:8px 4px;
+  gap:8px;
+  background:transparent;
+  border:0;
+  box-shadow:none;
+}
+.warmup-circuit-controls .steering-stick{
+  width:100px;
+  height:100px;
+  max-width:100%;
+  border:3px solid #34483d;
+  border-radius:50%;
+  background:radial-gradient(circle at 35% 28%,#f8fbf3 0%,#dce6d5 65%,#c4d2bd 100%);
+  box-shadow:inset 0 0 0 5px #c8d6c2,inset 0 0 0 7px #aabca4,0 4px 0 #a6b7a0;
+  touch-action:none;
+  overflow:hidden;
+}
+.warmup-circuit-controls .steering-stick-track{
+  left:17%;
+  right:17%;
+  top:50%;
+  height:4px;
+  background:#9eaf97;
+}
+.warmup-circuit-controls .steering-stick::before{
+  content:"";
+  position:absolute;
+  inset:20%;
+  border:1px solid #aab9a4;
+  border-radius:50%;
+  pointer-events:none;
+}
+.warmup-circuit-controls .steering-stick-knob{
+  width:42px;
+  height:42px;
+  margin:-21px 0 0 -21px;
+  border:2px solid #25392e;
+  background:linear-gradient(145deg,#ffffff,#c9d9c0);
+  box-shadow:0 3px 0 #9eae98,0 4px 8px #20351d35;
+  font-size:0;
+}
+.warmup-circuit-controls .steering-stick-knob span{
+  width:9px;height:9px;border-radius:50%;background:#34483d;display:block;
+}
+.warmup-circuit-controls .warmup-driving{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+  min-width:0;
+  align-items:stretch;
+}
+.warmup-circuit-controls .warmup-driving button{
+  min-width:0;
+  min-height:70px;
+  padding:10px 5px;
+  border-radius:14px;
+  font-size:clamp(11px,2.7vw,14px);
+  line-height:1.15;
+  touch-action:none;
+}
+.warmup-circuit-controls .warmup-driving .down-thrust-button{
+  grid-column:1;
+  background:#f5e5df;
+  border:2px solid #dfc1b7;
+  color:#6f2f24;
+  box-shadow:inset 0 -3px 0 #e7d0c7;
+}
+.warmup-circuit-controls .warmup-driving .accelerate-button{
+  grid-column:2;
+  background:#d9efb4;
+  border:2px solid #91b83e;
+  color:#20351d;
+  box-shadow:inset 0 -3px 0 #b7d875;
+}
+.warmup-circuit-controls .warmup-driving .nos-button{
+  grid-column:1/-1;
+  justify-self:center;
+  width:fit-content;
+  min-width:76px!important;
+  min-height:48px!important;
+  padding:8px 13px!important;
+  border-radius:999px!important;
+  font-size:10px!important;
+  line-height:1;
+  letter-spacing:.05em;
+  background:#e5e8fa;
+  border:2px solid #aab2e6;
+  color:#303c83;
+  box-shadow:none;
+}
+.warmup-circuit-controls .warmup-driving .nos-button[aria-pressed="true"]{
+  background:#cbd1ff;
+  border-color:#6675d5;
+  box-shadow:0 0 0 3px #6675d522;
+}
+@media(max-width:640px){
+  .warmup-circuit-controls{
+    grid-template-columns:minmax(92px,.78fr) minmax(0,1.45fr);
+    column-gap:clamp(12px,3.8vw,20px);
+    row-gap:12px;
+  }
+  .warmup-circuit-controls .steering-stick{width:92px;height:92px}
+  .warmup-circuit-controls .steering-stick-knob{width:40px;height:40px;margin:-20px 0 0 -20px}
+  .warmup-circuit-controls .warmup-driving{gap:8px}
+  .warmup-circuit-controls .warmup-driving button{min-height:68px;padding:9px 4px}
+  .warmup-circuit-controls .warmup-driving .nos-button{min-height:36px!important}
+}
+@media(max-width:360px){
+  .warmup-circuit-controls{grid-template-columns:minmax(84px,.72fr) minmax(0,1.45fr);column-gap:10px}
+  .warmup-circuit-controls .steering-stick{width:84px;height:84px}
+  .warmup-circuit-controls .steering-stick-knob{width:36px;height:36px;margin:-18px 0 0 -18px}
+  .warmup-circuit-controls .warmup-driving{gap:6px}
+  .warmup-circuit-controls .warmup-driving button{min-height:62px;font-size:10px}
+}
+
+.warmup-family-note{max-width:760px;margin:12px 0 0;padding:12px 15px;border-left:3px solid #c91f2b;background:#fff4f4;border-radius:0 8px 8px 0;color:#493033;font-size:13px;line-height:1.65}
+
+
+.bb-racing-promo{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;align-items:center;margin:14px 0;padding:14px;border:1px solid #dce3d7;border-radius:12px;background:#fff;color:#172820}
+.bb-racing-promo-media{min-width:0;overflow:hidden;border-radius:9px;background:#172820;aspect-ratio:16/9}
+.bb-racing-promo-media video{display:block;width:100%;height:100%;object-fit:cover}
+.bb-racing-promo-fallback{height:100%;min-height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#172820,#3c4d3b);color:#fff;text-align:center}
+.bb-racing-promo-fallback .big-brothers-mark{color:#172820}
+.bb-racing-promo-fallback strong{font-size:12px;letter-spacing:.12em}
+.bb-racing-promo-fallback>span:last-child{font-size:11px;color:#d8e1d2}
+.bb-racing-promo-copy .big-brothers-eyebrow{margin-bottom:8px}
+.bb-racing-promo-copy>strong{display:block;font:700 clamp(18px,3vw,25px)/1.1 "Space Grotesk",system-ui,sans-serif;letter-spacing:-.04em}
+.bb-racing-promo-copy p{font-size:12px;line-height:1.55;color:#5f6c61}
+.bb-racing-promo-copy .big-brothers-button{margin-top:4px}
+@media(max-width:640px){.bb-racing-promo{grid-template-columns:1fr;gap:10px;padding:11px}.bb-racing-promo-media{aspect-ratio:16/9}.bb-racing-promo-copy p{margin:7px 0}}
+
+/* Spaceflight altitude controls: visually distinct, compact, and separate from steering/throttle. */
+.warmup-flight-controls{display:flex;flex-direction:column;gap:8px;align-items:stretch;min-width:0}
+.warmup-flight-controls button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:46px;padding:6px 8px;border-radius:12px;border:1px solid #6d7de0;background:linear-gradient(145deg,#202c58,#111a39);color:#e6f8ff;font-weight:800;font-size:17px;line-height:1;box-shadow:inset 0 0 0 1px #8f9fff33,0 3px 0 #090e21;touch-action:none;user-select:none}
+.warmup-flight-controls button span{font-size:8px;letter-spacing:.09em}
+.warmup-flight-controls button:active:not(:disabled){transform:translateY(2px);box-shadow:inset 0 0 0 1px #8f9fff33,0 1px 0 #090e21;background:#33457f}
+.warmup-flight-controls button:disabled{opacity:.38}
+.warmup-circuit-controls .warmup-flight-controls{grid-column:1/-1;grid-row:2;flex-direction:row;justify-content:center}
+.warmup-circuit-controls .warmup-flight-controls button{width:50%;max-width:150px;min-height:40px}
+@media(min-width:641px){.warmup-circuit-controls .warmup-flight-controls{grid-column:1/-1;grid-row:auto;flex-direction:row}.warmup-circuit-controls .warmup-flight-controls button{width:auto;min-width:110px}}
+.racing-3d-root{position:relative;isolation:isolate}
+.space-mini-map{position:absolute;z-index:3;top:12px;right:12px;width:176px;padding:9px 10px 8px;border:1px solid rgba(133,190,255,.3);border-radius:13px;background:rgba(3,10,27,.76);color:#e5f3ff;backdrop-filter:blur(8px);pointer-events:none;font:600 9px/1.3 system-ui,sans-serif;letter-spacing:.08em}
+.space-mini-map-title{display:flex;justify-content:space-between;gap:6px;font-size:10px}.space-mini-map-title span{color:#74dff4;font-size:8px}.space-mini-map svg{display:block;width:100%;height:auto;margin:4px 0}.space-mini-map-legend{display:flex;justify-content:space-between;color:#b7cce2;font-size:8px}.space-mini-map-legend span{display:flex;align-items:center;gap:4px}.map-ship-dot,.map-world-dot{display:inline-block;width:6px;height:6px;border-radius:50%}.map-ship-dot{background:#66f2ff;box-shadow:0 0 7px #66f2ff}.map-world-dot{background:#8bb0ff}
+@media(max-width:520px){.space-mini-map{top:8px;right:8px;width:132px;padding:7px 7px 6px;border-radius:10px}.space-mini-map svg{margin:2px 0}.space-mini-map-title{font-size:9px}.space-mini-map-title span{font-size:7px}}
+
+
+/* Space simulation clock: quiet, readable, and clear of the preserved ship view. */
+.space-flight-clock{position:absolute;z-index:4;left:12px;top:12px;max-width:calc(100% - 24px);padding:7px 10px;border:1px solid rgba(125,203,255,.28);border-radius:8px;background:rgba(3,10,28,.78);backdrop-filter:blur(8px);color:#cceeff;font:700 10px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.07em;pointer-events:none;}
+@media(max-width:420px){.space-flight-clock{left:8px;top:8px;padding:6px 7px;font-size:9px;letter-spacing:.02em}}
+
+
+/* Golden-baseline readability pass: clear action hierarchy below the viewport. */
+.warmup-circuit-controls .warmup-actions{width:100%;margin-top:14px;padding:12px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;border:1px solid #d4dfd0;border-radius:14px;background:#fff;box-shadow:0 5px 18px rgba(23,40,32,.06)}
+.warmup-circuit-controls .warmup-actions .big-brothers-button{display:flex;align-items:center;justify-content:center;min-height:56px;padding:14px 16px;border-radius:11px;font-size:15px;font-weight:900;line-height:1.2;white-space:normal;text-align:center}
+.warmup-circuit-controls .warmup-actions .big-brothers-button.primary{background:#d9efb4;border:2px solid #91b83e;color:#20351d;box-shadow:inset 0 -3px 0 #b7d875}
+.warmup-circuit-controls .warmup-actions .big-brothers-button.secondary{background:#f5f7f2;border:2px solid #aebcad;color:#263b2d;box-shadow:inset 0 -2px 0 #dce4d8}
+.warmup-circuit-controls .warmup-help{font-size:13px!important;line-height:1.7;margin-top:10px;padding:14px 16px;border:1px solid #dce3d7;border-radius:12px;background:#fff;color:#405044}
+.warmup-circuit-controls .steering-caption{font-size:10px;line-height:1.4;font-weight:800;letter-spacing:.07em;color:#45594b;text-align:center}
+.warmup-circuit-controls .warmup-driving button{font-size:13px;line-height:1.25}
+@media(max-width:520px){.warmup-circuit-controls .warmup-actions{margin-top:12px;padding:9px;gap:8px}.warmup-circuit-controls .warmup-actions .big-brothers-button{min-height:54px;padding:12px 8px;font-size:14px}.warmup-circuit-controls .warmup-help{font-size:12px!important;padding:12px}.warmup-circuit-controls .warmup-driving button{font-size:12px}}
+@media(max-width:360px){.warmup-circuit-controls .warmup-actions .big-brothers-button{font-size:12px}}
+
+/* chore: refresh deployment after the space-flight control fixes. */
+
+/* GGL Space mission board */
+.space-mission-panel{margin:14px 0 6px;padding:16px;border:1px solid #b8d2dd;border-radius:16px;background:linear-gradient(145deg,#f7fbff,#edf5f7);color:#172b3d;box-shadow:0 8px 24px #09243b12}
+.space-mission-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.space-panel-kicker{font-size:10px;letter-spacing:.12em;font-weight:900;color:#34738b}
+.space-mission-top h3{font-size:20px;line-height:1.2;margin:5px 0;color:#122a40}
+.space-mission-top p,.space-station-news p,.space-travel-notes p{font-size:13px;line-height:1.5;color:#43566a;margin:6px 0}
+.space-acclaim{flex-shrink:0;background:#fff0bd;border:1px solid #d7b64e;border-radius:999px;padding:7px 10px;color:#614a05;font-size:12px;font-weight:900}
+.space-cargo-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.space-cargo-stats span{display:flex;flex-direction:column;gap:5px;padding:10px;border-radius:10px;background:#fff;border:1px solid #dbe5e9;color:#56697a;font-size:11px}
+.space-cargo-stats b{font-size:19px;color:#193a4d}
+.space-mission-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.space-mission-actions button{min-height:48px;padding:10px 12px;border-radius:11px;border:1px solid #3d7182;background:#e2f4f7;color:#163f51;font-weight:900;font-size:13px}
+.space-mission-actions button:first-child{background:#173f54;color:#fff;border-color:#173f54}
+.space-mission-actions button:disabled{opacity:.45;cursor:not-allowed}
+.space-station-news,.space-planet-progress,.space-travel-notes{margin-top:12px;padding:12px;border-radius:11px;background:#fff;border:1px solid #dbe5e9}
+.space-station-news strong,.space-planet-progress strong,.space-travel-notes strong{font-size:13px;color:#173b50}
+.space-planet-progress>div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #edf1f3;font-size:12px;color:#3d5365}
+.space-planet-progress>div:last-child{border-bottom:0}.space-planet-progress>div span:last-child{text-align:right;color:#617787}.space-note-caption{opacity:.75;font-size:11px!important}
+@media(max-width:520px){.space-mission-panel{padding:12px}.space-mission-top{flex-direction:column}.space-cargo-stats{gap:5px}.space-cargo-stats span{padding:8px;font-size:10px}.space-cargo-stats b{font-size:17px}.space-mission-actions{grid-template-columns:1fr}.space-mission-actions button{min-height:48px}.space-planet-progress>div{font-size:11px}}
+
+
+/* Contextual flight HUD: world interactions stay in the viewport, never in a page-length station board. */
+.space-flight-status{position:absolute;z-index:6;left:12px;top:48px;display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid rgba(125,203,255,.24);border-radius:9px;background:rgba(3,10,28,.76);backdrop-filter:blur(7px);color:#d8ecff;font:600 10px/1.2 system-ui,sans-serif;pointer-events:none}
+.space-flight-status span{white-space:nowrap}.space-flight-status b{color:#fff;font-weight:900}.space-flight-status i{width:3px;height:3px;border-radius:50%;background:#72e8f2;opacity:.85}
+.space-radio-ticker{position:absolute;z-index:5;left:12px;top:88px;max-width:min(310px,calc(100% - 24px));padding:7px 9px;border-left:2px solid #73e8f3;border-radius:0 7px 7px 0;background:rgba(3,10,28,.64);color:#c9d8e9;font:500 10px/1.35 system-ui,sans-serif;pointer-events:none}
+.space-radio-ticker>span{margin-right:6px;color:#75e9f2;font-weight:900;letter-spacing:.1em;font-size:8px}
+.space-proximity-actions{position:absolute;z-index:8;left:50%;bottom:12px;transform:translateX(-50%);width:min(94%,480px);display:flex;align-items:center;justify-content:center;gap:7px;padding:9px;border:1px solid rgba(120,232,243,.36);border-radius:13px;background:rgba(4,13,31,.88);backdrop-filter:blur(10px);box-shadow:0 8px 28px rgba(0,0,0,.25)}
+.space-proximity-copy{display:flex;flex-direction:column;gap:3px;min-width:0;margin-right:auto;padding:0 5px;color:#eaf7ff}
+.space-proximity-copy span{font-size:8px;letter-spacing:.12em;color:#79eaf3;font-weight:900}
+.space-proximity-copy strong{font-size:12px;line-height:1.2;white-space:nowrap}
+.space-proximity-actions button{min-height:44px;flex:0 0 auto;padding:9px 12px;border:1px solid #83eaf0;border-radius:9px;background:#b9f6f1;color:#09212d;font-size:11px;font-weight:900;line-height:1.15;touch-action:manipulation}
+.space-proximity-actions button:first-of-type{background:#c6f36b;border-color:#c6f36b;color:#172820}
+.space-proximity-actions button span{margin-left:3px}
+@media(max-width:520px){
+ .space-flight-status{left:8px;top:43px;gap:6px;padding:6px 7px;font-size:9px}
+ .space-radio-ticker{left:8px;top:76px;max-width:calc(100% - 16px);font-size:9px;padding:6px 7px}
+ .space-proximity-actions{bottom:8px;width:calc(100% - 16px);gap:5px;padding:6px;border-radius:11px}
+ .space-proximity-copy{padding:0 3px}
+ .space-proximity-copy span{font-size:7px;letter-spacing:.08em}
+ .space-proximity-copy strong{font-size:11px}
+ .space-proximity-actions button{min-height:44px;padding:8px 9px;font-size:10px}
+}
+@media(max-width:360px){
+ .space-proximity-actions{flex-wrap:wrap;justify-content:stretch}
+ .space-proximity-copy{flex:1 1 100%;flex-direction:row;align-items:center;justify-content:space-between}
+ .space-proximity-actions button{flex:1 1 auto}
+}
+
+/* Space flight analog: clearer circular travel and a more legible thumb target. */
+.warmup-circuit-controls .steering-stick{
+  width:112px;height:112px;max-width:100%;aspect-ratio:1/1;border-radius:50%;
+  border:3px solid #34483d;background:radial-gradient(circle at 35% 28%,#f8fbf3 0%,#dce6d5 62%,#c4d2bd 100%);
+  box-shadow:inset 0 0 0 5px #c8d6c2,inset 0 0 0 7px #aabca4,0 4px 0 #a6b7a0;
+  touch-action:none;overflow:hidden;position:relative;
+}
+.warmup-circuit-controls .steering-stick-knob{
+  width:38px;height:38px;margin:-19px 0 0 -19px;border:2px solid #25392e;
+  background:linear-gradient(145deg,#fff,#c9d9c0);box-shadow:0 3px 0 #9eae98,0 4px 8px #20351d35;
+  transition:box-shadow .08s ease;will-change:transform;
+}
+.warmup-circuit-controls .steering-stick:active .steering-stick-knob{box-shadow:0 1px 0 #9eae98,0 2px 5px #20351d35;}
+@media(max-width:520px){.warmup-circuit-controls .steering-stick{width:104px;height:104px}.warmup-circuit-controls .steering-stick-knob{width:36px;height:36px;margin:-18px 0 0 -18px}}
+
+/* Transfer signal: short, readable feedback for crew and equipment movement. */
+.map-station-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#ffd06b;box-shadow:0 0 7px #ffd06b}
+.space-transfer-signal{position:absolute;z-index:9;left:50%;top:50%;width:min(290px,calc(100% - 28px));transform:translate(-50%,-50%);display:flex;align-items:center;gap:11px;padding:12px 14px;border:1px solid rgba(255,208,107,.72);border-radius:14px;background:rgba(5,15,32,.94);color:#f4f8ff;box-shadow:0 12px 36px rgba(0,0,0,.36);pointer-events:none;animation:space-transfer-in .22s ease-out}
+.space-transfer-signal .space-transfer-emoji{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:12px;background:rgba(255,208,107,.13);font-size:27px;line-height:1}
+.space-transfer-signal .space-transfer-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.space-transfer-signal strong{font-size:12px;line-height:1.2;letter-spacing:.04em}
+.space-transfer-signal span{font-size:10px;line-height:1.35;color:#c9d9ec}
+.space-transfer-signal .space-transfer-route{display:flex;align-items:center;gap:5px;margin-top:2px;color:#ffd981;font-size:9px;font-weight:900;letter-spacing:.08em}
+.space-transfer-signal .space-transfer-route i{font-style:normal;animation:space-transfer-arrow .75s ease-in-out infinite alternate}
+@keyframes space-transfer-in{from{opacity:0;translate:0 7px;scale:.97}to{opacity:1;translate:0 0;scale:1}}
+@keyframes space-transfer-arrow{from{translate:-2px 0;opacity:.65}to{translate:3px 0;opacity:1}}
+@media(prefers-reduced-motion:reduce){.space-transfer-signal,.space-transfer-signal .space-transfer-route i{animation:none!important}}
+@media(max-width:520px){.space-transfer-signal{top:48%;width:min(260px,calc(100% - 24px));padding:10px 11px;gap:9px}.space-transfer-signal .space-transfer-emoji{flex-basis:40px;width:40px;height:40px;font-size:23px}.space-transfer-signal strong{font-size:11px}.space-transfer-signal span{font-size:9px}}
+
+/* GGL Space golden UX adjustment: keep contextual actions off the central ship view. */
+.space-proximity-actions{
+  left:auto;right:12px;top:50%;bottom:auto;transform:translateY(-50%);
+  width:min(214px,44%);display:flex;flex-direction:column;align-items:stretch;
+  justify-content:flex-start;gap:7px;padding:9px;pointer-events:auto;
+}
+.space-proximity-copy{margin-right:0;padding:0 3px}
+.space-proximity-copy strong{white-space:normal;overflow-wrap:anywhere}
+.space-proximity-actions button{width:100%;min-width:0;white-space:normal}
+.space-transfer-signal{
+  left:12px;right:auto;top:50%;transform:translateY(-50%);
+  width:min(238px,42%);gap:8px;padding:10px; 
+}
+.space-transfer-signal .space-transfer-emoji{flex-basis:38px;width:38px;height:38px;font-size:22px}
+.space-transfer-signal strong{font-size:10px}
+.space-transfer-signal span{font-size:9px}
+.space-transfer-signal .space-transfer-route{font-size:8px;letter-spacing:.03em;flex-wrap:wrap}
+.warmup-circuit-controls .warmup-driving .nos-button{
+  grid-column:2;justify-self:stretch;width:100%;min-width:0!important;
+  min-height:42px!important;padding:6px 5px!important;border-radius:12px!important;
+  font-size:9px!important;letter-spacing:.025em;line-height:1.1;
+  touch-action:manipulation!important;
+}
+@media(max-width:520px){
+  .space-proximity-actions{right:8px;width:min(194px,44%);padding:7px;gap:5px}
+  .space-proximity-copy span{font-size:7px}
+  .space-proximity-copy strong{font-size:10px}
+  .space-proximity-actions button{min-height:42px;padding:7px 6px;font-size:9px}
+  .space-transfer-signal{left:8px;width:min(205px,42%);padding:8px;gap:6px}
+  .space-transfer-signal .space-transfer-emoji{flex-basis:30px;width:30px;height:30px;font-size:18px}
+  .space-transfer-signal strong{font-size:9px}
+  .space-transfer-signal span{font-size:8px}
+  .space-transfer-signal .space-transfer-route{font-size:7px}
+  .warmup-circuit-controls .warmup-driving .nos-button{min-height:42px!important}
+}
+@media(max-width:360px){
+  .space-proximity-actions{right:6px;width:45%;padding:6px}
+  .space-transfer-signal{left:6px;width:42%;padding:7px}
+  .warmup-circuit-controls .warmup-driving .nos-button{padding:5px 3px!important;font-size:8px!important}
+}
+
+
+/* GGL Space: small mission cues and action-based docking; world changes live in the 3D scene. */
+.space-mission-cue{position:absolute;z-index:5;left:12px;top:126px;width:min(278px,calc(100% - 202px));padding:10px 12px;border:1px solid rgba(108,233,239,.34);border-radius:12px;background:linear-gradient(145deg,rgba(5,19,35,.94),rgba(7,30,47,.88));backdrop-filter:blur(9px);color:#f2fbff;box-shadow:0 8px 25px #0004;pointer-events:none;animation:space-cue-arrive .28s ease-out}
+.space-mission-cue-top,.space-mission-footer{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.space-mission-cue-top{margin-bottom:6px;color:#78e9f0;font-size:7px;font-weight:950;letter-spacing:.13em}
+.space-mission-cue-top span:last-child{color:#a7c1d5}
+.space-mission-cue>strong{display:block;color:#fff;font-size:12px;line-height:1.18;letter-spacing:-.015em}
+.space-mission-cue>p{margin:5px 0 8px;color:#bed2e2;font-size:9px;line-height:1.42}
+.space-mission-progress{height:3px;border-radius:99px;background:#1f3b50;overflow:hidden}
+.space-mission-progress span{display:block;height:100%;background:linear-gradient(90deg,#5bdbec,#c5f36b);border-radius:inherit;box-shadow:0 0 9px #6ce9ef88;transition:width .5s ease}
+.space-mission-footer{margin-top:7px;color:#82a5bd;font-size:7px;letter-spacing:.08em}
+.space-mission-footer b{color:#c9f36f;font-size:8px;letter-spacing:.06em;text-align:right}
+.space-proximity-data{padding:5px 6px;border:1px solid rgba(130,202,230,.18);border-radius:7px;background:rgba(255,255,255,.045);color:#bed6e7;font-size:9px;line-height:1.55}
+.space-proximity-data b{color:#f4fbff;font-size:10px;font-weight:900}
+.space-proximity-data i{display:inline-block;width:3px;height:3px;margin:0 4px 2px;border-radius:50%;background:#78e9f0}
+.space-proximity-actions button:disabled{opacity:.35;cursor:not-allowed;filter:saturate(.5)}
+.space-proximity-actions button:nth-of-type(2){background:#d7f1ff;border-color:#81c8e5;color:#133b52}
+.space-proximity-actions button:nth-of-type(3){background:#e5e8fa;border-color:#aab2e6;color:#303c83}
+@keyframes space-cue-arrive{from{opacity:0;translate:0 -4px}to{opacity:1;translate:0 0}}
+@media(max-width:520px){
+ .space-mission-cue{left:8px;top:118px;width:calc(100% - 154px);padding:8px 9px;border-radius:10px}
+ .space-mission-cue-top{font-size:6px;letter-spacing:.08em;margin-bottom:5px}
+ .space-mission-cue>strong{font-size:11px}
+ .space-mission-cue>p{font-size:8px;line-height:1.35;margin:4px 0 6px}
+ .space-mission-footer{font-size:6px;margin-top:6px}
+ .space-mission-footer b{font-size:7px}
+ .space-proximity-data{font-size:8px;padding:5px}
+ .space-proximity-data b{font-size:9px}
+ .space-proximity-actions{max-height:calc(100% - 30px);overflow-y:auto}
+}
+@media(max-width:360px){
+ .space-mission-cue{width:calc(100% - 132px);top:112px;padding:7px}
+ .space-mission-cue>p{font-size:7px}
+ .space-proximity-actions{width:47%;right:6px;padding:6px}
+ .space-proximity-actions button{min-height:38px;font-size:8px;padding:6px 4px}
+}
+@media(prefers-reduced-motion:reduce){.space-mission-cue{animation:none}.space-mission-progress span{transition:none}}
+
+
+/* The live system map links the ship to its current mission; the ring breathes around the target. */
+.space-map-target{animation:space-map-ping 1.65s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes space-map-ping{0%,100%{stroke-opacity:.68;opacity:.72}50%{stroke-opacity:1;opacity:1}}
+@media(prefers-reduced-motion:reduce){.space-map-target{animation:none}}
+
+
+.space-machine-load-options{display:grid;grid-template-columns:1fr 1fr;gap:5px;min-width:0}
+.space-proximity-actions .space-machine-load-options button{min-height:40px;padding:7px 5px;background:#d7f1ff;border-color:#81c8e5;color:#133b52;font-size:9px}
+@media(max-width:520px){.space-machine-load-options{gap:4px}.space-proximity-actions .space-machine-load-options button{min-height:38px;font-size:8px;padding:6px 3px}}
+@media(max-width:360px){.space-machine-load-options{gap:3px}.space-proximity-actions .space-machine-load-options button{font-size:7px;letter-spacing:-.02em}}
+
+
+.space-world-signal{position:absolute;z-index:4;left:12px;bottom:12px;width:min(310px,43%);display:flex;flex-direction:column;gap:4px;padding:9px 11px;border:1px solid rgba(108,233,239,.26);border-left:3px solid #6ce9ef;border-radius:0 9px 9px 0;background:linear-gradient(110deg,rgba(4,18,32,.9),rgba(5,21,36,.74));color:#c3d9e8;backdrop-filter:blur(7px);pointer-events:none;box-shadow:0 7px 18px #0002}
+.space-world-signal span{font-size:7px;font-weight:950;letter-spacing:.16em;color:#78e9f0}
+.space-world-signal strong{font-size:9px;font-weight:650;line-height:1.4}
+@media(max-width:520px){.space-world-signal{left:8px;bottom:8px;width:calc(100% - 16px);max-width:calc(100% - 16px);padding:7px 8px}.space-world-signal strong{font-size:8px}.space-world-signal span{font-size:6px}}
+@media(prefers-reduced-motion:reduce){.space-world-signal{transition:none}}
+
+
+/* Final GGL Space usability pass: keep the flight view open and controls consistent. */
+.warmup-circuit-controls .warmup-driving {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-rows:repeat(2,minmax(60px,1fr));
+  gap:8px;
+  min-width:0;
+  align-items:stretch;
+}
+.warmup-circuit-controls .warmup-driving button,
+.warmup-circuit-controls .warmup-driving .nos-button,
+.warmup-circuit-controls .warmup-driving .projectile-button {
+  grid-column:auto;
+  justify-self:stretch;
+  width:100%;
+  min-width:0!important;
+  min-height:60px!important;
+  height:100%;
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:8px 5px!important;
+  border:2px solid #526b78;
+  border-radius:12px!important;
+  font:800 11px/1.15 system-ui,sans-serif!important;
+  letter-spacing:.015em!important;
+  text-align:center;
+  white-space:normal;
+  box-shadow:inset 0 -3px 0 rgba(0,0,0,.12);
+}
+.warmup-circuit-controls .warmup-driving .down-thrust-button {
+  grid-column:1;grid-row:1;
+  background:#f5e5df;border-color:#dfb7aa;color:#6f2f24;
+}
+.warmup-circuit-controls .warmup-driving .up-thrust-button {
+  grid-column:2;grid-row:1;
+  background:#d9efb4;border-color:#91b83e;color:#20351d;
+}
+.warmup-circuit-controls .warmup-driving .nos-button {
+  grid-column:1;grid-row:2;
+  background:#dce2ff;border-color:#9da9ed;color:#303c83;
+}
+.warmup-circuit-controls .warmup-driving .nos-button[aria-pressed="true"] {
+  background:#cbd1ff;border-color:#6675d5;box-shadow:inset 0 -3px 0 rgba(0,0,0,.12),0 0 0 2px #6675d533;
+}
+.warmup-circuit-controls .warmup-driving .projectile-button {
+  grid-column:2;grid-row:2;
+  background:#172b40;border-color:#4b7795;color:#f3fbff;
+}
+.warmup-circuit-controls .warmup-driving button:disabled {opacity:.48;filter:saturate(.55)}
+.space-transfer-signal {
+  left:50%!important;right:auto!important;top:10px!important;bottom:auto!important;
+  transform:translateX(-50%)!important;
+  width:min(260px,calc(100% - 300px))!important;
+  max-width:calc(100% - 24px);
+  padding:7px 9px!important;
+  gap:7px!important;
+  border-radius:10px!important;
+  background:rgba(5,15,32,.82)!important;
+  box-shadow:0 4px 12px rgba(0,0,0,.16)!important;
+}
+.space-transfer-signal .space-transfer-emoji {flex-basis:28px!important;width:28px!important;height:28px!important;font-size:17px!important}
+.space-transfer-signal strong {font-size:9px!important}
+.space-transfer-signal span {font-size:8px!important}
+.space-transfer-signal .space-transfer-route {font-size:7px!important}
+@media(max-width:520px) {
+  .warmup-circuit-controls .warmup-driving {grid-template-rows:repeat(2,minmax(56px,1fr));gap:7px}
+  .warmup-circuit-controls .warmup-driving button,
+  .warmup-circuit-controls .warmup-driving .nos-button,
+  .warmup-circuit-controls .warmup-driving .projectile-button {min-height:56px!important;font-size:10px!important;padding:7px 4px!important}
+  .space-transfer-signal {top:54px!important;width:min(220px,calc(100% - 160px))!important;padding:6px 7px!important}
+  .space-transfer-signal .space-transfer-emoji {display:none}
+}
+@media(max-width:360px) {
+  .warmup-circuit-controls .warmup-driving {gap:6px}
+  .warmup-circuit-controls .warmup-driving button,
+  .warmup-circuit-controls .warmup-driving .nos-button,
+  .warmup-circuit-controls .warmup-driving .projectile-button {min-height:52px!important;font-size:9px!important}
+  .space-transfer-signal {top:50px!important;width:calc(100% - 155px)!important}
+}
+
+
+/* Restore the golden embedded-game presentation: gameplay first, no stack of HUD cards. */
+.space-flight-status,
+.space-radio-ticker,
+.space-mission-cue,
+.space-world-signal,
+.warmup-signal-chip {
+  display: none !important;
+}
+/* Keep the system map, but let the world itself dominate the playable area. */
+.space-mini-map {
+  width: 112px !important;
+  top: 8px !important;
+  right: 8px !important;
+  padding: 5px !important;
+  opacity: .82;
+}
+.space-mini-map-title { font-size: 8px !important; }
+.space-mini-map-title span { font-size: 6px !important; }
+.space-mini-map-legend { font-size: 6px !important; }
+.space-mini-map svg { margin: 1px 0 !important; }
+/* The nearby action tray is contextual, not a permanent half-screen panel. */
+.space-proximity-actions {
+  right: 8px !important;
+  top: auto !important;
+  bottom: 8px !important;
+  transform: none !important;
+  width: min(176px, 43%) !important;
+  max-height: 42% !important;
+  overflow-y: auto !important;
+  padding: 6px !important;
+  gap: 5px !important;
+  border-radius: 10px !important;
+  background: rgba(4, 13, 31, .78) !important;
+}
+.space-proximity-copy span { font-size: 6px !important; }
+.space-proximity-copy strong { font-size: 10px !important; }
+.space-proximity-data { font-size: 8px !important; padding: 4px !important; }
+.space-proximity-data b { font-size: 9px !important; }
+.space-proximity-actions button { min-height: 34px !important; padding: 5px !important; font-size: 8px !important; }
+.space-proximity-actions .space-machine-load-options button { min-height: 32px !important; font-size: 7px !important; }
+.space-transfer-signal {
+  left: 50% !important; right: auto !important; top: 8px !important; bottom: auto !important;
+  transform: translateX(-50%) !important;
+  width: min(210px, calc(100% - 140px)) !important;
+  padding: 5px 7px !important;
+  background: rgba(5, 15, 32, .72) !important;
+}
+.space-transfer-signal .space-transfer-emoji { display: none !important; }
+.space-transfer-signal strong { font-size: 8px !important; }
+.space-transfer-signal span { font-size: 7px !important; }
+@media(max-width:520px) {
+  .space-mini-map { width: 86px !important; }
+  .space-proximity-actions { width: min(154px, 42%) !important; max-height: 38% !important; }
+  .space-proximity-actions button { min-height: 32px !important; font-size: 7px !important; }
+}
+
+
+/* Keep the embedded GGL page focused on flying, not stacked status cards. */
+.race-hub-embedded .race-inline-heading,
+.race-hub-embedded .warmup-hud,
+.race-hub-embedded .warmup-nos {
+  display: none !important;
+}
+/* Exploration has no combat: do not show a fire/projectile control. */
+.race-hub-embedded .warmup-driving .projectile-button {
+  display: none !important;
+}
+/* Keep only the one contextual interaction tray when the ship is close enough. */
+.race-hub-embedded .space-proximity-actions {
+  width: min(250px, 52%) !important;
+  max-height: 46% !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+}
+@media (max-width: 520px) {
+  .race-hub-embedded .space-proximity-actions {
+    width: min(210px, 56%) !important;
+    max-height: 42% !important;
+    padding: 6px !important;
+  }
+}
+
+/* Restore the approved FIRE control; clutter cleanup must never hide gameplay controls. */
+.race-hub-embedded .warmup-driving .projectile-button {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+}
+
+
+/* GGL embedded play view: event signalers live in the unused upper-left HUD lane,
+   never in the centre of the flight camera or over the spacecraft. */
+.race-hub-embedded .space-transfer-signal {
+  top: 58px !important;
+  left: 10px !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: min(252px, calc(100% - 142px)) !important;
+  max-height: 94px !important;
+  overflow: hidden !important;
+  transform: none !important;
+  padding: 7px 9px !important;
+  gap: 8px !important;
+  border-radius: 10px !important;
+  background: rgba(5, 15, 32, .88) !important;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, .24) !important;
+}
+.race-hub-embedded .space-transfer-signal .space-transfer-emoji {
+  flex-basis: 34px !important;
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 8px !important;
+  font-size: 19px !important;
+}
+.race-hub-embedded .space-transfer-signal strong {
+  font-size: 10px !important;
+}
+.race-hub-embedded .space-transfer-signal span {
+  font-size: 8px !important;
+  line-height: 1.25 !important;
+}
+.race-hub-embedded .space-transfer-signal .space-transfer-route {
+  font-size: 7px !important;
+}
+@media (max-width: 520px) {
+  .race-hub-embedded .space-transfer-signal {
+    top: 52px !important;
+    left: 7px !important;
+    width: min(190px, calc(100% - 126px)) !important;
+    max-height: 78px !important;
+    padding: 6px 7px !important;
+    gap: 6px !important;
+  }
+  .race-hub-embedded .space-transfer-signal .space-transfer-emoji {
+    flex-basis: 28px !important;
+    width: 28px !important;
+    height: 28px !important;
+    font-size: 16px !important;
+  }
+}
+
+
+/* Exact GGL HUD correction: keep proximity actions in a corner and make them dismissible. */
+.race-hub-embedded .space-proximity-toggle {
+  position: absolute !important;
+  z-index: 11 !important;
+  top: 54px !important;
+  left: 10px !important;
+  right: auto !important;
+  bottom: auto !important;
+  min-height: 30px !important;
+  padding: 6px 10px !important;
+  border: 1px solid rgba(120,232,243,.48) !important;
+  border-radius: 8px !important;
+  background: rgba(4,13,31,.9) !important;
+  color: #eaf7ff !important;
+  font: 800 9px/1 system-ui,sans-serif !important;
+  letter-spacing: .08em !important;
+  cursor: pointer !important;
+}
+.race-hub-embedded .space-proximity-toggle span { margin-left: 5px; color: #c6f36b; }
+.race-hub-embedded .space-proximity-actions {
+  left: 10px !important;
+  right: auto !important;
+  top: 90px !important;
+  bottom: auto !important;
+  transform: none !important;
+  width: min(248px, calc(100% - 158px)) !important;
+  max-height: min(54%, 260px) !important;
+  overflow-y: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+  padding: 8px !important;
+}
+.race-hub-embedded .space-proximity-copy { width: 100%; margin: 0 !important; }
+.race-hub-embedded .space-proximity-actions button { width: 100%; min-height: 34px !important; }
+.race-hub-embedded .space-machine-load-options { display: flex; gap: 5px; width: 100%; }
+.race-hub-embedded .space-machine-load-options button { flex: 1 1 0; min-width: 0; }
+.race-hub-embedded .space-transfer-signal {
+  top: 50% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translate(-50%, -50%) !important;
+  width: min(340px, calc(100% - 24px)) !important;
+  max-height: 86px !important;
+  overflow: hidden !important;
+  padding: 8px 10px !important;
+  gap: 8px !important;
+  background: rgba(5,15,32,.9) !important;
+}
+.race-hub-embedded .space-transfer-signal .space-transfer-emoji {
+  display: grid !important;
+  flex: 0 0 30px !important;
+  width: 30px !important;
+  height: 30px !important;
+  font-size: 17px !important;
+}
+.race-hub-embedded .space-transfer-signal strong { font-size: 9px !important; }
+.race-hub-embedded .space-transfer-signal span { font-size: 8px !important; line-height: 1.25 !important; }
+.race-hub-embedded .space-transfer-signal .space-transfer-route { font-size: 7px !important; }
+@media (max-width: 520px) {
+  .race-hub-embedded .space-proximity-toggle {
+    top: 43px !important;
+    left: 7px !important;
+    min-height: 28px !important;
+    padding: 5px 8px !important;
+    font-size: 8px !important;
+  }
+  .race-hub-embedded .space-proximity-actions {
+    top: 77px !important;
+    left: 7px !important;
+    width: min(194px, calc(100% - 116px)) !important;
+    max-height: 48% !important;
+    padding: 6px !important;
+    gap: 5px !important;
+  }
+  .race-hub-embedded .space-proximity-actions button { min-height: 31px !important; padding: 5px !important; font-size: 8px !important; }
+  .race-hub-embedded .space-transfer-signal {
+    top: 50% !important;
+    bottom: auto !important;
+    width: min(300px, calc(100% - 24px)) !important;
+    max-height: 72px !important;
+    padding: 6px 8px !important;
+  }
+}
+
+
+/* Compact, collapsible cargo and crew readout beneath the system map. */
+.race-hub-embedded .space-ship-manifest {
+  position:absolute!important;z-index:7!important;top:148px!important;right:8px!important;left:auto!important;
+  width:112px!important;max-width:calc(100% - 16px);border:1px solid rgba(133,190,255,.32);border-radius:10px;
+  background:rgba(3,10,27,.84);color:#e5f3ff;backdrop-filter:blur(8px);box-shadow:0 5px 16px rgba(0,0,0,.2);
+  font:600 8px/1.25 system-ui,sans-serif;letter-spacing:.04em;overflow:hidden;
+}
+.race-hub-embedded .space-ship-manifest-toggle {
+  display:flex;width:100%;min-height:38px;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;
+  padding:6px 7px;border:0;background:transparent;color:#d8edff;text-align:left;cursor:pointer;touch-action:manipulation;
+}
+.race-hub-embedded .space-ship-manifest-toggle>span {font-size:7px;font-weight:900;letter-spacing:.1em;color:#74dff4}
+.race-hub-embedded .space-ship-manifest-toggle strong {font-size:8px;font-weight:800;white-space:nowrap}
+.race-hub-embedded .space-ship-manifest-toggle i {position:absolute;right:7px;top:7px;color:#c6f36b;font-size:12px;font-style:normal;font-weight:900}
+.race-hub-embedded .space-ship-manifest-details {display:grid;gap:6px;padding:7px;border-top:1px solid rgba(133,190,255,.2)}
+.race-hub-embedded .space-ship-manifest-details div {display:flex;flex-direction:column;gap:2px}
+.race-hub-embedded .space-ship-manifest-details span {font-size:6px;color:#9db5cc;letter-spacing:.06em}
+.race-hub-embedded .space-ship-manifest-details b {font-size:10px;color:#f4f8ff}
+@media(max-width:520px) {
+  .race-hub-embedded .space-ship-manifest {top:105px!important;right:7px!important;width:86px!important;border-radius:8px}
+  .race-hub-embedded .space-ship-manifest-toggle {min-height:34px;padding:5px}
+  .race-hub-embedded .space-ship-manifest-toggle>span {font-size:6px}
+  .race-hub-embedded .space-ship-manifest-toggle strong {font-size:7px;white-space:normal;max-width:68px}
+  .race-hub-embedded .space-ship-manifest-toggle i {right:5px;top:5px}
+  .race-hub-embedded .space-ship-manifest-details {gap:5px;padding:5px}
+  .race-hub-embedded .space-ship-manifest-details span {font-size:5px}
+  .race-hub-embedded .space-ship-manifest-details b {font-size:9px}
+}
+
+/* Lifecycle controls are an overlay on the existing flight scene; they never alter the scene or control geometry. */
+.race-hub-embedded .space-lifecycle-overlay {
+  position:absolute;inset:0;z-index:30;display:grid;place-items:center;padding:16px;
+  background:rgba(2,7,20,.72);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+}
+.race-hub-embedded .space-lifecycle-card {
+  width:min(410px,100%);padding:22px 20px;border:1px solid rgba(133,190,255,.38);border-radius:16px;
+  background:linear-gradient(155deg,rgba(12,27,53,.98),rgba(3,10,25,.98));color:#edf7ff;
+  box-shadow:0 18px 55px rgba(0,0,0,.48);text-align:center;
+}
+.race-hub-embedded .space-lifecycle-brand {display:block;margin-bottom:12px;color:#78dff3;font:900 9px/1.3 system-ui,sans-serif;letter-spacing:.16em}
+.race-hub-embedded .space-lifecycle-card h2 {margin:0;color:#fff;font:900 clamp(24px,5vw,34px)/1.05 system-ui,sans-serif;letter-spacing:.08em}
+.race-hub-embedded .space-lifecycle-card p {max-width:330px;margin:12px auto 18px;color:#b8cce0;font:500 12px/1.55 system-ui,sans-serif}
+.race-hub-embedded .space-lifecycle-actions {display:grid;grid-template-columns:1fr;gap:8px}
+.race-hub-embedded .space-lifecycle-actions button {
+  min-height:42px;padding:10px 12px;border:1px solid rgba(154,194,226,.34);border-radius:9px;
+  font:900 10px/1.2 system-ui,sans-serif;letter-spacing:.08em;cursor:pointer;touch-action:manipulation
+}
+.race-hub-embedded .space-lifecycle-primary {background:#c5f36b;color:#101b13;border-color:#c5f36b!important}
+.race-hub-embedded .space-lifecycle-secondary {background:rgba(255,255,255,.06);color:#dbeeff}
+.race-hub-embedded .space-ship-manifest:has(.space-ship-manifest-details) {width:180px!important}
+.race-hub-embedded .space-manifest-save-actions {display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:3px}
+.race-hub-embedded .space-manifest-save-actions button {
+  min-width:0;min-height:28px;padding:5px 3px;border:1px solid rgba(133,190,255,.35);border-radius:6px;
+  background:rgba(102,242,255,.1);color:#dff8ff;font:900 7px/1.1 system-ui,sans-serif;letter-spacing:.04em;cursor:pointer
+}
+.race-hub-embedded .space-manifest-save-actions button:disabled {opacity:.38;cursor:not-allowed}
+.race-hub-embedded .space-manifest-save-note {display:block;color:#8ea9c2;font:700 6px/1.3 system-ui,sans-serif;letter-spacing:.05em}
+@media(max-width:520px) {
+  .race-hub-embedded .space-ship-manifest:has(.space-ship-manifest-details) {width:156px!important}
+  .race-hub-embedded .space-lifecycle-card {padding:19px 15px;border-radius:13px}
+  .race-hub-embedded .space-lifecycle-card p {font-size:11px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .race-hub-embedded .space-lifecycle-overlay {backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+
+.race-hub-embedded .space-people-roster{display:block;margin:-3px 0 5px;color:#9bb8cc;font:600 7px/1.4 system-ui,sans-serif;letter-spacing:.015em}
+.race-hub-embedded .space-proximity-data small{color:#a9c1d3;font-size:9px;line-height:1.5}
+
+.race-hub-embedded .space-hazard-card{display:grid;gap:5px;margin-top:8px;padding:8px;border:1px solid rgba(255,185,102,.42);border-radius:7px;background:rgba(83,43,18,.28)}
+.race-hub-embedded .space-hazard-card>b{color:#ffd18a;font:900 8px/1.3 system-ui,sans-serif;letter-spacing:.07em}
+.race-hub-embedded .space-hazard-card>small{color:#d6c4aa;font:600 8px/1.45 system-ui,sans-serif}
+.race-hub-embedded .space-hazard-card>button{min-height:29px;border:1px solid rgba(255,190,113,.45);border-radius:5px;background:rgba(255,164,72,.13);color:#ffe5bd;font:800 8px/1.2 system-ui,sans-serif}
+.race-hub-embedded .space-hazard-card>button:disabled{opacity:.4}
+
+.race-hub-embedded .space-ecology-data{display:grid;gap:3px;margin-top:7px;padding:7px;border-left:2px solid rgba(102,242,255,.42);background:rgba(30,75,91,.17);color:#b7d3e2}
+.race-hub-embedded .space-ecology-data>b{color:#85e7ef;font:900 7px/1.3 system-ui,sans-serif;letter-spacing:.1em}
+.race-hub-embedded .space-ecology-data>span{font:600 7px/1.4 system-ui,sans-serif}
+
+.race-hub-embedded .space-society-data{display:grid;gap:3px;margin-top:7px;padding:7px;border-left:2px solid rgba(197,243,107,.42);background:rgba(72,91,38,.16)}
+.race-hub-embedded .space-society-data>b{color:#d8f5a1;font:900 7px/1.3 system-ui,sans-serif;letter-spacing:.08em}
+.race-hub-embedded .space-society-data>span,.race-hub-embedded .space-society-data>small{color:#c3d4b0;font:600 7px/1.45 system-ui,sans-serif}
+
+
+/* QA fix: transient event signalers must never intercept the player's nearby-action buttons. */
+.race-hub-embedded .space-transfer-signal {
+  pointer-events: none !important;
+}
+.race-hub-embedded .space-proximity-toggle,
+.race-hub-embedded .space-proximity-actions,
+.race-hub-embedded .space-proximity-actions button,
+.race-hub-embedded .space-machine-load-options {
+  pointer-events: auto !important;
+  touch-action: manipulation;
+}
+.race-hub-embedded .space-proximity-toggle { z-index: 42 !important; }
+.race-hub-embedded .space-proximity-actions { z-index: 41 !important; }
+.race-hub-embedded .space-proximity-actions button {
+  position: relative;
+  min-height: 42px !important;
+  cursor: pointer !important;
+}
+.race-hub-embedded .space-proximity-actions button:focus-visible,
+.race-hub-embedded .space-proximity-toggle:focus-visible {
+  outline: 3px solid #c5f36b !important;
+  outline-offset: 2px !important;
+}
+
+
+/* Compact, event-backed histories live inside the existing contextual world menu. */
+.race-hub-embedded .space-chronicle {
+  display:grid;gap:5px;margin-top:7px;padding:7px;
+  border-left:2px solid rgba(197,243,107,.5);
+  background:rgba(72,91,38,.14);color:#c8d9c3;
+}
+.race-hub-embedded .space-chronicle>b {
+  color:#d8f5a1;font:900 7px/1.3 system-ui,sans-serif;letter-spacing:.1em;
+}
+.race-hub-embedded .space-chronicle>small {
+  display:block;color:#b8cbb9;font:600 7px/1.45 system-ui,sans-serif;
+}
+.race-hub-embedded .space-chronicle>small strong { color:#f0f7e8; }
+
+
+/* GGL Space owner-requested compact chronicle disclosure and reliable notification layering. */
+.space-chronicle{min-width:0}
+.space-chronicle>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;list-style:none;min-height:34px;padding:8px 10px;font-weight:900}
+.space-chronicle>summary::-webkit-details-marker{display:none}
+.space-chronicle>summary:after{content:"+";font-size:16px;line-height:1}
+.space-chronicle[open]>summary:after{content:"−"}
+.space-chronicle-list{display:grid;gap:6px;max-height:112px;overflow-y:auto;overscroll-behavior:contain;padding:2px 10px 10px;scrollbar-width:thin}
+.space-chronicle-list small{display:block;line-height:1.35}
+.warmup-toast,.space-transfer-signal{z-index:1200!important;isolation:isolate}
+.warmup-toast{pointer-events:none}
+.space-transfer-signal{pointer-events:none}
+
+/* Independent civilisation-history drawer: deliberately separate from the contextual planet menu. */
+.race-hub-embedded .space-chronicle-dock{
+  position:absolute;z-index:44;left:10px;bottom:10px;width:min(270px,calc(100% - 20px));
+  display:grid;gap:6px;pointer-events:auto;font:700 9px/1.3 system-ui,sans-serif;
+}
+.race-hub-embedded .space-chronicle-toggle{
+  display:flex;align-items:center;gap:8px;min-height:36px;width:max-content;max-width:100%;
+  padding:7px 10px;border:1px solid rgba(133,190,255,.42);border-radius:8px;
+  background:rgba(4,13,31,.92);color:#eaf7ff;font:900 8px/1 system-ui,sans-serif;letter-spacing:.1em;
+  cursor:pointer;touch-action:manipulation;
+}
+.race-hub-embedded .space-chronicle-toggle span{color:#9db8ce;font-size:7px;letter-spacing:.04em}
+.race-hub-embedded .space-chronicle-toggle i{font-style:normal;color:#c5f36b;font-size:14px}
+.race-hub-embedded .space-chronicle-drawer{
+  display:grid;gap:5px;max-height:min(54%,390px);overflow-y:auto;overscroll-behavior:contain;
+  padding:8px;border:1px solid rgba(133,190,255,.34);border-radius:10px;
+  background:rgba(3,10,27,.96);color:#e5f3ff;box-shadow:0 8px 24px rgba(0,0,0,.34);
+  backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+}
+.race-hub-embedded .space-chronicle-drawer-heading{display:flex;align-items:center;justify-content:space-between;padding:1px 2px 5px;color:#78dff3;font-size:8px;letter-spacing:.1em}
+.race-hub-embedded .space-chronicle-drawer-heading button{
+  width:25px;height:25px;border:1px solid rgba(133,190,255,.3);border-radius:6px;
+  background:rgba(255,255,255,.06);color:#fff;font-size:16px;cursor:pointer
+}
+.race-hub-embedded .space-chronicle-group{border:1px solid rgba(133,190,255,.18);border-radius:7px;overflow:hidden}
+.race-hub-embedded .space-chronicle-group>summary{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;padding:7px 8px;
+  background:rgba(102,242,255,.055);color:#dff8ff;font-size:8px;font-weight:900;letter-spacing:.07em;cursor:pointer;list-style:none
+}
+.race-hub-embedded .space-chronicle-group>summary::-webkit-details-marker{display:none}
+.race-hub-embedded .space-chronicle-group>summary small{color:#9db8ce;font-size:7px;font-weight:700}
+.race-hub-embedded .space-chronicle-group .space-chronicle-list{max-height:116px;overflow-y:auto;padding:7px 8px}
+.race-hub-embedded .space-chronicle-group .space-chronicle-list small{display:block;margin:0 0 6px;color:#b8cbd9;font-size:8px;line-height:1.4}
+.race-hub-embedded .space-chronicle-group .space-chronicle-list small strong{color:#f0f7ff}
+.race-hub-embedded .space-chronicle-toggle:focus-visible,
+.race-hub-embedded .space-chronicle-drawer button:focus-visible,
+.race-hub-embedded .space-chronicle-group>summary:focus-visible{outline:2px solid #c5f36b;outline-offset:2px}
+@media(max-width:520px){
+  .race-hub-embedded .space-chronicle-dock{left:7px;bottom:7px;width:min(232px,calc(100% - 14px))}
+  .race-hub-embedded .space-chronicle-drawer{max-height:48%}
+  .race-hub-embedded .space-chronicle-toggle{min-height:32px;padding:6px 8px}
+}
+@media(prefers-reduced-motion:reduce){
+  .race-hub-embedded .space-chronicle-drawer{backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+
+
+/* Founding circumstance library — expandable content inside the existing lifecycle overlay. */
+.race-hub-embedded .space-lifecycle-overlay{overflow-y:auto;align-items:start}
+.race-hub-embedded .space-lifecycle-card:has(.space-founding-setup){width:min(620px,100%);max-height:calc(100% - 12px);overflow-y:auto;text-align:left;padding:16px}
+.race-hub-embedded .space-lifecycle-card:has(.space-founding-setup) h2{text-align:center;font-size:clamp(20px,4vw,27px)}
+.race-hub-embedded .space-founding-setup{display:grid;gap:9px;margin:10px 0 14px}
+.race-hub-embedded .space-founding-setup .space-founding-intro{max-width:none;margin:0;color:#d2e2f0;font-size:11px;line-height:1.5;text-align:left}
+.race-hub-embedded .space-founding-categories{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.race-hub-embedded .space-founding-categories button{min-height:34px;padding:5px 3px;border:1px solid rgba(154,194,226,.3);border-radius:7px;background:rgba(255,255,255,.05);color:#dbeeff;font:900 8px/1.2 system-ui,sans-serif;letter-spacing:.04em}
+.race-hub-embedded .space-founding-categories button.is-active{border-color:#c5f36b;background:rgba(197,243,107,.15);color:#eaffc8}
+.race-hub-embedded .space-founding-setup>small{color:#a9bfd2;font:600 9px/1.4 system-ui,sans-serif}
+.race-hub-embedded .space-founding-cards{display:grid;grid-template-columns:1fr;gap:6px;max-height:240px;overflow-y:auto;padding-right:3px}
+.race-hub-embedded .space-founding-cards button{display:grid;gap:4px;width:100%;padding:9px 10px;border:1px solid rgba(133,190,255,.22);border-radius:8px;background:rgba(255,255,255,.045);color:#eaf5ff;text-align:left;cursor:pointer}
+.race-hub-embedded .space-founding-cards button.is-selected{border-color:#c5f36b;background:rgba(197,243,107,.1)}
+.race-hub-embedded .space-founding-cards strong{font:900 11px/1.3 system-ui,sans-serif}
+.race-hub-embedded .space-founding-cards small{color:#8fb1c9;font:700 8px/1.3 system-ui,sans-serif}
+.race-hub-embedded .space-founding-cards span{color:#c0d1df;font:500 9px/1.45 system-ui,sans-serif}
+.race-hub-embedded .space-founding-cards em{color:#c5f36b;font:900 8px/1.2 system-ui,sans-serif;font-style:normal;letter-spacing:.07em}
+.race-hub-embedded .space-founding-archive{display:grid;gap:5px;padding-top:7px;border-top:1px solid rgba(133,190,255,.2)}
+.race-hub-embedded .space-founding-archive>strong{color:#78dff3;font:900 8px/1.3 system-ui,sans-serif;letter-spacing:.1em}
+.race-hub-embedded .space-founding-archive button{display:flex;justify-content:space-between;gap:8px;padding:7px;border:1px solid rgba(133,190,255,.2);border-radius:6px;background:rgba(255,255,255,.04);color:#dbeeff;text-align:left;font:700 8px/1.3 system-ui,sans-serif}
+.race-hub-embedded .space-founding-archive button span{color:#c5f36b}
+.race-hub-embedded .space-lifecycle-actions button:disabled{opacity:.4;cursor:not-allowed}
+@media(min-width:560px){.race-hub-embedded .space-founding-cards{grid-template-columns:1fr 1fr}}
+@media(max-width:420px){
+ .race-hub-embedded .space-lifecycle-card:has(.space-founding-setup){padding:12px}
+ .race-hub-embedded .space-founding-categories{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .race-hub-embedded .space-founding-cards{max-height:210px}
+}
+
+.race-hub-embedded .space-founding-archive-action{min-height:34px;padding:7px 9px;border:1px solid rgba(197,243,107,.55);border-radius:7px;background:rgba(197,243,107,.09);color:#dfffac;font:900 8px/1.2 system-ui,sans-serif;letter-spacing:.08em;cursor:pointer}
+.race-hub-embedded .space-founding-archive-action:disabled{opacity:.4;cursor:not-allowed}
+
+
+/* Pilot certification and career progression */
+.space-pilot-career{margin:12px 0;padding:12px;border:1px solid #b7cbd7;border-radius:12px;background:#f5f9fb;color:#183247}
+.space-pilot-career>summary{display:flex;justify-content:space-between;gap:10px;align-items:center;cursor:pointer;list-style:none;font-size:10px;font-weight:950;letter-spacing:.1em}
+.space-pilot-career>summary::-webkit-details-marker{display:none}
+.space-pilot-career>summary b{color:#087e91}
+.space-pilot-career-body{display:grid;gap:10px;margin-top:12px}
+.space-pilot-career-body label{display:grid;gap:5px;font-size:10px;font-weight:850;letter-spacing:.06em;color:#476174}
+.space-pilot-career-body input,.space-pilot-career-body select{width:100%;min-height:40px;border:1px solid #bdcdd6;border-radius:8px;background:#fff;padding:8px 10px;color:#142c3d;font-size:13px;letter-spacing:normal}
+.space-pilot-career-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.space-pilot-career-stats span{display:grid;gap:5px;padding:9px;border:1px solid #d5e0e6;border-radius:8px;background:#fff;font-size:8px;font-weight:850;color:#607586}
+.space-pilot-career-stats strong{font-size:14px;color:#17374b;overflow-wrap:anywhere}
+.space-pilot-licence-status{display:grid;gap:4px;padding:10px;border-radius:8px;background:#e5f3f2;color:#145b60;font-size:10px}
+.space-pilot-licence-status span{font-size:9px;line-height:1.4}
+.space-pilot-theory{display:grid;gap:9px;padding:11px;border:1px solid #d5e0e6;border-radius:9px;background:#fff}
+.space-pilot-theory>p,.space-pilot-achievements>b{margin:0;font-size:9px;font-weight:950;letter-spacing:.1em;color:#287087}
+.space-pilot-theory>label{font-size:10px;letter-spacing:normal}
+.space-pilot-theory button,.space-pilot-renewal button{min-height:40px;border:0;border-radius:8px;background:#123b50;color:#fff;padding:9px 12px;font-size:10px;font-weight:950;letter-spacing:.06em}
+.space-pilot-renewal{display:grid;gap:8px;padding:10px;border:1px solid #d5e0e6;border-radius:9px;background:#fff}
+.space-pilot-renewal span{font-size:9px;line-height:1.4;color:#526a7a}
+.space-pilot-renewal button:disabled{opacity:.45}
+.space-pilot-achievements{display:grid;gap:6px}
+.space-pilot-achievements small{font-size:10px;line-height:1.35;color:#435b6c}
+.space-pilot-rank-note{font-size:9px;line-height:1.45;color:#607586}
+@media(max-width:520px){.space-pilot-career-stats strong{font-size:12px}.space-pilot-career-body input,.space-pilot-career-body select{font-size:16px}}
+
+
+/* In-flight command desk: the chronicle, system chart and mission controls stay inside the game. */
+.race-hub-embedded .space-chronicle-dock{width:min(370px,calc(100% - 20px));max-height:68%;bottom:10px;left:10px}
+.race-hub-embedded .space-chronicle-toggle{min-height:38px;box-shadow:0 5px 18px #0006}
+.race-hub-embedded .space-chronicle-drawer{max-height:min(62svh,520px);padding:9px;gap:8px}
+.space-menu-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.space-menu-tabs button{min-height:34px;border:1px solid rgba(133,190,255,.25);border-radius:6px;background:rgba(255,255,255,.045);color:#b8cbd9;font:900 8px/1 system-ui,sans-serif;letter-spacing:.06em;cursor:pointer}
+.space-menu-tabs button.active,.space-menu-tabs button[aria-selected="true"]{background:rgba(197,243,107,.16);border-color:#c5f36b;color:#eaffc9}
+.space-menu-panel{display:grid;gap:8px;min-height:0}
+.space-menu-panel-intro{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#dff8ff;font:900 8px/1.3 system-ui,sans-serif;letter-spacing:.08em}
+.space-menu-panel-intro span{color:#9db8ce;font-size:7px;letter-spacing:0;text-align:right}
+.space-chronicle-timeline,.space-menu-world-list{display:grid;gap:6px;max-height:250px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.space-chronicle-entry{padding:8px;border:1px solid rgba(133,190,255,.18);border-radius:7px;background:rgba(255,255,255,.035)}
+.space-chronicle-entry-meta,.space-chronicle-entry-footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.space-chronicle-entry-meta>span{color:#78dff3;font:900 7px/1.2 system-ui,sans-serif;letter-spacing:.09em}
+.space-chronicle-entry-meta small,.space-chronicle-entry-footer>span{color:#91a9bd;font:700 7px/1.3 system-ui,sans-serif}
+.space-chronicle-entry>strong{display:block;margin-top:5px;color:#f0f7ff;font-size:10px;line-height:1.3}
+.space-chronicle-entry>p{margin:4px 0 7px;color:#b8cbd9;font-size:8px;line-height:1.45}
+.space-chronicle-entry-footer button,.space-menu-world button,.space-menu-active-mission button{min-height:29px;padding:6px 8px;border:1px solid rgba(197,243,107,.5);border-radius:6px;background:rgba(197,243,107,.12);color:#eaffc9;font:900 7px/1 system-ui,sans-serif;letter-spacing:.04em;cursor:pointer}
+.space-menu-world-group{display:grid;gap:5px}
+.space-menu-world-group>strong{padding:5px 2px;color:#78dff3;font:900 7px/1.2 system-ui,sans-serif;letter-spacing:.1em}
+.space-menu-world{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px;border:1px solid rgba(133,190,255,.15);border-radius:6px;background:rgba(255,255,255,.03)}
+.space-menu-world>span{display:grid;gap:3px;min-width:0}
+.space-menu-world b{color:#f0f7ff;font-size:9px}
+.space-menu-world small{color:#9db8ce;font-size:7px;line-height:1.35}
+.space-menu-world button{flex:0 0 auto}
+.space-menu-footnote,.space-menu-empty{margin:0;padding:8px;border-left:2px solid #78dff3;background:rgba(120,223,243,.07);color:#b8cbd9;font-size:8px;line-height:1.45}
+.space-menu-active-mission{display:grid;gap:6px;padding:10px;border:1px solid rgba(120,223,243,.25);border-radius:8px;background:rgba(120,223,243,.06)}
+.space-menu-active-mission>span{color:#78dff3;font:900 7px/1.2 system-ui,sans-serif;letter-spacing:.1em}
+.space-menu-active-mission>strong{color:#f0f7ff;font-size:12px}
+.space-menu-active-mission>p{margin:0;color:#b8cbd9;font-size:9px;line-height:1.45}
+.space-menu-active-mission>small{color:#9db8ce;font-size:7px}
+.space-menu-mission-progress{height:5px;border-radius:9px;background:#ffffff18;overflow:hidden}
+.space-menu-mission-progress i{display:block;height:100%;background:#c5f36b;border-radius:9px}
+.space-menu-mission-facts{display:grid;grid-template-columns:1fr;gap:5px}
+.space-menu-mission-facts>span{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px;border:1px solid rgba(133,190,255,.15);border-radius:6px;color:#9db8ce;font:800 7px/1.3 system-ui,sans-serif}
+.space-menu-mission-facts strong{color:#f0f7ff;font-size:8px;text-align:right}
+.ggl-space-map-note{margin:10px 0 0!important;color:#b7c4aa!important;font-size:10px!important;line-height:1.5!important}
+@media(max-width:520px){
+ .race-hub-embedded .space-chronicle-dock{width:min(320px,calc(100% - 14px));left:7px;bottom:7px;max-height:65%}
+ .race-hub-embedded .space-chronicle-drawer{max-height:min(58svh,430px)}
+ .space-chronicle-timeline,.space-menu-world-list{max-height:205px}
+ .space-menu-world{gap:5px;padding:6px}
+ .space-menu-world b{font-size:8px}
+ .space-menu-world button{min-height:28px;padding:5px 6px;font-size:6px}
+}
+
+
+/* GGL Space start-flow: visible pilot registration and population-source selection. */
+.race-hub-embedded .space-pilot-registration label{display:grid;gap:7px;color:#a9bfd2;font:900 9px/1.3 system-ui,sans-serif;letter-spacing:.12em}
+.race-hub-embedded .space-pilot-registration input{width:100%;min-height:44px;padding:10px 12px;border:1px solid rgba(120,223,243,.45);border-radius:8px;background:rgba(5,17,30,.9);color:#fff;font:600 16px/1.3 system-ui,sans-serif;letter-spacing:normal}
+.race-hub-embedded .space-pilot-registration input:focus{outline:2px solid #c5f36b;outline-offset:2px}
+.race-hub-embedded .space-founding-cards>div.is-selected{display:grid;gap:5px;padding:11px;border:1px solid #c5f36b;border-radius:8px;background:rgba(197,243,107,.1);color:#eaffc8}
+.race-hub-embedded .space-founding-cards>div.is-selected strong{font:900 11px/1.3 system-ui,sans-serif}.race-hub-embedded .space-founding-cards>div.is-selected small{color:#8fb1c9;font:700 8px/1.3 system-ui,sans-serif}.race-hub-embedded .space-founding-cards>div.is-selected span{color:#c0d1df;font:500 9px/1.45 system-ui,sans-serif}.race-hub-embedded .space-founding-cards>div.is-selected em{color:#c5f36b;font:900 8px/1.2 system-ui,sans-serif;font-style:normal;letter-spacing:.07em}
+
+
+/* CIPA mission inbox: persistent, actionable briefing without blocking flight. */
+.race-hub-embedded .space-mission-inbox-alert{position:absolute;z-index:12;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;width:min(460px,calc(100% - 220px));min-height:48px;padding:7px 10px;border:1px solid rgba(112,226,238,.38);border-radius:11px;background:rgba(4,15,32,.9);color:#edfaff;text-align:left;box-shadow:0 7px 24px rgba(0,0,0,.3);backdrop-filter:blur(10px);cursor:pointer;touch-action:manipulation}
+.race-hub-embedded .space-mission-inbox-alert.is-unread{border-color:rgba(197,243,107,.82);box-shadow:0 0 0 1px rgba(197,243,107,.16),0 7px 24px rgba(0,0,0,.3)}
+.race-hub-embedded .space-mission-inbox-alert.is-actionable{background:linear-gradient(110deg,rgba(22,46,42,.96),rgba(4,15,32,.94))}
+.race-hub-embedded .space-mission-inbox-icon{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border-radius:8px;background:rgba(197,243,107,.16);color:#d9f69b;font-size:17px}
+.race-hub-embedded .space-mission-inbox-copy{display:grid;min-width:0;gap:3px;flex:1}
+.race-hub-embedded .space-mission-inbox-copy b{font:900 9px/1.2 system-ui,sans-serif;letter-spacing:.07em;color:#e9f9ff}
+.race-hub-embedded .space-mission-inbox-copy small{overflow:hidden;color:#b6ccdc;font:600 8px/1.3 system-ui,sans-serif;text-overflow:ellipsis;white-space:nowrap}
+.race-hub-embedded .space-mission-inbox-action{flex:0 0 auto;color:#c5f36b;font:900 8px/1 system-ui,sans-serif;letter-spacing:.08em}
+.race-hub-embedded .space-ship-manifest{width:124px!important;max-height:48%;overflow:hidden}
+.race-hub-embedded .space-ship-manifest:has(.space-ship-manifest-details){width:min(244px,calc(100% - 18px))!important;max-height:min(62%,520px);overflow-y:auto;overscroll-behavior:contain}
+.race-hub-embedded .space-ship-manifest-toggle>span{font-size:8px}
+.race-hub-embedded .space-ship-manifest-toggle strong{font-size:9px}
+.race-hub-embedded .space-ship-manifest-details{gap:8px;padding:10px}
+.race-hub-embedded .space-ship-manifest-details span{font-size:8px;line-height:1.3}
+.race-hub-embedded .space-ship-manifest-details b{font-size:12px;line-height:1.25}
+.race-hub-embedded .space-people-roster{font-size:9px;line-height:1.45}
+.race-hub-embedded .space-manifest-save-note{font-size:8px}
+.race-hub-embedded .space-chronicle-dock{width:min(430px,calc(100% - 20px));max-height:72%}
+.race-hub-embedded .space-chronicle-drawer{max-height:min(66svh,620px);padding:12px;gap:10px;overflow-y:auto;overscroll-behavior:contain}
+.race-hub-embedded .space-chronicle-entry{padding:10px;border-radius:9px}
+.race-hub-embedded .space-chronicle-entry-meta{font-size:8px}
+.race-hub-embedded .space-chronicle-entry strong{font-size:12px;line-height:1.3}
+.race-hub-embedded .space-chronicle-entry p{font-size:10px;line-height:1.55;white-space:normal;overflow-wrap:anywhere}
+.race-hub-embedded .space-chronicle-entry-footer{font-size:9px}
+.race-hub-embedded .space-chronicle-list small{display:block;margin:0;padding:8px 0;font-size:9px;line-height:1.55;white-space:normal;overflow-wrap:anywhere}
+.race-hub-embedded .space-menu-panel-intro b{font-size:10px}
+.race-hub-embedded .space-menu-panel-intro span{font-size:9px}
+.race-hub-embedded .space-menu-active-mission{padding:11px;gap:7px}
+.race-hub-embedded .space-menu-active-mission>span{font-size:8px}
+.race-hub-embedded .space-menu-active-mission>strong{font-size:12px;line-height:1.35}
+.race-hub-embedded .space-menu-active-mission>p,.race-hub-embedded .space-menu-active-mission>small{font-size:10px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+.race-hub-embedded .space-menu-tabs button{min-height:36px;font-size:9px}
+.race-hub-embedded .space-proximity-toggle{min-width:88px}
+@media(max-width:520px){
+ .race-hub-embedded .space-mission-inbox-alert{top:8px;left:8px;transform:none;width:calc(100% - 122px);min-height:42px;padding:6px 7px;gap:6px;border-radius:9px}
+ .race-hub-embedded .space-mission-inbox-icon{width:24px;height:24px;flex-basis:24px;font-size:14px}
+ .race-hub-embedded .space-mission-inbox-copy b{font-size:8px}
+ .race-hub-embedded .space-mission-inbox-copy small{font-size:8px}
+ .race-hub-embedded .space-mission-inbox-action{font-size:8px}
+ .race-hub-embedded .space-ship-manifest{top:56px!important;right:7px!important;width:104px!important}
+ .race-hub-embedded .space-ship-manifest:has(.space-ship-manifest-details){top:56px!important;width:min(220px,calc(100% - 14px))!important;max-height:58%}
+ .race-hub-embedded .space-chronicle-dock{width:calc(100% - 14px);left:7px;bottom:7px;max-height:72%}
+ .race-hub-embedded .space-chronicle-drawer{max-height:min(66svh,540px);padding:9px}
+ .race-hub-embedded .space-chronicle-entry p{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){.race-hub-embedded .space-mission-inbox-alert{transition:none}}
+
+
+/* CIPA is the single in-game console for inbox, ship manifest, system chart and history. */
+.race-hub-embedded .space-menu-tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.race-hub-embedded .space-menu-tabs button{min-width:0;padding:7px 3px;font-size:8px;letter-spacing:.045em;white-space:nowrap}
+.race-hub-embedded .space-cipa-ship-panel{min-width:0}
+.race-hub-embedded .space-cipa-ship-manifest{display:grid;gap:9px;padding:10px;border-top:0}
+.race-hub-embedded .space-cipa-ship-manifest>div{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:6px;border-bottom:1px solid rgba(133,190,255,.12)}
+.race-hub-embedded .space-cipa-ship-manifest>div span{font-size:8px;line-height:1.35}
+.race-hub-embedded .space-cipa-ship-manifest>div b{font-size:12px;text-align:right}
+.race-hub-embedded .space-cipa-ship-manifest .space-people-roster{font-size:9px;line-height:1.5}
+.race-hub-embedded .space-cipa-ship-manifest .space-pilot-career{padding:8px;border:1px solid rgba(133,190,255,.2);border-radius:8px;background:rgba(2,11,25,.28)}
+@media(max-width:520px){.race-hub-embedded .space-menu-tabs{gap:3px}.race-hub-embedded .space-menu-tabs button{font-size:7px;padding:7px 2px}.race-hub-embedded .space-cipa-ship-manifest{padding:7px;gap:7px}}
+
+
+/* CIPA inbox cards turn simulation events into a clear next action. */
+.race-hub-embedded .space-cipa-latest-brief{border-left:3px solid #74e3ef;background:linear-gradient(115deg,rgba(27,76,87,.24),rgba(7,22,40,.4))}
+.race-hub-embedded .space-cipa-latest-brief>strong{color:#effcff}
+.race-hub-embedded .space-cipa-hazard-brief{border-left:3px solid #ffc16b;background:linear-gradient(115deg,rgba(100,57,24,.25),rgba(7,22,40,.42))}
+.race-hub-embedded .space-cipa-hazard-brief>span{color:#ffd18a}
+.race-hub-embedded .space-cipa-hazard-brief>small{color:#e5cba7;font-size:9px;line-height:1.4}
+.race-hub-embedded .space-cipa-hazard-brief>button{min-height:34px;align-self:flex-start;padding:7px 10px;border:1px solid rgba(255,193,107,.52);border-radius:7px;background:rgba(255,193,107,.13);color:#ffe5bd;font:900 8px/1.2 system-ui,sans-serif;letter-spacing:.04em}
+
+
+/* Flight overlays: protect the centre silhouette and keep controls in separate corners. */
+.race-hub-embedded .space-mission-inbox-alert{z-index:24;top:10px;left:50%;width:min(430px,calc(100% - 300px));}
+.race-hub-embedded .space-proximity-toggle{z-index:10!important;top:auto!important;left:auto!important;right:10px!important;bottom:10px!important;min-height:34px!important;}
+.race-hub-embedded .space-proximity-actions{z-index:9;left:auto;right:10px;bottom:52px;transform:none;width:min(420px,calc(100% - 20px));max-height:46%;overflow-y:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;}
+.race-hub-embedded .space-proximity-copy{flex:1 1 100%;margin-right:0}
+.race-hub-embedded .space-chronicle-dock{left:10px;bottom:10px;width:min(260px,calc(100% - 20px));}
+.race-hub-embedded .space-menu-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.race-hub-embedded .space-menu-tabs button{min-width:0;padding:8px 4px;font-size:8px}
+.race-hub-embedded .space-chronicle-drawer{max-height:min(42%,320px)}
+.race-hub-embedded .space-flight-log-dock{position:absolute;z-index:18;left:10px;top:56px;width:min(220px,calc(100% - 20px));pointer-events:auto;font:800 9px/1.25 system-ui,sans-serif}
+.race-hub-embedded .space-flight-log-toggle{display:flex;align-items:center;gap:8px;min-height:30px;padding:6px 9px;border:1px solid rgba(133,190,255,.34);border-radius:8px;background:rgba(3,10,27,.82);color:#dff7ff;font:900 8px/1 system-ui,sans-serif;letter-spacing:.08em;cursor:pointer;backdrop-filter:blur(8px)}
+.race-hub-embedded .space-flight-log-toggle span{color:#9db8ce;font-size:7px}
+.race-hub-embedded .space-flight-log-toggle i{font-style:normal;color:#c5f36b;font-size:13px}
+.race-hub-embedded .space-flight-log-panel{position:absolute;left:0;top:36px;width:min(390px,calc(100vw - 40px));max-height:min(68vh,560px);display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;padding:10px;border:1px solid rgba(133,190,255,.42);border-radius:11px;background:rgba(3,10,27,.97);box-shadow:0 12px 32px rgba(0,0,0,.48);backdrop-filter:blur(12px)}
+.race-hub-embedded .space-flight-log-panel>header{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#dff8ff}
+.race-hub-embedded .space-flight-log-panel>header>div{display:grid;gap:3px}
+.race-hub-embedded .space-flight-log-panel>header b{font-size:10px;letter-spacing:.1em}
+.race-hub-embedded .space-flight-log-panel>header small{font-size:8px;color:#9db8ce}
+.race-hub-embedded .space-flight-log-panel>header button{width:30px;height:30px;border:1px solid #45627a;border-radius:7px;background:#13253a;color:#fff;font-size:18px}
+.race-hub-embedded .space-flight-log-list{min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:7px;padding-right:3px}
+.race-hub-embedded .space-flight-log-list .space-chronicle-entry{padding:9px;background:rgba(18,38,59,.72)}
+.race-hub-embedded .space-flight-log-list .space-chronicle-entry strong{font-size:11px;line-height:1.4}
+.race-hub-embedded .space-flight-log-list .space-chronicle-entry p{font-size:10px;line-height:1.55;white-space:normal;overflow-wrap:anywhere}
+.race-hub-embedded .space-flight-log-list .space-chronicle-entry-meta{font-size:8px}
+.race-hub-embedded .space-colony-mission-card{border-left:3px solid #9ed7e8}
+.race-hub-embedded .space-colony-mission-card.relation-cooperative{border-left-color:#8ee4ad}
+.race-hub-embedded .space-colony-mission-card.relation-conflict{border-left-color:#ff9b82;background:linear-gradient(110deg,rgba(88,35,39,.34),rgba(7,22,40,.42))}
+.race-hub-embedded .space-colony-mission-card.relation-neutral{border-left-color:#d9c17d}
+.race-hub-embedded .space-colony-mission-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.race-hub-embedded .space-colony-mission-actions button{min-height:34px;padding:7px 9px;border:1px solid rgba(133,190,255,.36);border-radius:7px;background:rgba(80,132,165,.16);color:#eaf7ff;font:850 8px/1.25 system-ui,sans-serif}
+.race-hub-embedded .space-colony-mission-actions button:disabled{opacity:.4}
+.race-hub-embedded .space-colony-mission-resolved{opacity:.72}
+.racing-3d-root .space-screen-signals{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.racing-3d-root .space-screen-signal{position:absolute;display:none;transform:translate(-50%,-50%);padding:3px 5px;border:1px solid rgba(111,232,245,.4);border-radius:5px;background:rgba(3,12,25,.62);color:#c8f5ff;font:900 7px/1 system-ui,sans-serif;letter-spacing:.08em;white-space:nowrap;text-shadow:0 1px 3px #000}
+.racing-3d-root .space-screen-signal[data-known="false"]{color:#a9b9c7;border-style:dashed;opacity:.7}
+.racing-3d-root .space-screen-signal[data-target="true"]{border-color:#c5f36b;background:rgba(20,40,21,.88);color:#efffb8;box-shadow:0 0 12px #c5f36655}
+.racing-3d-root .space-nav-arrow{position:absolute;z-index:7;display:none;pointer-events:none;transform:translate(-50%,-50%);color:#c5f36b;text-align:center;filter:drop-shadow(0 2px 4px #000)}
+.racing-3d-root .space-nav-arrow b{display:block;font:900 23px/1 system-ui,sans-serif;text-shadow:0 0 10px #c5f36b}
+.racing-3d-root .space-nav-arrow span{display:block;margin-top:2px;padding:3px 5px;border:1px solid #c5f36b88;border-radius:5px;background:#061423d9;color:#f0ffc7;font:900 7px/1 system-ui,sans-serif;letter-spacing:.06em;white-space:nowrap}
+.racing-3d-root .space-nav-arrow[data-onscreen="true"] b{display:none}
+@media(max-width:520px){
+ .race-hub-embedded .space-mission-inbox-alert{width:calc(100% - 16px);top:8px;left:8px;transform:none;min-height:42px}
+ .race-hub-embedded .space-flight-log-dock{left:8px;top:54px;width:170px}
+ .race-hub-embedded .space-flight-log-panel{width:min(340px,calc(100vw - 28px));max-height:62vh}
+ .race-hub-embedded .space-proximity-toggle{right:8px!important;bottom:8px!important}
+ .race-hub-embedded .space-proximity-actions{right:8px;bottom:48px;width:calc(100% - 16px);max-height:42%}
+ .race-hub-embedded .space-chronicle-dock{left:8px;bottom:8px;width:150px}
+ .race-hub-embedded .space-menu-tabs button{font-size:7px;padding:7px 2px}
+ .racing-3d-root .space-screen-signal{font-size:6px;padding:2px 3px}
+}
+
+@media(max-width:520px){
+ .race-hub-embedded .space-mission-inbox-alert{top:44px;left:8px;width:calc(100% - 16px);transform:none}
+ .race-hub-embedded .space-flight-log-dock{top:94px;left:8px}
+ .race-hub-embedded .space-flight-log-panel{max-height:54vh}
+}
+
+
+/* 2026-11-02 CIPA flight-readability correction.
+   Keep the three entry points available, but prevent their expanded content from
+   competing with the ship silhouette, map and each other. */
+.race-hub-embedded .space-mission-inbox-alert{
+  top:8px;left:8px;transform:none;width:min(390px,calc(100% - 150px));
+  min-height:40px;padding:6px 8px;z-index:24;
+}
+.race-hub-embedded .space-mission-inbox-copy small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.race-hub-embedded .space-flight-log-dock{
+  top:56px;left:8px;bottom:auto;width:min(190px,calc(100% - 150px));z-index:18;
+}
+.race-hub-embedded .space-flight-log-panel{
+  top:36px;left:0;width:min(390px,calc(100vw - 28px));
+  max-height:min(54svh,440px);grid-template-rows:auto minmax(0,1fr);
+}
+.race-hub-embedded .space-flight-log-list{min-height:0}
+.race-hub-embedded .space-chronicle-category{
+  border:1px solid rgba(133,190,255,.2);border-radius:8px;background:rgba(255,255,255,.025);
+}
+.race-hub-embedded .space-chronicle-category>summary{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  min-height:34px;padding:8px 10px;cursor:pointer;list-style:none;
+  color:#dff8ff;font:900 9px/1.2 system-ui,sans-serif;letter-spacing:.09em;
+}
+.race-hub-embedded .space-chronicle-category>summary::-webkit-details-marker{display:none}
+.race-hub-embedded .space-chronicle-category>summary::after{content:"+";color:#c5f36b;font-size:14px}
+.race-hub-embedded .space-chronicle-category[open]>summary::after{content:"−"}
+.race-hub-embedded .space-chronicle-category>summary small{color:#9db8ce;font-size:8px}
+.race-hub-embedded .space-chronicle-category-entries{display:grid;gap:6px;padding:0 7px 7px}
+.race-hub-embedded .space-flight-log-list .space-chronicle-category-entries .space-chronicle-entry{padding:8px}
+.race-hub-embedded .space-chronicle-category-entries .space-chronicle-entry-meta>span{color:#c5f36b}
+.race-hub-embedded .space-chronicle-dock{
+  left:8px;bottom:8px;width:min(220px,calc(100% - 16px));z-index:16;
+}
+.race-hub-embedded .space-chronicle-drawer{
+  max-height:min(34svh,270px);width:min(360px,calc(100vw - 24px));
+  overflow-y:auto;overscroll-behavior:contain;
+}
+.race-hub-embedded .space-pilot-licence-status{
+  padding:11px 12px;border:1px solid #3d8290;
+  background:#123d4b;color:#f0fdff;box-shadow:inset 0 0 0 1px #8ce8ed22;
+}
+.race-hub-embedded .space-pilot-licence-status>b{
+  display:block;color:#d9ff9b;font:950 12px/1.35 system-ui,sans-serif;
+  letter-spacing:.09em;text-shadow:0 1px 2px #061923;
+}
+.race-hub-embedded .space-pilot-licence-status>span{
+  color:#e1f5fa;font-size:10px;line-height:1.5;
+}
+@media(max-width:520px){
+  .race-hub-embedded .space-mission-inbox-alert{top:8px;left:8px;width:calc(100% - 142px);min-height:42px}
+  .race-hub-embedded .space-mission-inbox-copy small{-webkit-line-clamp:2}
+  .race-hub-embedded .space-flight-log-dock{top:56px;left:8px;width:132px}
+  .race-hub-embedded .space-flight-log-panel{max-height:48svh;width:min(340px,calc(100vw - 20px))}
+  .race-hub-embedded .space-chronicle-dock{left:8px;bottom:8px;width:190px}
+  .race-hub-embedded .space-chronicle-drawer{max-height:30svh;width:calc(100vw - 16px)}
+  .race-hub-embedded .space-chronicle-toggle{min-height:34px;padding:6px 8px}
+  .race-hub-embedded .space-pilot-licence-status>b{font-size:11px}
+}
