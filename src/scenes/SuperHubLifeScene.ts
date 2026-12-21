@@ -28,6 +28,8 @@ export class SuperHubLifeScene extends Phaser.Scene {
   private shiftDone = false;
   private powers = false;
   private flying = false;
+  private starvingMinutes = 0;
+  private dead = false;
   private history: EventRecord[] = [];
   private populationModel: PopulationState = createPopulationState(0x4d455453, 60, 0);
   private panel?: Phaser.GameObjects.Container;
@@ -70,7 +72,7 @@ export class SuperHubLifeScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number) {
-    if (!this.player || this.panel) return;
+    if (!this.player || this.panel || this.dead) return;
     let x = this.joystick.x, y = this.joystick.y;
     if (Math.abs(x) < .01 && Math.abs(y) < .01) {
       if (this.cursors.left.isDown || this.keys.A.isDown) x--;
@@ -167,7 +169,30 @@ export class SuperHubLifeScene extends Phaser.Scene {
       this.population += Math.max(1, Math.floor(this.population * .0006));
       this.record('Population grew', 'Households expanded as simulated time advanced.');
     }
-    if (this.nutrition <= 0) this.toastMessage('STARVING. Find food and eat. Death is possible after prolonged neglect; this prototype currently shows a warning stage.');
+    if (this.nutrition <= 0) {
+      this.starvingMinutes += minutes;
+      if (this.starvingMinutes >= 180 && !this.dead) this.dieFromStarvation();
+      else this.toastMessage('STARVING. Find food and eat now. Death follows prolonged neglect.');
+    } else this.starvingMinutes = 0;
+  }
+
+  private dieFromStarvation() {
+    this.dead = true;
+    this.flying = false;
+    this.record('The player died', 'Prolonged starvation caused death. A recoverable checkpoint is offered in this prototype.');
+    this.save();
+    this.open('YOU DIED', 'Your character went too long without food. Metsi Town and its history remain. Continue from home with reduced money, or reset this LIFE save.', [
+      { label: 'RECOVER AT HOME · CONTINUE', run: () => {
+        this.dead = false; this.starvingMinutes = 0; this.nutrition = 45; this.money = Math.max(0, this.money - 100);
+        this.day++; this.player.setPosition(490, 720); this.close();
+        this.record('Recovered after death', 'The player returned home with reduced funds and restored nutrition.');
+        this.toastMessage('You recovered at home. Keep food stocked.'); this.save();
+      } },
+      { label: 'RESET LIFE SAVE', run: () => {
+        try { localStorage.removeItem(SAVE); } catch { /* optional */ }
+        this.scene.restart();
+      } },
+    ]);
   }
 
   private createHud() {
@@ -265,6 +290,6 @@ export class SuperHubLifeScene extends Phaser.Scene {
     const n=targets.find(t=>Phaser.Math.Distance.Between(this.player.x,this.player.y,t[1],t[2])<110);
     this.prompt.setText(n?n[0]+' · TAP ACTION / PRESS E':this.powers?'WASD / ARROWS · FLIGHT · EYE BEAMS':'WASD / ARROWS · MOVE · SHIFT RUN · E INTERACT');
   }
-  private save(){try{localStorage.setItem(SAVE,JSON.stringify({money:this.money,food:this.food,nutrition:this.nutrition,day:this.day,elapsed:this.elapsed,population:this.population,development:this.development,shiftDone:this.shiftDone,powers:this.powers,flying:this.flying,history:this.history.slice(-80),populationModel:this.populationModel}));}catch{/* optional local save */}}
-  private restore(){try{const s=JSON.parse(localStorage.getItem(SAVE)||'{}');this.money=Phaser.Math.Clamp(Number(s.money)||120,0,1e7);this.food=Phaser.Math.Clamp(Number(s.food)||0,0,1000);this.nutrition=Phaser.Math.Clamp(Number(s.nutrition)||100,0,100);this.day=Phaser.Math.Clamp(Number(s.day)||1,1,1e5);this.elapsed=Phaser.Math.Clamp(Number(s.elapsed)||0,0,1e8);this.population=Phaser.Math.Clamp(Number(s.population)||840,1,1e6);this.development=Phaser.Math.Clamp(Number(s.development)||0,0,1e5);this.shiftDone=Boolean(s.shiftDone);this.powers=Boolean(s.powers);this.flying=Boolean(s.flying)&&this.powers;this.history=Array.isArray(s.history)?s.history.slice(-80):[];this.populationModel=restorePopulationState(s.populationModel,{haven:60,ship:0,colonies:{}},this.elapsed);}catch{/* bad save ignored */}}
+  private save(){try{localStorage.setItem(SAVE,JSON.stringify({money:this.money,food:this.food,nutrition:this.nutrition,day:this.day,elapsed:this.elapsed,population:this.population,development:this.development,shiftDone:this.shiftDone,powers:this.powers,flying:this.flying,starvingMinutes:this.starvingMinutes,dead:this.dead,history:this.history.slice(-80),populationModel:this.populationModel}));}catch{/* optional local save */}}
+  private restore(){try{const s=JSON.parse(localStorage.getItem(SAVE)||'{}');this.money=Phaser.Math.Clamp(Number(s.money)||120,0,1e7);this.food=Phaser.Math.Clamp(Number(s.food)||0,0,1000);this.nutrition=Phaser.Math.Clamp(Number(s.nutrition)||100,0,100);this.day=Phaser.Math.Clamp(Number(s.day)||1,1,1e5);this.elapsed=Phaser.Math.Clamp(Number(s.elapsed)||0,0,1e8);this.population=Phaser.Math.Clamp(Number(s.population)||840,1,1e6);this.development=Phaser.Math.Clamp(Number(s.development)||0,0,1e5);this.shiftDone=Boolean(s.shiftDone);this.powers=Boolean(s.powers);this.flying=Boolean(s.flying)&&this.powers;this.starvingMinutes=Phaser.Math.Clamp(Number(s.starvingMinutes)||0,0,100000);this.dead=Boolean(s.dead);this.history=Array.isArray(s.history)?s.history.slice(-80):[];this.populationModel=restorePopulationState(s.populationModel,{haven:60,ship:0,colonies:{}},this.elapsed);}catch{/* bad save ignored */}}
 }
