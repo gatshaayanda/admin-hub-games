@@ -28,6 +28,7 @@ function startHall() {
       { SriLankaLeagueIntroScene },
       { SriLankaLeagueSetupScene },
       { SriLankaLeagueGameScene },
+      { SuperHubLifeScene },
     ] = await Promise.all([
       import('phaser'),
       import('./pwa'),
@@ -53,6 +54,7 @@ function startHall() {
       import('./scenes/SriLankaLeagueIntroScene'),
       import('./scenes/SriLankaLeagueSetupScene'),
       import('./scenes/SriLankaLeagueGameScene'),
+      import('./scenes/SuperHubLifeScene'),
     ]);
 
     registerPwa();
@@ -76,7 +78,7 @@ function startHall() {
         min: { width: 320, height: 180 },
         max: { width: 0, height: 0 },
       },
-      scene: [BootScene, PublisherIntroScene, NameEntryScene, HallIntroScene, GameShellScene, PresidentsShoesIntroScene, PresidentsShoesSetupScene, PresidentsShoesGameScene, ShootersTriggerIntroScene, ShootersTriggerSetupScene, ShootersTriggerTrainingScene, ShootersTriggerLobbyScene, ShootersTriggerMediaScene, ShootersTriggerArenaScene, ShootersTriggerOnlineScene, WardrobeIntroScene, WardrobeLabScene, LivingWorldIntroScene, LivingWorldSetupScene, LivingWorldGameScene, SriLankaLeagueIntroScene, SriLankaLeagueSetupScene, SriLankaLeagueGameScene],
+      scene: [BootScene, PublisherIntroScene, NameEntryScene, HallIntroScene, GameShellScene, PresidentsShoesIntroScene, PresidentsShoesSetupScene, PresidentsShoesGameScene, ShootersTriggerIntroScene, ShootersTriggerSetupScene, ShootersTriggerTrainingScene, ShootersTriggerLobbyScene, ShootersTriggerMediaScene, ShootersTriggerArenaScene, ShootersTriggerOnlineScene, WardrobeIntroScene, WardrobeLabScene, LivingWorldIntroScene, LivingWorldSetupScene, LivingWorldGameScene, SriLankaLeagueIntroScene, SriLankaLeagueSetupScene, SriLankaLeagueGameScene, SuperHubLifeScene],
     };
 
     const game = new Phaser.Game(config);
