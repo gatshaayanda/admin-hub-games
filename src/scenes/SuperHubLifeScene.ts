@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { advancePopulation, createPopulationState, restorePopulationState, type PopulationState } from '../external/ggl-space/space-people';
 
 const SAVE = 'super-hub-life:save:v1';
 const WORLD = { width: 1800, height: 1200 };
@@ -28,6 +29,7 @@ export class SuperHubLifeScene extends Phaser.Scene {
   private powers = false;
   private flying = false;
   private history: EventRecord[] = [];
+  private populationModel: PopulationState = createPopulationState(0x4d455453, 60, 0);
   private panel?: Phaser.GameObjects.Container;
   private hud!: Phaser.GameObjects.Text;
   private prompt!: Phaser.GameObjects.Text;
@@ -154,7 +156,9 @@ export class SuperHubLifeScene extends Phaser.Scene {
   }
   private showHistory() {
     const entries = this.history.slice(-8).reverse().map(e => 'DAY ' + e.day + ' · ' + e.title + '\n' + e.detail).join('\n\n');
-    this.open('POPULATION DEVELOPMENT & HISTORY', 'METSI TOWN · ' + this.population.toLocaleString() + ' residents · Development stage ' + this.development + '\n\n' + (entries || 'The town history starts as you play.'), [{ label: 'CLOSE HISTORY', run: () => this.close() }]);
+    const socialModel = this.populationModel;
+    const summary = 'METSI TOWN · ' + this.population.toLocaleString() + ' residents · Development stage ' + this.development + '\n' + socialModel.households.length + ' households modelled · ' + socialModel.people.filter(p => p.alive).length + ' individual residents · ' + socialModel.relationships.length + ' family/social ties tracked.\n\n';
+    this.open('POPULATION DEVELOPMENT & HISTORY', summary + (entries || 'The town history starts as you play.'), [{ label: 'CLOSE HISTORY', run: () => this.close() }]);
   }
   private advance(delta: number) {
     const previous = this.elapsed, minutes = delta / 1000 * 1.5;
@@ -261,6 +265,6 @@ export class SuperHubLifeScene extends Phaser.Scene {
     const n=targets.find(t=>Phaser.Math.Distance.Between(this.player.x,this.player.y,t[1],t[2])<110);
     this.prompt.setText(n?n[0]+' · TAP ACTION / PRESS E':this.powers?'WASD / ARROWS · FLIGHT · EYE BEAMS':'WASD / ARROWS · MOVE · SHIFT RUN · E INTERACT');
   }
-  private save(){try{localStorage.setItem(SAVE,JSON.stringify({money:this.money,food:this.food,nutrition:this.nutrition,day:this.day,elapsed:this.elapsed,population:this.population,development:this.development,shiftDone:this.shiftDone,powers:this.powers,flying:this.flying,history:this.history.slice(-80)}));}catch{/* optional local save */}}
-  private restore(){try{const s=JSON.parse(localStorage.getItem(SAVE)||'{}');this.money=Phaser.Math.Clamp(Number(s.money)||120,0,1e7);this.food=Phaser.Math.Clamp(Number(s.food)||0,0,1000);this.nutrition=Phaser.Math.Clamp(Number(s.nutrition)||100,0,100);this.day=Phaser.Math.Clamp(Number(s.day)||1,1,1e5);this.elapsed=Phaser.Math.Clamp(Number(s.elapsed)||0,0,1e8);this.population=Phaser.Math.Clamp(Number(s.population)||840,1,1e6);this.development=Phaser.Math.Clamp(Number(s.development)||0,0,1e5);this.shiftDone=Boolean(s.shiftDone);this.powers=Boolean(s.powers);this.flying=Boolean(s.flying)&&this.powers;this.history=Array.isArray(s.history)?s.history.slice(-80):[];}catch{/* bad save ignored */}}
+  private save(){try{localStorage.setItem(SAVE,JSON.stringify({money:this.money,food:this.food,nutrition:this.nutrition,day:this.day,elapsed:this.elapsed,population:this.population,development:this.development,shiftDone:this.shiftDone,powers:this.powers,flying:this.flying,history:this.history.slice(-80),populationModel:this.populationModel}));}catch{/* optional local save */}}
+  private restore(){try{const s=JSON.parse(localStorage.getItem(SAVE)||'{}');this.money=Phaser.Math.Clamp(Number(s.money)||120,0,1e7);this.food=Phaser.Math.Clamp(Number(s.food)||0,0,1000);this.nutrition=Phaser.Math.Clamp(Number(s.nutrition)||100,0,100);this.day=Phaser.Math.Clamp(Number(s.day)||1,1,1e5);this.elapsed=Phaser.Math.Clamp(Number(s.elapsed)||0,0,1e8);this.population=Phaser.Math.Clamp(Number(s.population)||840,1,1e6);this.development=Phaser.Math.Clamp(Number(s.development)||0,0,1e5);this.shiftDone=Boolean(s.shiftDone);this.powers=Boolean(s.powers);this.flying=Boolean(s.flying)&&this.powers;this.history=Array.isArray(s.history)?s.history.slice(-80):[];this.populationModel=restorePopulationState(s.populationModel,{haven:60,ship:0,colonies:{}},this.elapsed);}catch{/* bad save ignored */}}
 }
