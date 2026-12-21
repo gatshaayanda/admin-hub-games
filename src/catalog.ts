@@ -100,7 +100,7 @@ export function renderCatalog(onPlay: (gameId: GameMenuItem['id']) => void) {
 
       <footer class="game-menu-footer">
         <span>ADMIN HUB × PHASER</span>
-        <span>6 PLAY NOW · 2 IN DEVELOPMENT</span>
+        <span>${games.filter(game => game.status === 'PLAY NOW').length} PLAY NOW · ${games.filter(game => game.status === 'IN DEVELOPMENT').length} IN DEVELOPMENT</span>
       </footer>
     </main>
   `);
