@@ -180,6 +180,7 @@ export class PublisherIntroScene extends Phaser.Scene {
       renderCatalog((gameId) => {
         // The menu is an HTML overlay only. Once it is dismissed, hand control
         // directly to the selected game's own intro. Hall keeps its proven path.
+        if (gameId === 'super-hub-life') this.scene.start('SuperHubLifeScene');
         if (gameId === 'hall') this.scene.start('HallIntroScene');
         if (gameId === 'living-world') this.scene.start('LivingWorldIntroScene');
         if (gameId === 'presidents-shoes') this.scene.start('PresidentsShoesIntroScene');
