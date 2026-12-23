@@ -92,7 +92,7 @@ export class KhoiKhoiHuntGameScene extends Phaser.Scene {
   private spawnImpalas() {
     for (let i = 0; i < 6; i++) {
       const x = this.worldWidth * 0.62 + (i % 3) * 70;
-      const y = this.worldHeight * 0.35 + Math.floor(i / 3) * 90;
+      const y = this.worldHeight * 0.58 + Math.floor(i / 3) * 70;
       const graphic = this.add.graphics().setDepth(12);
       const impala: Impala = { x, y, vx: 0, vy: 0, alert: 0, alive: true, graphic };
       this.drawImpala(impala);
@@ -208,7 +208,7 @@ export class KhoiKhoiHuntGameScene extends Phaser.Scene {
       const hit = this.impalas.find(a => a.alive && Phaser.Math.Distance.Between(spear.x, spear.y, a.x, a.y) < 19);
       if (hit) {
         hit.alive = false; this.drawImpala(hit); this.hunts += 1;
-        this.message.setText('HUNT COMPLETE · '+this.hunts+' IMPALA · RECOVER YOUR SPEAR');
+        this.message.setText(this.impalas.some(a => a.alive) ? 'HUNT COMPLETE · '+this.hunts+' IMPALA · RECOVER YOUR SPEAR' : 'HERD CLEARED · HUNT COMPLETE · '+this.hunts+' IMPALA');
         spear.graphic.destroy(); this.spears = this.spears.filter(s => s !== spear);
       } else if (spear.x < 0 || spear.y < 0 || spear.x > this.worldWidth || spear.y > this.worldHeight) {
         spear.graphic.destroy(); this.spears = this.spears.filter(s => s !== spear);
