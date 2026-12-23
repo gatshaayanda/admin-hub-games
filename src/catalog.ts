@@ -1,7 +1,7 @@
 import { markInstallSurfaceReady } from './pwa';
 
 type GameMenuItem = {
-  id: 'hall' | 'living-world' | 'presidents-shoes' | 'shooters-trigger' | 'wardrobe' | 'sri-lanka-league' | 'ggl-space' | 'big-brothers-racing';
+  id: 'hall' | 'living-world' | 'presidents-shoes' | 'shooters-trigger' | 'wardrobe' | 'sri-lanka-league' | 'ggl-space' | 'big-brothers-racing' | 'khoi-khoi-hunt';
   title: string;
   description: string;
   status: 'PLAY NOW' | 'IN DEVELOPMENT';
@@ -29,6 +29,13 @@ const games: GameMenuItem[] = [
     id: 'living-world',
     title: 'PAWS WORLD',
     description: 'Name your own dog, explore the open range, care for your companion and guide sheep and goats into the safe pen.',
+    status: 'PLAY NOW',
+    playable: true,
+  },
+  {
+    id: 'khoi-khoi-hunt',
+    title: 'KHOI KHOI · IMPALA HUNT',
+    description: 'Track a fleeing impala herd, move through the TTT Series – Grassland savanna and test your spear throw in a standalone hunting prototype.',
     status: 'PLAY NOW',
     playable: true,
   },
@@ -99,7 +106,7 @@ export function renderCatalog(onPlay: (gameId: GameMenuItem['id']) => void) {
 
       <footer class="game-menu-footer">
         <span>ADMIN HUB × PHASER</span>
-        <span>6 PLAY NOW · 2 IN DEVELOPMENT</span>
+        <span>7 PLAY NOW · 2 IN DEVELOPMENT</span>
       </footer>
     </main>
   `);
