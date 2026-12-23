@@ -220,9 +220,12 @@ export class KhoiKhoiHuntGameScene extends Phaser.Scene {
     this.hunger = Math.max(0, this.hunger - dt * 0.12);
     if (time - this.lastTrack > 1300) {
       this.lastTrack = time;
-      const dot = this.add.circle(this.hunterX - 7, this.hunterY + 13, 3, 0x65502d, 0.55).setDepth(5);
-      this.trackDots.push(dot);
-      if (this.trackDots.length > 50) this.trackDots.shift()?.destroy();
+      for (const animal of this.impalas.filter(a => a.alive)) {
+        const leftPrint = this.add.circle(animal.x - 7, animal.y + 12, 2.5, 0x65502d, 0.48).setDepth(5);
+        const rightPrint = this.add.circle(animal.x + 7, animal.y + 12, 2.5, 0x65502d, 0.48).setDepth(5);
+        this.trackDots.push(leftPrint, rightPrint);
+      }
+      while (this.trackDots.length > 60) this.trackDots.shift()?.destroy();
     }
     const remaining = this.impalas.filter(a => a.alive).length;
     this.hud.setText('IMPALA HUNT  ·  TTT GRASSLAND\nSTAMINA  '+Math.round(this.stamina)+'%   FOOD  '+Math.round(this.hunger)+'%\nHUNTS  '+this.hunts+'   HERD  '+remaining+' REMAINING');
