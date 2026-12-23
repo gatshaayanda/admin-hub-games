@@ -24,6 +24,14 @@ export class KhoiKhoiHuntGameScene extends Phaser.Scene {
   private worldHeight = 1100;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private spaceHeld = false;
+  private joystickBase!: Phaser.GameObjects.Graphics;
+  private joystickKnob!: Phaser.GameObjects.Graphics;
+  private joystickPointerId: number | null = null;
+  private joystickX = 0;
+  private joystickY = 0;
+  private joystickCenterX = 82;
+  private joystickCenterY = 0;
+  private joystickRadius = 42;
 
   constructor() { super('KhoiKhoiHuntGameScene'); }
 
@@ -53,11 +61,37 @@ export class KhoiKhoiHuntGameScene extends Phaser.Scene {
       padding: { x: 16, y: 13 }, fontStyle: 'bold',
     }).setOrigin(1, 1).setScrollFactor(0).setDepth(100).setInteractive({ useHandCursor: true });
     this.throwButton.on('pointerdown', () => this.throwSpear());
+
+    // Mobile twin-axis virtual joystick, fixed to the lower-left of the screen.
+    this.joystickCenterY = height - 88;
+    this.joystickBase = this.add.graphics().setScrollFactor(0).setDepth(110);
+    this.joystickKnob = this.add.graphics().setScrollFactor(0).setDepth(111);
+    this.drawJoystick();
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      const jx = pointer.x - this.joystickCenterX;
+      const jy = pointer.y - this.joystickCenterY;
+      if (Math.hypot(jx, jy) <= this.joystickRadius + 22) {
+        this.joystickPointerId = pointer.id;
+        this.moveX = 0;
+        this.moveY = 0;
+        this.updateJoystick(pointer);
+        return;
+      }
       if (pointer.x < width - 170 || pointer.y < height - 100) {
         const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
         this.moveX = world.x;
         this.moveY = world.y;
+      }
+    });
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (this.joystickPointerId === pointer.id && pointer.isDown) this.updateJoystick(pointer);
+    });
+    this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      if (this.joystickPointerId === pointer.id) {
+        this.joystickPointerId = null;
+        this.joystickX = 0;
+        this.joystickY = 0;
+        this.drawJoystick();
       }
     });
     this.scale.on(Phaser.Scale.Events.RESIZE, this.resizeHud, this);
@@ -155,14 +189,45 @@ export class KhoiKhoiHuntGameScene extends Phaser.Scene {
     spear.graphic.setRotation(Math.atan2(spear.vy, spear.vx));
   }
 
+  private updateJoystick(pointer: Phaser.Input.Pointer) {
+    const dx = pointer.x - this.joystickCenterX;
+    const dy = pointer.y - this.joystickCenterY;
+    const distance = Math.hypot(dx, dy);
+    const scale = distance > this.joystickRadius ? this.joystickRadius / distance : 1;
+    this.joystickX = (dx * scale) / this.joystickRadius;
+    this.joystickY = (dy * scale) / this.joystickRadius;
+    this.drawJoystick();
+  }
+
+  private drawJoystick() {
+    if (!this.joystickBase || !this.joystickKnob) return;
+    this.joystickBase.clear();
+    this.joystickBase.fillStyle(0x202719, 0.58).fillCircle(this.joystickCenterX, this.joystickCenterY, this.joystickRadius + 17);
+    this.joystickBase.lineStyle(3, 0xfff6dc, 0.72).strokeCircle(this.joystickCenterX, this.joystickCenterY, this.joystickRadius + 17);
+    this.joystickBase.fillStyle(0xfff6dc, 0.16).fillCircle(this.joystickCenterX, this.joystickCenterY, this.joystickRadius);
+    this.joystickKnob.clear();
+    this.joystickKnob.fillStyle(0xd8c49a, 0.94).fillCircle(
+      this.joystickCenterX + this.joystickX * this.joystickRadius,
+      this.joystickCenterY + this.joystickY * this.joystickRadius,
+      20,
+    );
+    this.joystickKnob.lineStyle(2, 0x4b3824, 0.9).strokeCircle(
+      this.joystickCenterX + this.joystickX * this.joystickRadius,
+      this.joystickCenterY + this.joystickY * this.joystickRadius,
+      20,
+    );
+  }
+
   private resizeHud(width: number, height: number) {
     this.throwButton.setPosition(width - 18, height - 22);
     this.message.setPosition(width / 2, height * 0.17);
+    this.joystickCenterY = height - 88;
+    this.drawJoystick();
   }
 
   update(time: number, delta: number) {
     const dt = Math.min(delta / 1000, 0.05);
-    let dx = 0, dy = 0;
+    let dx = this.joystickX, dy = this.joystickY;
     if (this.keys?.W.isDown || this.keys?.UP.isDown) dy -= 1;
     if (this.keys?.S.isDown || this.keys?.DOWN.isDown) dy += 1;
     if (this.keys?.A.isDown || this.keys?.LEFT.isDown) dx -= 1;
