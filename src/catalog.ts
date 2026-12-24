@@ -36,7 +36,7 @@ const games: GameMenuItem[] = [
   {
     id: 'khoi-khoi-hunt',
     title: 'KHOI KHOI · IMPALA HUNT',
-    description: 'A direct clone of the GGL Space experience, launched under the Impala Hunt game entry.',
+    description: 'Enter a Botswana-inspired savanna, explore the bushveld and observe an impala herd. First field-exploration build.',
     status: 'PLAY NOW',
     playable: true,
   },
