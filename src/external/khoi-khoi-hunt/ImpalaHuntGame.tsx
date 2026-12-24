@@ -15,22 +15,37 @@ function makeHunter() {
   const skin = new THREE.MeshStandardMaterial({ color: "#986c4d", roughness: 1 });
   const pack = new THREE.Mesh(new THREE.BoxGeometry(.62, .78, .34), dark);
   pack.position.set(0, 1.45, .27); root.add(pack);
+  const pelvis = new THREE.Group(); pelvis.position.y = 1.02; root.add(pelvis);
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.34, .65, 5, 8), cloth);
-  torso.position.y = 1.45; root.add(torso);
+  torso.position.y = .43; pelvis.add(torso);
   const head = new THREE.Mesh(new THREE.SphereGeometry(.24, 12, 10), skin);
-  head.position.set(0, 2.12, -.03); root.add(head);
+  head.position.set(0, 1.10, -.03); pelvis.add(head);
   const hat = new THREE.Mesh(new THREE.CylinderGeometry(.31, .34, .1, 12), dark);
-  hat.position.set(0, 2.31, -.03); root.add(hat);
+  hat.position.set(0, 1.29, -.03); pelvis.add(hat);
+  const legs: THREE.Group[] = [];
+  const arms: THREE.Group[] = [];
   for (const side of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(.12, .62, 4, 7), dark);
-    leg.position.set(side * .16, .48, 0); root.add(leg);
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(.09, .48, 4, 7), cloth);
-    arm.position.set(side * .39, 1.48, -.04); arm.rotation.z = side * -.12; root.add(arm);
+    const leg = new THREE.Group(); leg.position.set(side * .16, -.02, 0); pelvis.add(leg);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(.115, .38, 4, 7), dark);
+    thigh.position.y = -.24; leg.add(thigh);
+    const knee = new THREE.Group(); knee.position.y = -.46; leg.add(knee);
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(.085, .37, 4, 7), dark);
+    shin.position.y = -.22; knee.add(shin);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(.16, .10, .29), dark);
+    foot.position.set(0, -.43, -.07); knee.add(foot);
+    legs.push(leg);
+    const arm = new THREE.Group(); arm.position.set(side * .39, .78, -.04); pelvis.add(arm);
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(.09, .30, 4, 7), cloth);
+    upper.position.y = -.18; arm.add(upper);
+    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(.075, .25, 4, 7), cloth);
+    forearm.position.y = -.46; arm.add(forearm);
+    arms.push(arm);
   }
   const bow = new THREE.Mesh(new THREE.TorusGeometry(.34, .035, 7, 22, Math.PI), new THREE.MeshStandardMaterial({ color: "#b58a4c", roughness: .85 }));
   bow.position.set(.43, 1.42, -.43); bow.rotation.z = Math.PI / 2; root.add(bow);
   const grip = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .42, 7), dark);
   grip.position.set(.43, 1.42, -.43); root.add(grip);
+  root.userData.locomotion = { pelvis, legs, arms, knees: legs.map(leg => leg.children[1] as THREE.Group) };
   return root;
 }
 
@@ -137,6 +152,7 @@ export default function ImpalaHuntGame() {
     const dustGeometry = new THREE.SphereGeometry(.18, 6, 5);
     for (let i = 0; i < 22; i++) { const puff = new THREE.Mesh(dustGeometry, new THREE.MeshBasicMaterial({ color: "#c6a879", transparent: true, opacity: .25, depthWrite: false })); puff.visible = false; scene.add(puff); dustPool.push(puff); }
     let dustClock = 0, lastShot = -10;
+    let gaitDistance = 0, gaitPhase = 0, previousX = 0, previousZ = 0;
     let yaw = 0, throttle = 0, vx = 0, vz = 0, sprintEnergy = 100, last = performance.now(), raf = 0, uiTimer = 0;
     const target = new THREE.Vector3();
     const desiredCamera = new THREE.Vector3();
@@ -161,10 +177,32 @@ export default function ImpalaHuntGame() {
       hunter.position.x += vx * dt; hunter.position.z += vz * dt;
       hunter.position.y = 0;
       hunter.rotation.y = yaw;
+      const actualSpeed = Math.hypot(vx, vz);
+      const locomotion = hunter.userData.locomotion as { pelvis: THREE.Group; legs: THREE.Group[]; arms: THREE.Group[]; knees: THREE.Group[] };
+      const normalizedSpeed = clamp(actualSpeed / 7.8, 0, 1.5);
+      const moving = actualSpeed > .16;
+      const sprinting = boosting && moving;
+      const cadence = sprinting ? 2.65 : normalizedSpeed > .12 ? 1.65 : 0;
+      if (moving) gaitPhase += dt * cadence * (1 + normalizedSpeed * 1.7) * Math.PI * 2;
+      const stride = moving ? Math.sin(gaitPhase) : 0;
+      const strideLift = moving ? Math.max(0, Math.cos(gaitPhase)) : 0;
+      locomotion.legs.forEach((leg, index) => {
+        const phase = gaitPhase + (index === 0 ? 0 : Math.PI);
+        const swing = moving ? Math.sin(phase) : 0;
+        const lift = moving ? Math.max(0, Math.cos(phase)) : 0;
+        leg.rotation.x = swing * (sprinting ? .68 : .42) * normalizedSpeed;
+        locomotion.knees[index].rotation.x = -.12 - lift * (sprinting ? .82 : .48);
+      });
+      locomotion.arms.forEach((arm, index) => {
+        const opposite = stride * (index === 0 ? -1 : 1);
+        arm.rotation.x = opposite * (sprinting ? .52 : .34) * normalizedSpeed;
+        arm.rotation.z = (index === 0 ? -.08 : .08) + (sprinting ? -.08 : 0);
+      });
+      locomotion.pelvis.position.y = 1.02 + (moving ? Math.abs(Math.sin(gaitPhase * 2)) * (sprinting ? .045 : .025) : Math.sin(now * .0018) * .008);
+      locomotion.pelvis.rotation.x = moving ? -(sprinting ? .17 : .07) * normalizedSpeed : 0;
       hunter.rotation.z = clamp(-smoothedSteer * .07, -.08, .08);
       if (boosting) sprintEnergy = Math.max(0, sprintEnergy - dt * 25);
       else sprintEnergy = Math.min(100, sprintEnergy + dt * 11);
-      const actualSpeed = Math.hypot(vx, vz);
       if (input.fire && now - lastShot > 360) {
         lastShot = now;
         const arrow = new THREE.Group();
@@ -193,8 +231,9 @@ export default function ImpalaHuntGame() {
       dustPool.forEach(puff => { if (!puff.visible) return; const life = (puff.userData.life as number) - dt; puff.userData.life = life; puff.position.y += dt * .65; puff.scale.multiplyScalar(1 + dt * 1.8); (puff.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / .65) * .25; if (life <= 0) puff.visible = false; });
 
       target.set(hunter.position.x + forward.x * 5, 1.8, hunter.position.z + forward.z * 5);
-      desiredCamera.set(hunter.position.x - forward.x * 10, 5.2, hunter.position.z - forward.z * 10);
-      camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * 4.5));
+      const cameraDistance = boosting ? 11.8 : 10;
+      desiredCamera.set(hunter.position.x - forward.x * cameraDistance, boosting ? 5.65 : 5.2, hunter.position.z - forward.z * cameraDistance);
+      camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * (boosting ? 3.8 : 4.5)));
       camera.lookAt(target);
       herd.forEach((animal, i) => {
         animal.position.y = Math.sin(now * .0015 + i) * .025;
