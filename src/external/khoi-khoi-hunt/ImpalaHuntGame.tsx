@@ -1,167 +1,251 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import * as THREE from "three";
 
-type Point = { x: number; y: number };
-
+type InputState = { steer: number; throttle: number; sprint: boolean };
+type TouchOrigin = { x: number; y: number; pointerId: number };
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+const damp = (current: number, target: number, rate: number, dt: number) => current + (target - current) * (1 - Math.exp(-rate * dt));
 
-function drawImpala(ctx: CanvasRenderingContext2D, x: number, ground: number, scale: number, facing: number) {
-  ctx.save();
-  ctx.translate(x, ground);
-  ctx.scale(scale * facing, scale);
-  ctx.fillStyle = "#9b6840";
-  ctx.beginPath();
-  ctx.ellipse(0, -25, 27, 12, -0.08, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(17, -30); ctx.lineTo(28, -48); ctx.lineTo(37, -53); ctx.lineTo(41, -48);
-  ctx.lineTo(34, -40); ctx.lineTo(29, -22); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = "#ead9b6";
-  ctx.beginPath(); ctx.ellipse(3, -17, 20, 5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = "#503b2b"; ctx.lineWidth = 3; ctx.lineCap = "round";
-  for (const leg of [-17, -5, 13, 22]) {
-    ctx.beginPath(); ctx.moveTo(leg, -20); ctx.lineTo(leg + (leg > 0 ? 2 : -2), 0); ctx.stroke();
+function makeHunter() {
+  const root = new THREE.Group();
+  const cloth = new THREE.MeshStandardMaterial({ color: "#5b6544", roughness: 1 });
+  const dark = new THREE.MeshStandardMaterial({ color: "#30382b", roughness: 1 });
+  const skin = new THREE.MeshStandardMaterial({ color: "#986c4d", roughness: 1 });
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(.62, .78, .34), dark);
+  pack.position.set(0, 1.45, .27); root.add(pack);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.34, .65, 5, 8), cloth);
+  torso.position.y = 1.45; root.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.24, 12, 10), skin);
+  head.position.set(0, 2.12, -.03); root.add(head);
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(.31, .34, .1, 12), dark);
+  hat.position.set(0, 2.31, -.03); root.add(hat);
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(.12, .62, 4, 7), dark);
+    leg.position.set(side * .16, .48, 0); root.add(leg);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(.09, .48, 4, 7), cloth);
+    arm.position.set(side * .39, 1.48, -.04); arm.rotation.z = side * -.12; root.add(arm);
   }
-  ctx.beginPath(); ctx.moveTo(-25, -28); ctx.lineTo(-36, -34); ctx.lineTo(-40, -30); ctx.stroke();
-  ctx.strokeStyle = "#4a3828"; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(34, -50); ctx.quadraticCurveTo(42, -72, 34, -82); ctx.moveTo(36, -50); ctx.quadraticCurveTo(53, -67, 47, -79); ctx.stroke();
-  ctx.fillStyle = "#201b16"; ctx.beginPath(); ctx.arc(38, -48, 1.8, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
+  return root;
 }
 
-function drawTree(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
-  ctx.fillStyle = "#59452f"; ctx.fillRect(-4, -46, 8, 48);
-  ctx.fillStyle = "#536744";
-  ctx.beginPath(); ctx.ellipse(0, -56, 32, 17, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(-18, -47, 22, 12, -.2, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(19, -48, 23, 13, .2, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
+function makeImpala(seed: number) {
+  const root = new THREE.Group();
+  const coat = new THREE.MeshStandardMaterial({ color: seed % 2 ? "#a9784c" : "#bd8958", roughness: 1 });
+  const cream = new THREE.MeshStandardMaterial({ color: "#e8d8b9", roughness: 1 });
+  const dark = new THREE.MeshStandardMaterial({ color: "#44362a", roughness: 1 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(.34, .82, 5, 8), coat);
+  body.rotation.z = Math.PI / 2; body.position.y = .94; root.add(body);
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(.29, 10, 8), coat);
+  chest.position.set(0, 1.05, -.43); root.add(chest);
+  const neck = new THREE.Mesh(new THREE.CapsuleGeometry(.12, .48, 4, 7), coat);
+  neck.position.set(0, 1.32, -.61); neck.rotation.x = -.32; root.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), coat);
+  head.position.set(0, 1.57, -.76); root.add(head);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(.25, 10, 8), cream);
+  belly.scale.set(1, .38, 1.45); belly.position.set(0, .75, -.02); root.add(belly);
+  for (const x of [-.2, .2]) for (const z of [-.43, .37]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, .66, 6), dark);
+    leg.position.set(x, .38, z); root.add(leg);
+  }
+  for (const side of [-1, 1]) {
+    const horn = new THREE.Mesh(new THREE.TorusGeometry(.18, .025, 5, 12, Math.PI * .85), dark);
+    horn.position.set(side * .1, 1.77, -.75); horn.rotation.x = Math.PI / 2; horn.rotation.z = side * .25; root.add(horn);
+  }
+  return root;
 }
 
 export default function ImpalaHuntGame() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const movement = useRef({ x: 0, y: 0 });
-  const position = useRef<Point>({ x: 0, y: 0 });
+  const mountRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<InputState>({ steer: 0, throttle: 0, sprint: false });
+  const touchOriginRef = useRef<TouchOrigin | null>(null);
   const [started, setStarted] = useState(false);
-  const [message, setMessage] = useState("Find the herd. Move quietly and observe the range.");
-  const [distance, setDistance] = useState(180);
+  const [speed, setSpeed] = useState(0);
+  const [message, setMessage] = useState("Move quietly through the bushveld and observe the herd.");
+  const [stick, setStick] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    let frame = 0;
-    let width = 0;
-    let height = 0;
-    let raf = 0;
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = rect.width; height = rect.height;
-      canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
-    resize();
+    const host = mountRef.current;
+    if (!host) return;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+    } catch {
+      host.dataset.webgl = "unavailable";
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+    renderer.setSize(host.clientWidth || 900, host.clientHeight || 560);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.domElement.setAttribute("aria-label", "Three-dimensional Botswana bushveld with a third-person hunter camera");
+    host.appendChild(renderer.domElement);
 
-    const render = () => {
-      frame += 1;
-      const w = width; const h = height;
-      const driftX = position.current.x;
-      const driftY = position.current.y;
-      const sky = ctx.createLinearGradient(0, 0, 0, h * .68);
-      sky.addColorStop(0, "#8fc0d0"); sky.addColorStop(.68, "#d9d4ad"); sky.addColorStop(1, "#e9c98b");
-      ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = "#f6df9a"; ctx.beginPath(); ctx.arc(w * .79, h * .2, Math.min(w, h) * .055, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#8d9b70"; ctx.beginPath(); ctx.moveTo(0, h * .55); ctx.quadraticCurveTo(w * .24, h * .42, w * .48, h * .55); ctx.quadraticCurveTo(w * .72, h * .43, w, h * .54); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.fill();
-      ctx.fillStyle = "#b49b64"; ctx.beginPath(); ctx.moveTo(0, h * .63); ctx.quadraticCurveTo(w * .35, h * .53, w * .62, h * .65); ctx.quadraticCurveTo(w * .84, h * .57, w, h * .64); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.fill();
-      const horizon = h * (.61 + driftY * .025);
-      for (let i = 0; i < 8; i++) {
-        const x = ((i * 173 + driftX * 34) % (w + 160) + w + 160) % (w + 160) - 80;
-        drawTree(ctx, x, horizon + 9 + (i % 3) * 5, .42 + (i % 4) * .1);
-      }
-      ctx.fillStyle = "#9a824f"; ctx.fillRect(0, horizon + 12, w, h - horizon);
-      for (let i = 0; i < 170; i++) {
-        const x = (i * 47 + (driftX * (i % 2 ? 15 : 7)) + w * 4) % w;
-        const y = horizon + 22 + ((i * 31) % Math.max(1, h - horizon - 15));
-        ctx.strokeStyle = i % 3 ? "#657b43" : "#d2b46e"; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 2, y - 5 - (i % 5)); ctx.stroke();
-      }
-      const herdX = w * .65 - driftX * 18;
-      const herdY = horizon + h * .13 + driftY * 7;
-      drawImpala(ctx, herdX, herdY, Math.max(.55, Math.min(1.35, h / 520)), -1);
-      drawImpala(ctx, herdX + 70, herdY + 11, Math.max(.38, Math.min(1.05, h / 650)), 1);
-      drawImpala(ctx, herdX - 75, herdY + 18, Math.max(.32, Math.min(.9, h / 720)), -1);
-      const vignette = ctx.createRadialGradient(w / 2, h / 2, h * .22, w / 2, h / 2, h * .8);
-      vignette.addColorStop(0, "transparent"); vignette.addColorStop(1, "rgba(26,34,20,.28)");
-      ctx.fillStyle = vignette; ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(w / 2 - 12, h / 2); ctx.lineTo(w / 2 - 4, h / 2); ctx.moveTo(w / 2 + 4, h / 2); ctx.lineTo(w / 2 + 12, h / 2); ctx.moveTo(w / 2, h / 2 - 12); ctx.lineTo(w / 2, h / 2 - 4); ctx.moveTo(w / 2, h / 2 + 4); ctx.lineTo(w / 2, h / 2 + 12); ctx.stroke();
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#b9d0d0");
+    scene.fog = new THREE.Fog("#c5c5a1", 42, 190);
+    const camera = new THREE.PerspectiveCamera(62, (host.clientWidth || 900) / (host.clientHeight || 560), .1, 260);
+    scene.add(new THREE.HemisphereLight("#e5f0ed", "#746044", 2.1));
+    const sun = new THREE.DirectionalLight("#fff0cf", 2.6);
+    sun.position.set(-35, 65, -24); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); scene.add(sun);
+
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshStandardMaterial({ color: "#a58a59", roughness: 1 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -.08; ground.receiveShadow = true; scene.add(ground);
+    const farHillMat = new THREE.MeshStandardMaterial({ color: "#87906a", roughness: 1 });
+    for (let i = 0; i < 9; i++) {
+      const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), farHillMat);
+      hill.scale.set(22 + (i % 3) * 8, 5 + (i % 2) * 2, 10);
+      hill.position.set(-110 + i * 28, 2, -95 - (i % 3) * 13); scene.add(hill);
+    }
+    const treeMat = new THREE.MeshStandardMaterial({ color: "#596a43", roughness: 1 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: "#55412e", roughness: 1 });
+    let seed = 19;
+    const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 115; i++) {
+      const x = (random() - .5) * 260, z = -20 - random() * 220;
+      if (Math.abs(x) < 9 && z > -70) continue;
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.18, .3, 3.2, 7), trunkMat); trunk.position.y = 1.6; trunk.castShadow = true; tree.add(trunk);
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 7), treeMat);
+      crown.scale.set(2.8 + random() * 2.5, .8 + random() * .5, 1.8 + random() * 1.5); crown.position.y = 3.5; crown.castShadow = true; tree.add(crown);
+      tree.position.set(x, 0, z); scene.add(tree);
+    }
+    const grassMat = new THREE.MeshStandardMaterial({ color: "#77834c", roughness: 1 });
+    const grassGeo = new THREE.ConeGeometry(.055, .6, 4);
+    for (let i = 0; i < 900; i++) {
+      const tuft = new THREE.Mesh(grassGeo, grassMat);
+      tuft.position.set((random() - .5) * 240, .28, -20 - random() * 220);
+      tuft.rotation.z = (random() - .5) * .4; scene.add(tuft);
+    }
+
+    const hunter = makeHunter(); hunter.position.set(0, 0, 0); hunter.traverse(o => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true; }); scene.add(hunter);
+    const herd = [makeImpala(1), makeImpala(2), makeImpala(3), makeImpala(4)];
+    herd.forEach((animal, i) => { animal.position.set(8 + (i % 2) * 4, 0, -38 - Math.floor(i / 2) * 7); animal.rotation.y = Math.PI + (i - 1) * .12; animal.traverse(o => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true; }); scene.add(animal); });
+
+    let yaw = 0, throttle = 0, vx = 0, vz = 0, sprintEnergy = 100, last = performance.now(), raf = 0, uiTimer = 0;
+    const target = new THREE.Vector3();
+    const desiredCamera = new THREE.Vector3();
+    const forward = new THREE.Vector3();
+    const render = (now: number) => {
+      const dt = Math.min(.04, Math.max(.001, (now - last) / 1000)); last = now;
+      const input = inputRef.current;
+      const steer = input.steer;
+      const steerEase = 1 - Math.exp(-dt * (Math.abs(steer) > Math.abs((hunter.userData.steering as number) || 0) ? 16 : 10));
+      hunter.userData.steering = damp((hunter.userData.steering as number) || 0, steer, steerEase / Math.max(dt, .001), dt);
+      const smoothedSteer = hunter.userData.steering as number;
+      yaw += -smoothedSteer * 2.45 * dt;
+      throttle = damp(throttle, input.throttle, input.throttle !== 0 ? 9 : 7, dt);
+      const boosting = input.sprint && sprintEnergy > 0 && throttle > .05;
+      const accel = throttle * 14 + (boosting ? 18 : 0);
+      forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+      vx += forward.x * accel * dt; vz += forward.z * accel * dt;
+      if (Math.abs(input.throttle) < .01 && !boosting) { vx *= Math.exp(-dt * 5.5); vz *= Math.exp(-dt * 5.5); }
+      const maxSpeed = boosting ? 12.5 : 7.8;
+      const velocity = Math.hypot(vx, vz);
+      if (velocity > maxSpeed) { vx = vx / velocity * maxSpeed; vz = vz / velocity * maxSpeed; }
+      hunter.position.x += vx * dt; hunter.position.z += vz * dt;
+      hunter.position.y = 0;
+      hunter.rotation.y = yaw;
+      hunter.rotation.z = clamp(-smoothedSteer * .07, -.08, .08);
+      if (boosting) sprintEnergy = Math.max(0, sprintEnergy - dt * 25);
+      else sprintEnergy = Math.min(100, sprintEnergy + dt * 11);
+      const actualSpeed = Math.hypot(vx, vz);
+      target.set(hunter.position.x + forward.x * 5, 1.8, hunter.position.z + forward.z * 5);
+      desiredCamera.set(hunter.position.x - forward.x * 10, 5.2, hunter.position.z - forward.z * 10);
+      camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * 4.5));
+      camera.lookAt(target);
+      herd.forEach((animal, i) => {
+        animal.position.y = Math.sin(now * .0015 + i) * .025;
+        const distance = animal.position.distanceTo(hunter.position);
+        if (distance < 15) {
+          const away = animal.position.clone().sub(hunter.position).setY(0).normalize();
+          animal.position.addScaledVector(away, dt * (15 - distance) * .7);
+          animal.rotation.y = Math.atan2(-away.x, -away.z);
+        }
+      });
+      uiTimer += dt;
+      if (uiTimer > .2) { setSpeed(Math.round(actualSpeed * 3.6)); uiTimer = 0; }
+      renderer.render(scene, camera);
       raf = requestAnimationFrame(render);
     };
+    const resize = () => { const w = host.clientWidth || 900, h = host.clientHeight || 560; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+    const observer = new ResizeObserver(resize); observer.observe(host); resize();
     raf = requestAnimationFrame(render);
-    return () => { cancelAnimationFrame(raf); observer.disconnect(); };
+    return () => { cancelAnimationFrame(raf); observer.disconnect(); scene.traverse(o => { const mesh = o as THREE.Mesh; if (mesh.geometry) mesh.geometry.dispose(); if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach(m => m.dispose()); }); renderer.dispose(); if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement); };
   }, []);
 
   useEffect(() => {
-    if (!started) return;
-    const onKey = (event: KeyboardEvent) => {
-      const keys: Record<string, keyof typeof movement.current> = { ArrowLeft: "x", a: "x", ArrowRight: "x", d: "x", ArrowUp: "y", w: "y", ArrowDown: "y", s: "y" };
-      const axis = keys[event.key];
-      if (!axis) return;
-      event.preventDefault();
-      if (axis === "x") movement.current.x = event.key === "ArrowLeft" || event.key === "a" ? -1 : 1;
-      else movement.current.y = event.key === "ArrowUp" || event.key === "w" ? -1 : 1;
+    const down = (event: KeyboardEvent) => {
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
+      const keys = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"]);
+      if (!keys.has(event.key.toLowerCase())) return;
+      const held = (window as Window & { __impalaKeys?: Set<string> }).__impalaKeys ||= new Set<string>();
+      held.add(event.key.toLowerCase());
+      inputRef.current = { ...inputRef.current, steer: Number(held.has("a") || held.has("arrowleft")) * -1 + Number(held.has("d") || held.has("arrowright")), throttle: Number(held.has("w") || held.has("arrowup")) - Number(held.has("s") || held.has("arrowdown")), sprint: held.has("shift") };
     };
-    const clear = () => { movement.current = { x: 0, y: 0 }; };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("keyup", clear);
-    const interval = window.setInterval(() => {
-      position.current.x = clamp(position.current.x + movement.current.x * .06, -8, 8);
-      position.current.y = clamp(position.current.y + movement.current.y * .04, -5, 5);
-    }, 32);
-    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", clear); window.clearInterval(interval); };
-  }, [started]);
+    const up = (event: KeyboardEvent) => {
+      const held = (window as Window & { __impalaKeys?: Set<string> }).__impalaKeys;
+      held?.delete(event.key.toLowerCase());
+      inputRef.current = { ...inputRef.current, steer: Number(Boolean(held?.has("a") || held?.has("arrowleft"))) * -1 + Number(Boolean(held?.has("d") || held?.has("arrowright"))), throttle: Number(Boolean(held?.has("w") || held?.has("arrowup"))) - Number(Boolean(held?.has("s") || held?.has("arrowdown"))), sprint: Boolean(held?.has("shift")) };
+    };
+    window.addEventListener("keydown", down); window.addEventListener("keyup", up);
+    const clear = () => { inputRef.current = { steer: 0, throttle: 0, sprint: false }; (window as Window & { __impalaKeys?: Set<string> }).__impalaKeys?.clear(); };
+    window.addEventListener("blur", clear);
+    return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", clear); clear(); };
+  }, []);
 
-  const move = (x: number, y: number) => {
-    movement.current = { x, y };
-    position.current.x = clamp(position.current.x + x * .35, -8, 8);
-    position.current.y = clamp(position.current.y + y * .25, -5, 5);
+  const updateStick = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const origin = touchOriginRef.current; if (!origin || event.pointerId !== origin.pointerId) return;
+    const dx = clamp((event.clientX - origin.x) / 42, -1, 1), dy = clamp((event.clientY - origin.y) / 42, -1, 1);
+    setStick({ x: dx, y: dy });
+    inputRef.current = { ...inputRef.current, steer: dx, throttle: -dy };
+  };
+  const beginStick = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    touchOriginRef.current = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
+    updateStick(event);
+  };
+  const endStick = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (touchOriginRef.current?.pointerId !== event.pointerId) return;
+    touchOriginRef.current = null; setStick({ x: 0, y: 0 });
+    inputRef.current = { ...inputRef.current, steer: 0, throttle: 0 };
   };
 
   return <main className="impala-game">
     <style>{`
-      .impala-game{min-height:100svh;background:#17251b;color:#f5f1df;font-family:system-ui,sans-serif;display:flex;flex-direction:column}
-      .impala-top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;background:#17251b;border-bottom:1px solid #ffffff20}
-      .impala-brand{font-size:11px;font-weight:900;letter-spacing:.16em}.impala-brand span{display:block;color:#b9d18b;font-size:9px;margin-top:4px}
-      .impala-stats{font-size:10px;color:#d7dfc9;letter-spacing:.08em;text-align:right}
-      .impala-stage{position:relative;flex:1;min-height:420px;overflow:hidden;background:#8fa36e}
-      .impala-stage canvas{display:block;width:100%;height:100%;min-height:420px}
-      .impala-message{position:absolute;left:14px;top:14px;padding:9px 12px;border:1px solid #ffffff66;border-radius:7px;background:#17251bd9;color:#f5f1df;font-size:11px;max-width:min(360px,calc(100% - 28px))}
-      .impala-controls{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px}
-      .impala-controls button{width:48px;height:48px;border:1px solid #ffffff90;border-radius:9px;background:#17251bdc;color:white;font-size:18px;font-weight:800;touch-action:none}
-      .impala-start{position:absolute;inset:0;display:grid;place-items:center;padding:20px;background:linear-gradient(180deg,#15251b45,#15251be8)}
-      .impala-start-card{width:min(430px,100%);padding:30px;border:1px solid #d4e2b655;border-radius:14px;background:#17251bf2;text-align:center;box-shadow:0 22px 70px #0006}
+      .impala-game{min-height:100svh;background:#18231a;color:#f5f1df;font-family:system-ui,sans-serif;display:flex;flex-direction:column}
+      .impala-top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;background:#18231a;border-bottom:1px solid #ffffff25}
+      .impala-brand{font-size:11px;font-weight:900;letter-spacing:.16em}.impala-brand span{display:block;color:#c2d99a;font-size:9px;margin-top:4px}
+      .impala-stats{font-size:10px;color:#e0e6d8;letter-spacing:.08em;text-align:right}
+      .impala-stage{position:relative;flex:1;min-height:480px;overflow:hidden;background:#a9b5a0}
+      .impala-stage canvas{display:block;width:100%;height:100%;min-height:480px}
+      .impala-hud{position:absolute;inset:12px 12px auto;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+      .impala-hud span{padding:8px 11px;border-radius:6px;background:#18231ad9;border:1px solid #ffffff45;font-size:10px;font-weight:800;letter-spacing:.08em}
+      .impala-controls{position:absolute;inset:auto 18px 18px;display:flex;align-items:end;justify-content:space-between;pointer-events:none}
+      .impala-stick{width:132px;height:132px;border:1px solid #ffffff80;border-radius:50%;background:#18231a88;position:relative;touch-action:none;pointer-events:auto;box-shadow:inset 0 0 0 8px #ffffff12}
+      .impala-stick:after{content:"";position:absolute;width:48px;height:48px;left:50%;top:50%;transform:translate(calc(-50% + var(--sx,0px)),calc(-50% + var(--sy,0px)));border-radius:50%;background:#d2e7a5;border:2px solid #fff;box-shadow:0 3px 12px #0008}
+      .impala-stick-label{position:absolute;inset:auto 0 10px;text-align:center;color:#fff;font-size:8px;font-weight:900;letter-spacing:.1em}
+      .impala-actions{display:flex;flex-direction:column;align-items:end;gap:9px;pointer-events:auto}
+      .impala-actions button{min-width:112px;min-height:48px;border:1px solid #ffffff90;border-radius:8px;background:#18231add;color:white;font-size:10px;font-weight:900;letter-spacing:.08em;touch-action:none}
+      .impala-actions button.active{background:#c5ed7a;color:#17251b}
+      .impala-start{position:absolute;inset:0;display:grid;place-items:center;padding:20px;background:linear-gradient(180deg,#15251b38,#15251bdc)}
+      .impala-start-card{width:min(440px,100%);padding:30px;border:1px solid #d4e2b655;border-radius:14px;background:#17251bf2;text-align:center;box-shadow:0 22px 70px #0006}
       .impala-kicker{font-size:10px;letter-spacing:.2em;color:#c2d99a;font-weight:900}
       .impala-start h1{font-size:clamp(32px,7vw,52px);line-height:1;margin:12px 0;letter-spacing:-.05em}
-      .impala-start p{color:#d8e0d1;font-size:13px;line-height:1.65}
+      .impala-start p{color:#e1e6d8;font-size:13px;line-height:1.65}
       .impala-start button{width:100%;min-height:54px;margin-top:14px;border:0;border-radius:8px;background:#c5ed7a;color:#17251b;font-weight:950;letter-spacing:.08em}
-      @media(min-width:760px){.impala-stage{min-height:540px}.impala-stage canvas{min-height:540px}}
+      @media(max-width:600px){.impala-stage,.impala-stage canvas{min-height:calc(100svh - 62px)}.impala-stick{width:112px;height:112px}.impala-actions button{min-width:98px}}
     `}</style>
-    <header className="impala-top"><div className="impala-brand">KHOI KHOI <span>IMPALA HUNT · BOTSWANA RANGE</span></div><div className="impala-stats">FIELD EXPLORATION<br/>DAYLIGHT · SAVANNA</div></header>
-    <section className="impala-stage" aria-label="Impala Hunt savanna environment">
-      <canvas ref={canvasRef} aria-label="A first-person view across a Botswana-inspired savanna with a small impala herd" />
-      {started && <><div className="impala-message" aria-live="polite">{message}</div><div className="impala-controls" aria-label="Movement controls">
-        <button aria-label="Move left" onPointerDown={() => move(-1,0)} onPointerUp={() => move(0,0)} onPointerCancel={() => move(0,0)}>←</button>
-        <button aria-label="Move forward" onPointerDown={() => move(0,-1)} onPointerUp={() => move(0,0)} onPointerCancel={() => move(0,0)}>↑</button>
-        <button aria-label="Move backward" onPointerDown={() => move(0,1)} onPointerUp={() => move(0,0)} onPointerCancel={() => move(0,0)}>↓</button>
-        <button aria-label="Move right" onPointerDown={() => move(1,0)} onPointerUp={() => move(0,0)} onPointerCancel={() => move(0,0)}>→</button>
+    <header className="impala-top"><div className="impala-brand">KHOI KHOI <span>IMPALA HUNT · BOTSWANA BUSHVELD</span></div><div className="impala-stats">FIELD EXPLORATION<br/>GROUND MOVEMENT · THIRD-PERSON</div></header>
+    <section className="impala-stage" aria-label="Three-dimensional Botswana bushveld environment">
+      <div ref={mountRef} style={{ position: "absolute", inset: 0 }} />
+      {started && <><div className="impala-hud"><span>WALK / SPRINT · {speed} KM/H</span><span>RANGE · DAYLIGHT</span></div><div className="impala-controls">
+        <div className="impala-stick" style={{ ["--sx" as string]: `${stick.x * 40}px`, ["--sy" as string]: `${stick.y * 40}px` } as React.CSSProperties} onPointerDown={beginStick} onPointerMove={updateStick} onPointerUp={endStick} onPointerCancel={endStick} aria-label="Movement joystick"><div className="impala-stick-label">MOVE / TURN</div></div>
+        <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onClick={() => setMessage("Observe the herd from a distance. Move slowly to avoid startling the impala.")}>OBSERVE</button></div>
       </div></>}
-      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">THE RANGE IS OPEN</div><h1>IMPALA HUNT</h1><p>Enter the Botswana bushveld. Find the herd, move carefully and learn the landscape. This is the first field-exploration build.</p><button type="button" onClick={() => { setStarted(true); setMessage("Use the arrows or WASD to move through the range. Observe the impala herd."); }}>ENTER TO START</button></div></div>}
+      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">THE RANGE IS OPEN</div><h1>IMPALA HUNT</h1><p>Explore a Botswana-inspired bushveld in a third-person field view. The movement system is adapted from GGL Space: steer, accelerate, ease off, and sprint when needed.</p><button type="button" onClick={() => { setStarted(true); setMessage("Use the left stick or WASD to steer and move. Hold sprint for a short burst."); }}>ENTER TO START</button></div></div>}
     </section>
   </main>;
 }
