@@ -224,8 +224,12 @@ export default function ImpalaHuntGame() {
     let gaitPhase = 0;
     let yaw = 0, throttle = 0, vx = 0, vz = 0, sprintEnergy = 100, last = performance.now(), raf = 0, uiTimer = 0;
     const target = new THREE.Vector3();
-    const smoothedTarget = new THREE.Vector3(0, 1.25, -2);
+    const smoothedTarget = new THREE.Vector3(0, 1.15, -3.3);
     const desiredCamera = new THREE.Vector3();
+    // Match the proven Sri Lanka League chase camera: it follows the player
+    // in world space without orbiting around the character's turning direction.
+    camera.position.set(0, 4.8, 8.4);
+    camera.lookAt(0, 1.15, -3.3);
     const forward = new THREE.Vector3();
     const render = (now: number) => {
       const dt = Math.min(.04, Math.max(.001, (now - last) / 1000)); last = now;
@@ -297,22 +301,12 @@ export default function ImpalaHuntGame() {
       }
       dustPool.forEach(puff => { if (!puff.visible) return; const life = (puff.userData.life as number) - dt; puff.userData.life = life; puff.position.y += dt * .65; puff.scale.multiplyScalar(1 + dt * 1.8); (puff.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / .65) * .25; if (life <= 0) puff.visible = false; });
 
-      // Third-person follow camera: keep the hunter prominent in frame,
-      // follow the body rather than looking far down the path, and damp both
-      // camera position AND aim so turns do not make the view whip sideways.
-      const cameraDistance = boosting ? 8.8 : 7.8;
-      const cameraHeight = boosting ? 3.9 : 3.55;
-      target.set(
-        hunter.position.x + forward.x * 1.9,
-        1.28,
-        hunter.position.z + forward.z * 1.9,
-      );
-      desiredCamera.set(
-        hunter.position.x - forward.x * cameraDistance,
-        cameraHeight,
-        hunter.position.z - forward.z * cameraDistance,
-      );
-      camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * (boosting ? 4.8 : 5.8)));
+      // Stable third-person chase camera, matching the proven Sri Lanka
+      // League implementation. Follow the hunter's position, not yaw/forward:
+      // steering must never swing the camera around the player.
+      target.set(hunter.position.x, 1.15, hunter.position.z - 3.3);
+      desiredCamera.set(hunter.position.x, 4.8, hunter.position.z + 8.4);
+      camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * 7.5));
       smoothedTarget.lerp(target, 1 - Math.exp(-dt * 7.5));
       camera.up.set(0, 1, 0);
       camera.lookAt(smoothedTarget);
