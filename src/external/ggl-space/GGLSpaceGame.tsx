@@ -64,7 +64,7 @@ function fmt(seconds: number | null): string {
   return `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(2).padStart(5, "0")}`;
 }
 
-export default function RacingWarmup({ embedded = false }: { embedded?: boolean }) {
+export default function RacingWarmup({ embedded = false, hunterMode = false }: { embedded?: boolean; hunterMode?: boolean }) {
   const expanded = true;
   const raceRef = useRef<Race>(newRace());
   const controlsRef = useRef<Controls>({ steer: 0, flight: 0, accelerate: false, brake: false, boost: false, fire: false });
@@ -158,15 +158,27 @@ export default function RacingWarmup({ embedded = false }: { embedded?: boolean 
           try { window.localStorage.setItem(SPACE_SAVE_KEY, JSON.stringify(restored)); } catch { /* Keep the restored run playable. */ }
         } else {
           spaceStateRef.current = createInitialSpaceState(now, selectedFoundingIds);
-          setFoundingSetupOpen(true); setPopulationSourceConfirmed(false);
-          setPilotSetupName(""); setPilotSetupOpen(true);
+          if (hunterMode) {
+            spaceStateRef.current.pilotName = "Hunter";
+            setFoundingSetupOpen(false); setPopulationSourceConfirmed(true);
+            setPilotSetupName("Hunter"); setPilotSetupOpen(false);
+          } else {
+            setFoundingSetupOpen(true); setPopulationSourceConfirmed(false);
+            setPilotSetupName(""); setPilotSetupOpen(true);
+          }
         }
       }
     } catch {
       spaceStateRef.current = createInitialSpaceState(now);
       raceRef.current = newRace();
-      setFoundingSetupOpen(true); setPopulationSourceConfirmed(false);
-      setPilotSetupName(""); setPilotSetupOpen(true);
+      if (hunterMode) {
+        spaceStateRef.current.pilotName = "Hunter";
+        setFoundingSetupOpen(false); setPopulationSourceConfirmed(true);
+        setPilotSetupName("Hunter"); setPilotSetupOpen(false);
+      } else {
+        setFoundingSetupOpen(true); setPopulationSourceConfirmed(false);
+        setPilotSetupName(""); setPilotSetupOpen(true);
+      }
       phaseRef.current = "ready";
       setPhase("ready");
       setManualSaveAvailable(false);
@@ -344,6 +356,16 @@ export default function RacingWarmup({ embedded = false }: { embedded?: boolean 
     setPhase("running");
     writeAutoSnapshot();
   };
+  useEffect(() => {
+    if (!hunterMode || phase !== "ready" || pilotSetupOpen || foundingSetupOpen || showRestartConfirm) return;
+    const onEnter = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" || event.repeat) return;
+      event.preventDefault();
+      startGame();
+    };
+    window.addEventListener("keydown", onEnter);
+    return () => window.removeEventListener("keydown", onEnter);
+  }, [hunterMode, phase, pilotSetupOpen, foundingSetupOpen, showRestartConfirm, startGame]);
   const startRace = useCallback(() => reset(), [reset]);
   const saveManualGame = () => {
     const state = spaceStateRef.current;
@@ -922,7 +944,11 @@ export default function RacingWarmup({ embedded = false }: { embedded?: boolean 
         {(phase === "ready" || phase === "paused" || showRestartConfirm || pilotSetupOpen || foundingSetupOpen) && <div className="space-lifecycle-overlay" role="dialog" aria-modal="true" aria-labelledby="space-lifecycle-title">
           <div className="space-lifecycle-card">
             <span className="space-lifecycle-brand">ADMIN HUB CIPA · FLIGHT SYSTEM</span>
-            {showRestartConfirm ? <>
+            {hunterMode && phase === "ready" && !showRestartConfirm && !pilotSetupOpen && !foundingSetupOpen ? <>
+              <h2 id="space-lifecycle-title">IMPALA HUNT</h2>
+              <p>Enter the Botswana hunting grounds. Press ENTER or select the button to begin.</p>
+              <div className="space-lifecycle-actions"><button type="button" className="space-lifecycle-primary" onClick={startGame}>ENTER TO START ▶</button></div>
+            </> : showRestartConfirm ? <>
               {pilotSetupOpen ? <>
                 <h2 id="space-lifecycle-title">REGISTER YOUR PILOT</h2>
                 <div className="space-founding-setup space-pilot-registration"><p className="space-founding-intro">Your pilot name belongs to your flight licence and career record, not to the civilisation.</p><label>PILOT NAME<input autoComplete="name" maxLength={28} value={pilotSetupName} placeholder="Enter your pilot name" onChange={event => setPilotSetupName(event.target.value.slice(0,28))}/></label></div>
