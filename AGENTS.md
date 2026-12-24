@@ -6152,3 +6152,52 @@ At each stage update this section with:
 
 Current state: **Stage 01 — In progress; three candidate definitions are curated in Wardrobe. Awaiting code/build/runtime verification and owner QA.** No later stage is accepted yet.
 
+
+## Khoi Khoi Impala Hunt — Refinement Roadmap & Product Contract
+
+The current playable foundation is the starting point. Improve it incrementally; do not replace it with an unrelated walking simulator or redesign the game from scratch. Preserve the responsive third-person action feel inherited from GGL Space while translating the controls and world into a grounded Botswana bushveld hunting experience. Keep changes scoped to this game unless a shared shell issue is demonstrated.
+
+### Priority 1 — Grounded hunter movement and animation (current checkpoint)
+- Replace the rigid sliding-person presentation with convincing locomotion: idle, walk, jog, sprint, turn, decelerate and stop.
+- Animation cadence must be driven by actual horizontal travel speed, not merely by whether a movement key is pressed.
+- Include alternating leg swing, knee/foot articulation, opposite arm swing, subtle pelvis/body bob, forward lean under acceleration and a stronger sprint posture.
+- Prevent the hunter from visibly floating or skating. Keep feet aligned with the ground; movement and animation must remain coherent when changing direction, stopping, or releasing controls.
+- Improve chase-camera behaviour to communicate speed and turning without excessive shake.
+- Maintain touch joystick and keyboard controls, stamina/sprint behaviour and phone performance.
+- Keep this checkpoint focused on locomotion and its immediately necessary presentation fixes. Do not implement the weapon/collision priority in the same checkpoint.
+- **Mobile shell/UI:** the shared fixed “GAME LIBRARY” back button overlays the top-left of the game. Any external game with its own top HUD/header must reserve safe vertical space so its title, labels and controls are not obscured by that button or the device safe area. Do not move or break the shared back action.
+
+### Priority 2 — Thrown hunting spear and world collision (not an arrow/bow)
+- The hunting weapon is a **spear**, not an arrow. Do not build the next weapon milestone around a bow, bowstring, nocking, archery aiming or arrow ammunition.
+- Translate the existing responsive GGL firing/action input into a deliberate spear-throw action: ready/hold, throw/release, projectile flight and recovery. The player should be able to aim the throw direction and elevation.
+- Model a visible spear with a shaft and point; use gravity and velocity for a readable ballistic arc.
+- Use swept projectile collision between previous and current positions to prevent tunnelling through targets at normal frame rates.
+- Add distinct colliders for impala body regions, tree trunks/branches, ground and hunter. Resolve the nearest valid impact first.
+- Spear impacts must be visible and persistent where appropriate: embed in a tree/target or remain on the ground; orient it to the impact trajectory and show clear impact feedback.
+- A hit must register only on a real collider intersection, not a broad distance-to-animal-centre approximation. Provide distinct hit, miss and obstacle feedback.
+- Impala response should reflect the actual impact event and be designed respectfully; do not add graphic gore.
+
+### Priority 3 — Impala herd behaviour
+- Implement distinct grazing/resting, alert, alarm, flee and recover/regroup states.
+- Use staggered reactions so the herd does not behave as identical synchronised objects.
+- Include head/ear attention, alarm response, directional escape and believable bounding locomotion.
+- Proximity, player movement and weapon impacts should produce appropriate reactions.
+
+### Priority 4 — Bushveld, terrain and physical interaction
+- Add subtle terrain variation and ground-height handling while retaining stable mobile performance.
+- Improve southern African bushveld vegetation variety, scale and silhouettes.
+- Add hunter/vegetation interaction, practical obstacle collision and environmental effects.
+- Use instancing or other efficient rendering for repeated vegetation; profile on representative Android hardware.
+
+### Priority 5 — Hunting experience and polish
+- Make Observe a real camera/gameplay mode, not an invisible message update.
+- Add tracking cues, animal/environment audio, footsteps, weapon sounds and impact feedback.
+- Refine HUD, reticle/aim feedback, stamina and action states.
+- Add progression/outcomes only after core movement, spear and animal systems are reliable.
+
+### Acceptance and checkpoint discipline
+- Work one priority at a time; push a coherent checkpoint to `main` and invite product-owner QA before starting the next priority.
+- Do not claim device QA, gameplay QA or deployment verification from CI alone.
+- For Priority 1, verify typecheck, tests and production build; inspect the mobile top safe-area layout and confirm the fixed library-back control remains usable.
+- Protect Hall and unrelated games. Do not alter shared game routing or shell behaviour beyond a strictly necessary, reviewed layout correction.
+- The user-provided mobile screenshot is the visual reference for the current game HUD and overlay problem.
