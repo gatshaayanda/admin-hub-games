@@ -10,42 +10,63 @@ const damp = (current: number, target: number, rate: number, dt: number) => curr
 
 function makeHunter() {
   const root = new THREE.Group();
-  const cloth = new THREE.MeshStandardMaterial({ color: "#5b6544", roughness: 1 });
-  const dark = new THREE.MeshStandardMaterial({ color: "#30382b", roughness: 1 });
-  const skin = new THREE.MeshStandardMaterial({ color: "#986c4d", roughness: 1 });
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(.62, .78, .34), dark);
-  pack.position.set(0, 1.45, .27); root.add(pack);
-  const pelvis = new THREE.Group(); pelvis.position.y = 1.02; root.add(pelvis);
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.34, .65, 5, 8), cloth);
-  torso.position.y = .43; pelvis.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.24, 12, 10), skin);
-  head.position.set(0, 1.10, -.03); pelvis.add(head);
-  const hat = new THREE.Mesh(new THREE.CylinderGeometry(.31, .34, .1, 12), dark);
-  hat.position.set(0, 1.29, -.03); pelvis.add(hat);
-  const legs: THREE.Group[] = [];
-  const arms: THREE.Group[] = [];
+  // Match the softer, more human proportions used by Sri Lanka League.
+  const shirt = new THREE.MeshStandardMaterial({ color: "#68734d", roughness: .94 });
+  const shorts = new THREE.MeshStandardMaterial({ color: "#454a36", roughness: .96 });
+  const skin = new THREE.MeshStandardMaterial({ color: "#986c4d", roughness: .92 });
+  const hair = new THREE.MeshStandardMaterial({ color: "#29271e", roughness: 1 });
+  const leather = new THREE.MeshStandardMaterial({ color: "#59442f", roughness: 1 });
+  const shoe = new THREE.MeshStandardMaterial({ color: "#302f25", roughness: .96 });
+
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.255, .48, 6, 16), shirt);
+  torso.position.y = 1.12; torso.scale.set(1, 1, .78); torso.castShadow = true; root.add(torso);
+  const waist = new THREE.Mesh(new THREE.SphereGeometry(.255, 18, 14), shorts);
+  waist.position.y = .72; waist.scale.set(1, .62, .8); waist.castShadow = true; root.add(waist);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(.085, .10, .16, 10), skin);
+  neck.position.y = 1.48; root.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.205, 20, 16), skin);
+  head.position.set(0, 1.70, -.005); head.scale.set(.92, 1.08, .94); head.castShadow = true; root.add(head);
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(.211, 18, 12), hair);
+  hairCap.position.set(0, 1.79, .012); hairCap.scale.set(1, .48, 1); root.add(hairCap);
+
+  const eyes = new THREE.MeshBasicMaterial({ color: "#201914" });
   for (const side of [-1, 1]) {
-    const leg = new THREE.Group(); leg.position.set(side * .16, -.02, 0); pelvis.add(leg);
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(.115, .38, 4, 7), dark);
-    thigh.position.y = -.24; leg.add(thigh);
-    const knee = new THREE.Group(); knee.position.y = -.46; leg.add(knee);
-    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(.085, .37, 4, 7), dark);
-    shin.position.y = -.22; knee.add(shin);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(.16, .10, .29), dark);
-    foot.position.set(0, -.43, -.07); knee.add(foot);
-    legs.push(leg);
-    const arm = new THREE.Group(); arm.position.set(side * .39, .78, -.04); pelvis.add(arm);
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(.09, .30, 4, 7), cloth);
-    upper.position.y = -.18; arm.add(upper);
-    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(.075, .25, 4, 7), cloth);
-    forearm.position.y = -.46; arm.add(forearm);
-    arms.push(arm);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(.018, 8, 6), eyes);
+    eye.position.set(side * .067, 1.705, -.187); root.add(eye);
   }
-  const bow = new THREE.Mesh(new THREE.TorusGeometry(.34, .035, 7, 22, Math.PI), new THREE.MeshStandardMaterial({ color: "#b58a4c", roughness: .85 }));
-  bow.position.set(.43, 1.42, -.43); bow.rotation.z = Math.PI / 2; root.add(bow);
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .42, 7), dark);
-  grip.position.set(.43, 1.42, -.43); root.add(grip);
-  root.userData.locomotion = { pelvis, legs, arms, knees: legs.map(leg => leg.children[1] as THREE.Group) };
+
+  const arms: THREE.Group[] = [];
+  const legs: THREE.Group[] = [];
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Group();
+    arm.position.set(side * .30, 1.37, 0);
+    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(.082, .31, 5, 12), shirt);
+    upperArm.position.y = -.20; upperArm.castShadow = true; arm.add(upperArm);
+    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(.067, .25, 5, 12), skin);
+    forearm.position.y = -.48; forearm.castShadow = true; arm.add(forearm);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(.075, 10, 8), skin);
+    hand.position.y = -.64; arm.add(hand);
+    root.add(arm); arms.push(arm);
+
+    const leg = new THREE.Group();
+    leg.position.set(side * .145, .70, 0);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(.105, .30, 5, 12), skin);
+    thigh.position.y = -.20; thigh.castShadow = true; leg.add(thigh);
+    const knee = new THREE.Group(); knee.position.y = -.39; leg.add(knee);
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(.073, .31, 5, 12), skin);
+    shin.position.y = -.18; shin.castShadow = true; knee.add(shin);
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(.115, 12, 8), shoe);
+    foot.scale.set(.85, .48, 1.42); foot.position.set(0, -.36, -.065); knee.add(foot);
+    root.add(leg); legs.push(leg);
+  }
+
+  // A small soft-sided field pouch; deliberately avoid the oversized square backpack.
+  const pouch = new THREE.Mesh(new THREE.CapsuleGeometry(.13, .30, 4, 10), leather);
+  pouch.position.set(0, 1.08, .265); pouch.scale.set(1, 1, .42); root.add(pouch);
+  const rig = { arms, legs, knees: legs.map(leg => leg.children[1] as THREE.Group), torso };
+  root.userData.locomotion = rig;
+  root.scale.setScalar(.84);
   return root;
 }
 
@@ -167,39 +188,38 @@ export default function ImpalaHuntGame() {
       yaw += -smoothedSteer * 2.45 * dt;
       throttle = damp(throttle, input.throttle, input.throttle !== 0 ? 9 : 7, dt);
       const boosting = input.sprint && sprintEnergy > 0 && throttle > .05;
-      const accel = throttle * 14 + (boosting ? 18 : 0);
       forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-      vx += forward.x * accel * dt; vz += forward.z * accel * dt;
-      if (Math.abs(input.throttle) < .01 && !boosting) { vx *= Math.exp(-dt * 5.5); vz *= Math.exp(-dt * 5.5); }
-      const maxSpeed = boosting ? 12.5 : 7.8;
-      const velocity = Math.hypot(vx, vz);
-      if (velocity > maxSpeed) { vx = vx / velocity * maxSpeed; vz = vz / velocity * maxSpeed; }
+      const maxSpeed = boosting ? 8.2 : 5.1;
+      const targetSpeed = throttle * maxSpeed;
+      const targetVx = forward.x * targetSpeed;
+      const targetVz = forward.z * targetSpeed;
+      const velocityEase = 1 - Math.exp(-dt * 11);
+      vx += (targetVx - vx) * velocityEase;
+      vz += (targetVz - vz) * velocityEase;
+      if (Math.abs(throttle) < .05) {
+        vx *= Math.exp(-dt * 7.5); vz *= Math.exp(-dt * 7.5);
+        if (Math.hypot(vx, vz) < .035) { vx = 0; vz = 0; }
+      }
       hunter.position.x += vx * dt; hunter.position.z += vz * dt;
       hunter.position.y = 0;
-      hunter.rotation.y = yaw;
       const actualSpeed = Math.hypot(vx, vz);
-      const locomotion = hunter.userData.locomotion as { pelvis: THREE.Group; legs: THREE.Group[]; arms: THREE.Group[]; knees: THREE.Group[] };
-      const normalizedSpeed = clamp(actualSpeed / 7.8, 0, 1.5);
-      const moving = actualSpeed > .16;
+      if (actualSpeed > .18) hunter.rotation.y = Math.atan2(vx, -vz);
+      const locomotion = hunter.userData.locomotion as { arms: THREE.Group[]; legs: THREE.Group[]; knees: THREE.Group[]; torso: THREE.Mesh };
+      const stride = Math.min(1, actualSpeed / 5.5);
+      const moving = actualSpeed > .12;
       const sprinting = boosting && moving;
-      const cadence = sprinting ? 2.65 : normalizedSpeed > .12 ? 1.65 : 0;
-      if (moving) gaitPhase += dt * cadence * (1 + normalizedSpeed * 1.7) * Math.PI * 2;
-      const stride = moving ? Math.sin(gaitPhase) : 0;
-      locomotion.legs.forEach((leg, index) => {
-        const phase = gaitPhase + (index === 0 ? 0 : Math.PI);
-        const swing = moving ? Math.sin(phase) : 0;
-        const lift = moving ? Math.max(0, Math.cos(phase)) : 0;
-        leg.rotation.x = swing * (sprinting ? .68 : .42) * normalizedSpeed;
-        locomotion.knees[index].rotation.x = -.12 - lift * (sprinting ? .82 : .48);
-      });
-      locomotion.arms.forEach((arm, index) => {
-        const opposite = stride * (index === 0 ? -1 : 1);
-        arm.rotation.x = opposite * (sprinting ? .52 : .34) * normalizedSpeed;
-        arm.rotation.z = (index === 0 ? -.08 : .08) + (sprinting ? -.08 : 0);
-      });
-      locomotion.pelvis.position.y = 1.02 + (moving ? Math.abs(Math.sin(gaitPhase * 2)) * (sprinting ? .045 : .025) : Math.sin(now * .0018) * .008);
-      locomotion.pelvis.rotation.x = moving ? -(sprinting ? .17 : .07) * normalizedSpeed : 0;
-      hunter.rotation.z = clamp(-smoothedSteer * .07, -.08, .08);
+      const swing = Math.sin(gaitPhase) * stride * (sprinting ? .78 : .68);
+      if (moving) gaitPhase += dt * (sprinting ? 12 : 9);
+      const gaitSwing = Math.sin(gaitPhase) * stride * (sprinting ? .78 : .68);
+      locomotion.legs[0].rotation.x = gaitSwing;
+      locomotion.legs[1].rotation.x = -gaitSwing;
+      locomotion.knees[0].rotation.x = Math.max(0, Math.cos(gaitPhase)) * (sprinting ? .55 : .34);
+      locomotion.knees[1].rotation.x = Math.max(0, Math.cos(gaitPhase + Math.PI)) * (sprinting ? .55 : .34);
+      locomotion.arms[0].rotation.x = -gaitSwing * .65;
+      locomotion.arms[1].rotation.x = gaitSwing * .65;
+      locomotion.torso.position.y = 1.12 + (moving ? Math.abs(Math.sin(gaitPhase * 2)) * (sprinting ? .035 : .018) : Math.sin(now * .0018) * .006);
+      locomotion.torso.rotation.x = moving ? -(sprinting ? .12 : .045) : 0;
+      hunter.rotation.z = clamp(-smoothedSteer * .035, -.045, .045);
       if (boosting) sprintEnergy = Math.max(0, sprintEnergy - dt * 25);
       else sprintEnergy = Math.min(100, sprintEnergy + dt * 11);
       if (input.fire && now - lastShot > 360) {
