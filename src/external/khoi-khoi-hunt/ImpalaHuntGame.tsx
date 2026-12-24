@@ -224,13 +224,13 @@ export default function ImpalaHuntGame() {
     let gaitPhase = 0;
     let yaw = 0, throttle = 0, vx = 0, vz = 0, sprintEnergy = 100, last = performance.now(), raf = 0, uiTimer = 0;
     const target = new THREE.Vector3();
-    const smoothedTarget = new THREE.Vector3(0, 1.15, -3.3);
     const desiredCamera = new THREE.Vector3();
-    // Match the proven Sri Lanka League chase camera: it follows the player
-    // in world space without orbiting around the character's turning direction.
-    camera.position.set(0, 4.8, 8.4);
-    camera.lookAt(0, 1.15, -3.3);
     const forward = new THREE.Vector3();
+    // Initialize the chase camera behind the hunter's starting heading,
+    // using the original GGL Space camera's forward-facing setup.
+    forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+    camera.position.set(-forward.x * 12.5, 6.2, -forward.z * 12.5);
+    camera.lookAt(forward.x * 14, 1.6, forward.z * 14);
     const render = (now: number) => {
       const dt = Math.min(.04, Math.max(.001, (now - last) / 1000)); last = now;
       const input = inputRef.current;
@@ -301,15 +301,21 @@ export default function ImpalaHuntGame() {
       }
       dustPool.forEach(puff => { if (!puff.visible) return; const life = (puff.userData.life as number) - dt; puff.userData.life = life; puff.position.y += dt * .65; puff.scale.multiplyScalar(1 + dt * 1.8); (puff.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / .65) * .25; if (life <= 0) puff.visible = false; });
 
-      // Stable third-person chase camera, matching the proven Sri Lanka
-      // League implementation. Follow the hunter's position, not yaw/forward:
-      // steering must never swing the camera around the player.
-      target.set(hunter.position.x, 1.15, hunter.position.z - 3.3);
-      desiredCamera.set(hunter.position.x, 4.8, hunter.position.z + 8.4);
-      camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * 7.5));
-      smoothedTarget.lerp(target, 1 - Math.exp(-dt * 7.5));
-      camera.up.set(0, 1, 0);
-      camera.lookAt(smoothedTarget);
+      // Preserve GGL Space's actual chase-camera relationship: rear offset
+      // and look-ahead are both driven by the hunter's facing vector.
+      // This keeps the camera behind the character through steering turns.
+      target.set(
+        hunter.position.x + forward.x * 14,
+        hunter.position.y + 1.6,
+        hunter.position.z + forward.z * 14,
+      );
+      desiredCamera.set(
+        hunter.position.x - forward.x * 12.5,
+        hunter.position.y + 6.2,
+        hunter.position.z - forward.z * 12.5,
+      );
+      camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * 4.5));
+      camera.lookAt(target);
       herd.forEach((animal, i) => {
         animal.position.y = Math.sin(now * .0015 + i) * .025;
         if (animal.userData.flee) { animal.userData.flee = Math.max(0, (animal.userData.flee as number) - dt); const flee = animal.position.clone().sub(hunter.position).setY(0).normalize(); animal.position.addScaledVector(flee, dt * 9); animal.rotation.y = Math.atan2(-flee.x, -flee.z); }
