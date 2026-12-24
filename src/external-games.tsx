@@ -15,7 +15,7 @@ export function closeExternalGame() {
  activeHost = null;
 }
 function GameSurface({ gameId }: { gameId: ExternalGameId }) {
- return <div className="ahg-external-content">{gameId === "ggl-space" || gameId === "khoi-khoi-hunt" ? <GGLSpaceGame embedded /> : <RacingHub />}</div>;
+ return <div className="ahg-external-content">{gameId === "ggl-space" ? <GGLSpaceGame embedded /> : gameId === "khoi-khoi-hunt" ? <GGLSpaceGame embedded hunterMode /> : <RacingHub />}</div>;
 }
 export function launchExternalGame(gameId: ExternalGameId, onBack: () => void) {
  closeExternalGame();
