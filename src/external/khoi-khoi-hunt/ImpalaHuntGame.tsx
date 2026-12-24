@@ -57,7 +57,7 @@ function makeHunter() {
     const shin = new THREE.Mesh(new THREE.CapsuleGeometry(.073, .31, 5, 12), skin);
     shin.position.y = -.18; shin.castShadow = true; knee.add(shin);
     const foot = new THREE.Mesh(new THREE.SphereGeometry(.115, 12, 8), shoe);
-    foot.scale.set(.85, .48, 1.42); foot.position.set(0, -.36, -.065); knee.add(foot);
+    foot.scale.set(.85, .48, 1.42); foot.position.set(0, -.26, -.065); knee.add(foot);
     root.add(leg); legs.push(leg);
   }
 
@@ -208,7 +208,6 @@ export default function ImpalaHuntGame() {
       const stride = Math.min(1, actualSpeed / 5.5);
       const moving = actualSpeed > .12;
       const sprinting = boosting && moving;
-      const swing = Math.sin(gaitPhase) * stride * (sprinting ? .78 : .68);
       if (moving) gaitPhase += dt * (sprinting ? 12 : 9);
       const gaitSwing = Math.sin(gaitPhase) * stride * (sprinting ? .78 : .68);
       locomotion.legs[0].rotation.x = gaitSwing;
