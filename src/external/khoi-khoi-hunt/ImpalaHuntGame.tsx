@@ -152,7 +152,7 @@ export default function ImpalaHuntGame() {
     const dustGeometry = new THREE.SphereGeometry(.18, 6, 5);
     for (let i = 0; i < 22; i++) { const puff = new THREE.Mesh(dustGeometry, new THREE.MeshBasicMaterial({ color: "#c6a879", transparent: true, opacity: .25, depthWrite: false })); puff.visible = false; scene.add(puff); dustPool.push(puff); }
     let dustClock = 0, lastShot = -10;
-    let gaitDistance = 0, gaitPhase = 0, previousX = 0, previousZ = 0;
+    let gaitPhase = 0;
     let yaw = 0, throttle = 0, vx = 0, vz = 0, sprintEnergy = 100, last = performance.now(), raf = 0, uiTimer = 0;
     const target = new THREE.Vector3();
     const desiredCamera = new THREE.Vector3();
@@ -185,7 +185,6 @@ export default function ImpalaHuntGame() {
       const cadence = sprinting ? 2.65 : normalizedSpeed > .12 ? 1.65 : 0;
       if (moving) gaitPhase += dt * cadence * (1 + normalizedSpeed * 1.7) * Math.PI * 2;
       const stride = moving ? Math.sin(gaitPhase) : 0;
-      const strideLift = moving ? Math.max(0, Math.cos(gaitPhase)) : 0;
       locomotion.legs.forEach((leg, index) => {
         const phase = gaitPhase + (index === 0 ? 0 : Math.PI);
         const swing = moving ? Math.sin(phase) : 0;
