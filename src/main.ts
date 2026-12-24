@@ -28,9 +28,6 @@ function startHall() {
       { SriLankaLeagueIntroScene },
       { SriLankaLeagueSetupScene },
       { SriLankaLeagueGameScene },
-      { KhoiKhoiHuntIntroScene },
-      { KhoiKhoiHuntSetupScene },
-      { KhoiKhoiHuntGameScene },
       { SuperHubLifeScene },
     ] = await Promise.all([
       import('phaser'),
@@ -57,9 +54,6 @@ function startHall() {
       import('./scenes/SriLankaLeagueIntroScene'),
       import('./scenes/SriLankaLeagueSetupScene'),
       import('./scenes/SriLankaLeagueGameScene'),
-      import('./scenes/KhoiKhoiHuntIntroScene'),
-      import('./scenes/KhoiKhoiHuntSetupScene'),
-      import('./scenes/KhoiKhoiHuntGameScene'),
       import('./scenes/SuperHubLifeScene'),
     ]);
 
@@ -84,7 +78,7 @@ function startHall() {
         min: { width: 320, height: 180 },
         max: { width: 0, height: 0 },
       },
-      scene: [BootScene, PublisherIntroScene, NameEntryScene, HallIntroScene, GameShellScene, PresidentsShoesIntroScene, PresidentsShoesSetupScene, PresidentsShoesGameScene, ShootersTriggerIntroScene, ShootersTriggerSetupScene, ShootersTriggerTrainingScene, ShootersTriggerLobbyScene, ShootersTriggerMediaScene, ShootersTriggerArenaScene, ShootersTriggerOnlineScene, WardrobeIntroScene, WardrobeLabScene, LivingWorldIntroScene, LivingWorldSetupScene, LivingWorldGameScene, SriLankaLeagueIntroScene, SriLankaLeagueSetupScene, SriLankaLeagueGameScene, KhoiKhoiHuntIntroScene, KhoiKhoiHuntSetupScene, KhoiKhoiHuntGameScene, SuperHubLifeScene],
+      scene: [BootScene, PublisherIntroScene, NameEntryScene, HallIntroScene, GameShellScene, PresidentsShoesIntroScene, PresidentsShoesSetupScene, PresidentsShoesGameScene, ShootersTriggerIntroScene, ShootersTriggerSetupScene, ShootersTriggerTrainingScene, ShootersTriggerLobbyScene, ShootersTriggerMediaScene, ShootersTriggerArenaScene, ShootersTriggerOnlineScene, WardrobeIntroScene, WardrobeLabScene, LivingWorldIntroScene, LivingWorldSetupScene, LivingWorldGameScene, SriLankaLeagueIntroScene, SriLankaLeagueSetupScene, SriLankaLeagueGameScene, SuperHubLifeScene],
     };
 
     const game = new Phaser.Game(config);
