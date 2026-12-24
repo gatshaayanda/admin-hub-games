@@ -36,7 +36,7 @@ const games: GameMenuItem[] = [
   {
     id: 'khoi-khoi-hunt',
     title: 'KHOI KHOI · IMPALA HUNT',
-    description: 'Track a fleeing impala herd, move through the TTT Series – Grassland savanna and test your spear throw in a standalone hunting prototype.',
+    description: 'A direct clone of the GGL Space experience, launched under the Impala Hunt game entry.',
     status: 'PLAY NOW',
     playable: true,
   },
