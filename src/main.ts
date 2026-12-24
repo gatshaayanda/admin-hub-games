@@ -88,7 +88,7 @@ function startHall() {
     };
 
     const game = new Phaser.Game(config);
-    const w = window as Window & { __AHG_GAME__?: unknown; __AHG_PLAY_EXTERNAL__?: (id: 'ggl-space' | 'big-brothers-racing') => void };
+    const w = window as Window & { __AHG_GAME__?: unknown; __AHG_PLAY_EXTERNAL__?: (id: 'ggl-space' | 'big-brothers-racing' | 'khoi-khoi-hunt') => void };
     w.__AHG_GAME__ = game;
     w.__AHG_PLAY_EXTERNAL__ = (id) => {
       game.scene.pause('PublisherIntroScene');
