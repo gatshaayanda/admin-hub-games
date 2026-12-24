@@ -10,68 +10,114 @@ const damp = (current: number, target: number, rate: number, dt: number) => curr
 
 function makeHunter() {
   const root = new THREE.Group();
-  // Match the softer, more human proportions used by Sri Lanka League.
-  const shirt = new THREE.MeshStandardMaterial({ color: "#68734d", roughness: .94 });
-  const shorts = new THREE.MeshStandardMaterial({ color: "#454a36", roughness: .96 });
-  const skin = new THREE.MeshStandardMaterial({ color: "#986c4d", roughness: .92 });
-  const hair = new THREE.MeshStandardMaterial({ color: "#29271e", roughness: 1 });
-  const leather = new THREE.MeshStandardMaterial({ color: "#59442f", roughness: 1 });
-  const shoe = new THREE.MeshStandardMaterial({ color: "#302f25", roughness: .96 });
+  // Reuse the proven Sri Lanka League human proportions: one continuous
+  // capsule per limb, pivoted at the shoulder/hip. Avoid separate knee
+  // segments and foot offsets that made the previous hunter skate.
+  const toon = (color: string) => new THREE.MeshToonMaterial({ color });
+  const shirt = toon("#68734d");
+  const shorts = toon("#454a36");
+  const skin = toon("#986c4d");
+  const hair = toon("#29231d");
+  const leather = toon("#59442f");
+  const footwear = toon("#302f25");
 
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.255, .48, 6, 16), shirt);
-  torso.position.y = 1.12; torso.scale.set(1, 1, .78); torso.castShadow = true; root.add(torso);
-  const waist = new THREE.Mesh(new THREE.SphereGeometry(.255, 18, 14), shorts);
-  waist.position.y = .72; waist.scale.set(1, .62, .8); waist.castShadow = true; root.add(waist);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.29, .43, 5, 16), shirt);
+  torso.position.y = 1.13;
+  torso.scale.set(1, 1, .72);
+  torso.castShadow = true;
+  root.add(torso);
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(.085, .10, .16, 10), skin);
-  neck.position.y = 1.48; root.add(neck);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.205, 20, 16), skin);
-  head.position.set(0, 1.70, -.005); head.scale.set(.92, 1.08, .94); head.castShadow = true; root.add(head);
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(.211, 18, 12), hair);
-  hairCap.position.set(0, 1.79, .012); hairCap.scale.set(1, .48, 1); root.add(hairCap);
+  const hips = new THREE.Mesh(new THREE.SphereGeometry(.30, 20, 14), shorts);
+  hips.position.y = .64;
+  hips.scale.set(1, .62, .76);
+  hips.castShadow = true;
+  root.add(hips);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(.085, .105, .16, 12), skin);
+  neck.position.y = 1.48;
+  root.add(neck);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.235, 24, 18), skin);
+  head.position.y = 1.77;
+  head.scale.set(.92, 1.08, .94);
+  head.castShadow = true;
+  root.add(head);
+
+  // A complete short-hair silhouette, including the rear of the skull.
+  // The previous small top-only cap left the back of the head visibly bare.
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(.246, 24, 18), hair);
+  hairCap.position.set(0, 1.86, .012);
+  hairCap.scale.set(1, .58, 1.02);
+  hairCap.castShadow = true;
+  root.add(hairCap);
+  const rearHair = new THREE.Mesh(new THREE.SphereGeometry(.205, 20, 14), hair);
+  rearHair.position.set(0, 1.735, .105);
+  rearHair.scale.set(.96, .82, .55);
+  rearHair.castShadow = true;
+  root.add(rearHair);
+  for (const side of [-1, 1]) {
+    const sideHair = new THREE.Mesh(new THREE.SphereGeometry(.105, 14, 10), hair);
+    sideHair.position.set(side * .19, 1.75, .015);
+    sideHair.scale.set(.62, 1.1, .8);
+    root.add(sideHair);
+  }
 
   const eyes = new THREE.MeshBasicMaterial({ color: "#201914" });
   for (const side of [-1, 1]) {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(.018, 8, 6), eyes);
-    eye.position.set(side * .067, 1.705, -.187); root.add(eye);
+    eye.position.set(side * .067, 1.765, -.216);
+    root.add(eye);
   }
 
   const arms: THREE.Group[] = [];
   const legs: THREE.Group[] = [];
-  const feet: THREE.Group[] = [];
-  for (const side of [-1, 1]) {
-    const arm = new THREE.Group();
-    arm.position.set(side * .30, 1.37, 0);
-    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(.082, .31, 5, 12), shirt);
-    upperArm.position.y = -.20; upperArm.castShadow = true; arm.add(upperArm);
-    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(.067, .25, 5, 12), skin);
-    forearm.position.y = -.48; forearm.castShadow = true; arm.add(forearm);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(.075, 10, 8), skin);
-    hand.position.y = -.64; arm.add(hand);
-    root.add(arm); arms.push(arm);
+  const makeLimb = (side: number, isArm: boolean) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * (isArm ? .37 : .17), isArm ? 1.42 : .64, 0);
+    const limb = new THREE.Mesh(
+      new THREE.CapsuleGeometry(isArm ? .105 : .13, isArm ? .36 : .36, 4, 12),
+      isArm ? shirt : skin,
+    );
+    limb.position.y = -.28;
+    limb.castShadow = true;
+    pivot.add(limb);
+    if (isArm) {
+      const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(.075, .23, 4, 10), skin);
+      forearm.position.y = -.53;
+      forearm.castShadow = true;
+      pivot.add(forearm);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(.085, 12, 9), skin);
+      hand.position.y = -.69;
+      pivot.add(hand);
+    } else {
+      const boot = new THREE.Mesh(new THREE.SphereGeometry(.145, 16, 10), footwear);
+      boot.scale.set(1, .48, 1.35);
+      boot.position.set(0, -.55, .075);
+      boot.castShadow = true;
+      pivot.add(boot);
+    }
+    root.add(pivot);
+    return pivot;
+  };
+  arms.push(makeLimb(-1, true), makeLimb(1, true));
+  legs.push(makeLimb(-1, false), makeLimb(1, false));
 
-    const leg = new THREE.Group();
-    leg.position.set(side * .145, .70, 0);
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(.105, .30, 5, 12), skin);
-    thigh.position.y = -.20; thigh.castShadow = true; leg.add(thigh);
-    const knee = new THREE.Group(); knee.position.y = -.39; leg.add(knee);
-    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(.073, .31, 5, 12), skin);
-    shin.position.y = -.18; shin.castShadow = true; knee.add(shin);
-    const foot = new THREE.Group(); foot.position.set(0, -.26, -.065); knee.add(foot);
-    const boot = new THREE.Mesh(new THREE.SphereGeometry(.115, 12, 8), shoe);
-    boot.scale.set(.85, .48, 1.42); boot.position.z = -.025; boot.castShadow = true; foot.add(boot);
-    root.add(leg); legs.push(leg); feet.push(foot);
-  }
+  // Small soft field pouch and shoulder strap; keep the silhouette compact.
+  const pouch = new THREE.Mesh(new THREE.CapsuleGeometry(.105, .22, 4, 10), leather);
+  pouch.position.set(0, 1.02, .235);
+  pouch.scale.set(1, 1, .48);
+  pouch.castShadow = true;
+  root.add(pouch);
+  const strap = new THREE.Mesh(new THREE.CapsuleGeometry(.035, .52, 3, 8), leather);
+  strap.position.set(.17, 1.18, .13);
+  strap.rotation.z = -.32;
+  strap.rotation.x = .28;
+  root.add(strap);
 
-  // A small soft-sided field pouch; deliberately avoid the oversized square backpack.
-  const pouch = new THREE.Mesh(new THREE.CapsuleGeometry(.13, .30, 4, 10), leather);
-  pouch.position.set(0, 1.08, .265); pouch.scale.set(1, 1, .42); root.add(pouch);
-  const rig = { arms, legs, knees: legs.map(leg => leg.children[1] as THREE.Group), feet, torso };
-  root.userData.locomotion = rig;
-  root.scale.setScalar(.84);
+  root.userData.locomotion = { arms, legs, torso };
+  root.scale.setScalar(.78);
   return root;
 }
-
 function makeImpala(seed: number) {
   const root = new THREE.Group();
   const coat = new THREE.MeshStandardMaterial({ color: seed % 2 ? "#a9784c" : "#bd8958", roughness: 1 });
@@ -206,39 +252,20 @@ export default function ImpalaHuntGame() {
       hunter.position.y = 0;
       const actualSpeed = Math.hypot(vx, vz);
       if (actualSpeed > .18) hunter.rotation.y = Math.atan2(vx, -vz);
-      const locomotion = hunter.userData.locomotion as { arms: THREE.Group[]; legs: THREE.Group[]; knees: THREE.Group[]; feet: THREE.Group[]; torso: THREE.Mesh };
+      const locomotion = hunter.userData.locomotion as { arms: THREE.Group[]; legs: THREE.Group[]; torso: THREE.Mesh };
       const moving = actualSpeed > .12;
       const sprinting = boosting && moving;
-      // A stride is advanced by distance travelled, not by elapsed time.
-      // This keeps foot cadence matched to ground speed and prevents skating.
-      if (moving) gaitPhase += (actualSpeed * dt / 2.25) * Math.PI * 2;
-      const gaitWeight = damp((hunter.userData.gaitWeight as number) || 0, moving ? clamp(actualSpeed / 2.1, 0, 1) : 0, moving ? 13 : 9, dt);
-      hunter.userData.gaitWeight = gaitWeight;
-      const cycle = ((gaitPhase % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-      const strideLength = sprinting ? .72 : .58;
-      locomotion.legs.forEach((leg, index) => {
-        const phase = (cycle + (index === 0 ? 0 : Math.PI)) % (Math.PI * 2);
-        const progress = phase / (Math.PI * 2);
-        const stance = progress < .62;
-        const swingProgress = stance ? 0 : (progress - .62) / .38;
-        const hipSwing = Math.sin(phase) * (sprinting ? .43 : .34);
-        const kneeLift = stance ? 0 : Math.sin(swingProgress * Math.PI) * (sprinting ? .95 : .72);
-        leg.rotation.x = hipSwing * gaitWeight;
-        locomotion.knees[index].rotation.x = kneeLift * gaitWeight;
-        // During stance the boot travels back relative to the body as if
-        // planted on the ground; during swing it lifts and resets forward.
-        const footTravel = stance
-          ? -.28 + (progress / .62) * strideLength
-          : strideLength - (swingProgress * (strideLength + .28));
-        locomotion.feet[index].position.z = -.065 + footTravel * gaitWeight;
-        locomotion.feet[index].position.y = -.26 + kneeLift * .24 * gaitWeight;
-        locomotion.feet[index].rotation.x = (-hipSwing * .45 - kneeLift * .55) * gaitWeight;
-      });
-      const gaitSwing = Math.sin(cycle) * (sprinting ? .43 : .34) * gaitWeight;
-      locomotion.arms[0].rotation.x = -gaitSwing * .72;
-      locomotion.arms[1].rotation.x = gaitSwing * .72;
-      locomotion.torso.position.y = 1.12 + (moving ? Math.abs(Math.sin(cycle * 2)) * (sprinting ? .025 : .012) * gaitWeight : Math.sin(now * .0018) * .006);
-      locomotion.torso.rotation.x = moving ? -(sprinting ? .10 : .035) * gaitWeight : 0;
+      // Use the same simple, proven pivot swing as Sri Lanka League. The
+      // hunter's smooth velocity controller drives the stride; no independent
+      // knee solver, foot sliding offsets or extra ankle corrections.
+      const stride = Math.min(1, actualSpeed / 5.5);
+      const swing = Math.sin(now * (sprinting ? 12 : 9) / 1000) * stride * .68;
+      locomotion.legs[0].rotation.x = swing;
+      locomotion.legs[1].rotation.x = -swing;
+      locomotion.arms[0].rotation.x = -swing * .65;
+      locomotion.arms[1].rotation.x = swing * .65;
+      locomotion.torso.position.y = 1.13 + (moving ? Math.abs(Math.sin(now * (sprinting ? 24 : 18) / 1000)) * (sprinting ? .018 : .009) : Math.sin(now * .0018) * .006);
+      locomotion.torso.rotation.x = moving ? -(sprinting ? .075 : .025) * stride : 0;
       hunter.rotation.z = clamp(-smoothedSteer * .035, -.045, .045);
       if (boosting) sprintEnergy = Math.max(0, sprintEnergy - dt * 25);
       else sprintEnergy = Math.min(100, sprintEnergy + dt * 11);
