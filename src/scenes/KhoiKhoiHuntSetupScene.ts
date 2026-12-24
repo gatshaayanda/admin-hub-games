@@ -16,7 +16,7 @@ export class KhoiKhoiHuntSetupScene extends Phaser.Scene {
         color: '#f4f0e5', align: 'center', lineSpacing: 9, wordWrap: { width: width * 0.82 } }
     ).setOrigin(0.5);
     this.add.text(width / 2, height * 0.61,
-      'MOVE  WASD / ARROWS / TAP GROUND\nTHROW SPEAR  SPACE / THROW BUTTON\nTRACKS  LOOK FOR FRESH HOOFPRINTS',
+      'MOVE  LEFT STICK / WASD / ARROWS\nAIM  RIGHT STICK · THROW  SPACE / BUTTON\nTRACKS  LOOK FOR FRESH HOOFPRINTS',
       { fontFamily: 'monospace', fontSize: Math.max(12, Math.min(17, width * 0.023)) + 'px',
         color: '#d7c58f', align: 'center', lineSpacing: 10 }
     ).setOrigin(0.5);
