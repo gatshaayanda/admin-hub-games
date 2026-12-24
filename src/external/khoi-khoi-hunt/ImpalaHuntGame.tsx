@@ -16,7 +16,7 @@ function makeHunter() {
   const toon = (color: string) => new THREE.MeshToonMaterial({ color });
   const shirt = toon("#68734d");
   const shorts = toon("#454a36");
-  const skin = toon("#986c4d");
+  const skin = new THREE.MeshStandardMaterial({ color: "#80543c", roughness: .92 });
   const hair = toon("#29231d");
   const leather = toon("#59442f");
   const footwear = toon("#302f25");
@@ -42,6 +42,16 @@ function makeHunter() {
   head.scale.set(.92, 1.08, .94);
   head.castShadow = true;
   root.add(head);
+
+  // Facial details sit on the forward (-Z) side and rotate with the body.
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(.043, 12, 8), skin);
+  nose.position.set(0, 1.735, -.222);
+  nose.scale.set(.78, .72, .72);
+  root.add(nose);
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(.065, 12, 8), skin);
+    ear.position.set(side * .218, 1.77, -.005); ear.scale.set(.55, .85, .62); root.add(ear);
+  }
 
   // A complete short-hair silhouette, including the rear of the skull.
   // The previous small top-only cap left the back of the head visibly bare.
@@ -213,10 +223,10 @@ export default function ImpalaHuntGame() {
     herd.forEach((animal, i) => { animal.position.set(8 + (i % 2) * 4, 0, -38 - Math.floor(i / 2) * 7); animal.rotation.y = Math.PI + (i - 1) * .12; animal.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true; }); scene.add(animal); });
 
     const arrows: Array<{ mesh: THREE.Group; velocity: THREE.Vector3; age: number }> = [];
-    const arrowShaft = new THREE.CylinderGeometry(.025, .025, 1.15, 6);
-    const arrowWood = new THREE.MeshStandardMaterial({ color: "#9b7040", roughness: .9 });
-    const arrowHead = new THREE.ConeGeometry(.09, .22, 6);
-    const arrowStone = new THREE.MeshStandardMaterial({ color: "#c5c9b7", roughness: .8 });
+    const spearShaft = new THREE.CylinderGeometry(.022, .028, 1.55, 8);
+    const spearWood = new THREE.MeshStandardMaterial({ color: "#79552f", roughness: .94 });
+    const spearHead = new THREE.ConeGeometry(.065, .34, 6);
+    const spearStone = new THREE.MeshStandardMaterial({ color: "#b8bcae", roughness: .95 });
     const dustPool: THREE.Mesh[] = [];
     const dustGeometry = new THREE.SphereGeometry(.18, 6, 5);
     for (let i = 0; i < 22; i++) { const puff = new THREE.Mesh(dustGeometry, new THREE.MeshBasicMaterial({ color: "#c6a879", transparent: true, opacity: .25, depthWrite: false })); puff.visible = false; scene.add(puff); dustPool.push(puff); }
@@ -276,13 +286,12 @@ export default function ImpalaHuntGame() {
       else sprintEnergy = Math.min(100, sprintEnergy + dt * 11);
       if (input.fire && now - lastShot > 360) {
         lastShot = now;
-        const arrow = new THREE.Group();
-        const shaft = new THREE.Mesh(arrowShaft, arrowWood); shaft.rotation.x = Math.PI / 2; arrow.add(shaft);
-        const tip = new THREE.Mesh(arrowHead, arrowStone); tip.rotation.x = -Math.PI / 2; tip.position.z = -.67; arrow.add(tip);
-        const feather = new THREE.Mesh(new THREE.BoxGeometry(.22, .025, .2), arrowWood); feather.position.z = .48; arrow.add(feather);
+        const spear = new THREE.Group();
+        const shaft = new THREE.Mesh(spearShaft, spearWood); shaft.rotation.x = Math.PI / 2; spear.add(shaft);
+        const tip = new THREE.Mesh(spearHead, spearStone); tip.rotation.x = -Math.PI / 2; tip.position.z = -.91; spear.add(tip);
         const origin = hunter.position.clone().add(new THREE.Vector3(0, 1.5, 0)).addScaledVector(forward, 1.1);
-        arrow.position.copy(origin); arrow.rotation.y = yaw; scene.add(arrow);
-        arrows.push({ mesh: arrow, velocity: forward.clone().multiplyScalar(34).add(new THREE.Vector3(vx, 0, vz)), age: 0 });
+        spear.position.copy(origin); spear.rotation.y = yaw; scene.add(spear);
+        arrows.push({ mesh: spear, velocity: forward.clone().multiplyScalar(34).add(new THREE.Vector3(vx, 0, vz)), age: 0 });
       }
       for (let i = arrows.length - 1; i >= 0; i--) {
         const arrow = arrows[i]; arrow.age += dt; arrow.velocity.y -= 8.5 * dt; arrow.mesh.position.addScaledVector(arrow.velocity, dt);
@@ -399,14 +408,14 @@ export default function ImpalaHuntGame() {
       .impala-start button{width:100%;min-height:54px;margin-top:14px;border:0;border-radius:8px;background:#c5ed7a;color:#17251b;font-weight:950;letter-spacing:.08em}
       @media(max-width:600px){.impala-stage,.impala-stage canvas{min-height:calc(100svh - 62px)}.impala-stick{width:112px;height:112px}.impala-actions button{min-width:98px}}
     `}</style>
-    <header className="impala-top"><div className="impala-brand">KHOI KHOI <span>IMPALA HUNT · BOTSWANA BUSHVELD</span></div><div className="impala-stats">FIELD HUNT · THIRD-PERSON<br/>ARROW · SPRINT · TRACK</div></header>
+    <header className="impala-top"><div className="impala-brand">KHOI KHOI <span>IMPALA HUNT · BOTSWANA BUSHVELD</span></div><div className="impala-stats">FIELD HUNT · THIRD-PERSON<br/>SPEAR · SPRINT · TRACK</div></header>
     <section className="impala-stage" aria-label="Three-dimensional Botswana bushveld environment">
       <div ref={mountRef} style={{ position: "absolute", inset: 0 }} />
       {started && <><div className="impala-hud"><span>MOVE / SPRINT · {speed} KM/H</span><span>RANGE · DAYLIGHT</span></div><div className="impala-controls">
         <div className="impala-stick" style={{ ["--sx" as string]: `${stick.x * 40}px`, ["--sy" as string]: `${stick.y * 40}px` } as React.CSSProperties} onPointerDown={beginStick} onPointerMove={updateStick} onPointerUp={endStick} onPointerCancel={endStick} aria-label="Movement joystick"><div className="impala-stick-label">MOVE / TURN</div></div>
-        <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onPointerDown={() => { inputRef.current.fire = true; }} onPointerUp={() => { inputRef.current.fire = false; }} onPointerCancel={() => { inputRef.current.fire = false; }} onPointerLeave={() => { inputRef.current.fire = false; }}>HOLD TO SHOOT · ARROW</button><button type="button" onClick={() => setMessage("Observe the herd from a distance. Move slowly to avoid startling the impala.")}>OBSERVE</button></div>
+        <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onPointerDown={() => { inputRef.current.fire = true; }} onPointerUp={() => { inputRef.current.fire = false; }} onPointerCancel={() => { inputRef.current.fire = false; }} onPointerLeave={() => { inputRef.current.fire = false; }}>HOLD TO THROW SPEAR</button><button type="button" onClick={() => setMessage("Observe the herd from a distance. Move slowly to avoid startling the impala.")}>OBSERVE</button></div>
       </div></>}
-      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">THE RANGE IS OPEN</div><h1>IMPALA HUNT</h1><p>Explore a Botswana-inspired bushveld in a third-person field view. The movement system is adapted from GGL Space: steer, accelerate, ease off, and sprint when needed.</p><button type="button" onClick={() => { setStarted(true); setMessage("Use the left stick or WASD / arrows to steer and move. Hold Shift to sprint; press F or hold SHOOT to fire arrows."); }}>ENTER TO START</button></div></div>}
+      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">THE RANGE IS OPEN</div><h1>IMPALA HUNT</h1><p>Explore a Botswana-inspired bushveld in a third-person field view. The movement system is adapted from GGL Space: steer, accelerate, ease off, and sprint when needed.</p><button type="button" onClick={() => { setStarted(true); setMessage("Use the left stick or WASD / arrows to steer and move. Hold Shift to sprint; press F or hold THROW SPEAR to throw a spear."); }}>ENTER TO START</button></div></div>}
     </section>
   </main>;
 }
