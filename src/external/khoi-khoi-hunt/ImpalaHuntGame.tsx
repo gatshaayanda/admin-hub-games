@@ -224,6 +224,7 @@ export default function ImpalaHuntGame() {
     let gaitPhase = 0;
     let yaw = 0, throttle = 0, vx = 0, vz = 0, sprintEnergy = 100, last = performance.now(), raf = 0, uiTimer = 0;
     const target = new THREE.Vector3();
+    const smoothedTarget = new THREE.Vector3(0, 1.25, -2);
     const desiredCamera = new THREE.Vector3();
     const forward = new THREE.Vector3();
     const render = (now: number) => {
@@ -296,11 +297,25 @@ export default function ImpalaHuntGame() {
       }
       dustPool.forEach(puff => { if (!puff.visible) return; const life = (puff.userData.life as number) - dt; puff.userData.life = life; puff.position.y += dt * .65; puff.scale.multiplyScalar(1 + dt * 1.8); (puff.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / .65) * .25; if (life <= 0) puff.visible = false; });
 
-      target.set(hunter.position.x + forward.x * 5, 1.8, hunter.position.z + forward.z * 5);
-      const cameraDistance = boosting ? 11.8 : 10;
-      desiredCamera.set(hunter.position.x - forward.x * cameraDistance, boosting ? 5.65 : 5.2, hunter.position.z - forward.z * cameraDistance);
-      camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * (boosting ? 3.8 : 4.5)));
-      camera.lookAt(target);
+      // Third-person follow camera: keep the hunter prominent in frame,
+      // follow the body rather than looking far down the path, and damp both
+      // camera position AND aim so turns do not make the view whip sideways.
+      const cameraDistance = boosting ? 8.8 : 7.8;
+      const cameraHeight = boosting ? 3.9 : 3.55;
+      target.set(
+        hunter.position.x + forward.x * 1.9,
+        1.28,
+        hunter.position.z + forward.z * 1.9,
+      );
+      desiredCamera.set(
+        hunter.position.x - forward.x * cameraDistance,
+        cameraHeight,
+        hunter.position.z - forward.z * cameraDistance,
+      );
+      camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * (boosting ? 4.8 : 5.8)));
+      smoothedTarget.lerp(target, 1 - Math.exp(-dt * 7.5));
+      camera.up.set(0, 1, 0);
+      camera.lookAt(smoothedTarget);
       herd.forEach((animal, i) => {
         animal.position.y = Math.sin(now * .0015 + i) * .025;
         if (animal.userData.flee) { animal.userData.flee = Math.max(0, (animal.userData.flee as number) - dt); const flee = animal.position.clone().sub(hunter.position).setY(0).normalize(); animal.position.addScaledVector(flee, dt * 9); animal.rotation.y = Math.atan2(-flee.x, -flee.z); }
