@@ -187,7 +187,10 @@ export class PublisherIntroScene extends Phaser.Scene {
         if (gameId === 'shooters-trigger') this.scene.start('ShootersTriggerIntroScene');
         if (gameId === 'wardrobe') this.scene.start('WardrobeIntroScene');
         if (gameId === 'sri-lanka-league') this.scene.start('SriLankaLeagueIntroScene');
-        if (gameId === 'khoi-khoi-hunt') {\n          const launch = (window as Window & { __AHG_PLAY_EXTERNAL__?: (id: 'ggl-space' | 'big-brothers-racing' | 'khoi-khoi-hunt') => void }).__AHG_PLAY_EXTERNAL__;\n          launch?.(gameId);\n        }
+        if (gameId === 'khoi-khoi-hunt') {
+          const launch = (window as Window & { __AHG_PLAY_EXTERNAL__?: (id: 'ggl-space' | 'big-brothers-racing' | 'khoi-khoi-hunt') => void }).__AHG_PLAY_EXTERNAL__;
+          launch?.(gameId);
+        }
         if (gameId === 'ggl-space' || gameId === 'big-brothers-racing') {
           const launch = (window as Window & { __AHG_PLAY_EXTERNAL__?: (id: 'ggl-space' | 'big-brothers-racing') => void }).__AHG_PLAY_EXTERNAL__;
           launch?.(gameId);
