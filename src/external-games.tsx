@@ -2,7 +2,7 @@ import { createRoot, type Root } from "react-dom/client";
 import GGLSpaceGame from "./external/ggl-space/GGLSpaceGame";
 import RacingHub from "./external/big-brothers/RacingHub";
 import "./external-games.css";
-type ExternalGameId = "ggl-space" | "big-brothers-racing";
+type ExternalGameId = "ggl-space" | "big-brothers-racing" | "khoi-khoi-hunt";
 let activeRoot: Root | null = null;
 let activeHost: HTMLElement | null = null;
 let activeBackHandler: (() => void) | null = null;
@@ -15,7 +15,7 @@ export function closeExternalGame() {
  activeHost = null;
 }
 function GameSurface({ gameId }: { gameId: ExternalGameId }) {
- return <div className="ahg-external-content">{gameId === "ggl-space" ? <GGLSpaceGame embedded /> : <RacingHub />}</div>;
+ return <div className="ahg-external-content">{gameId === "ggl-space" || gameId === "khoi-khoi-hunt" ? <GGLSpaceGame embedded /> : <RacingHub />}</div>;
 }
 export function launchExternalGame(gameId: ExternalGameId, onBack: () => void) {
  closeExternalGame();
@@ -23,7 +23,7 @@ export function launchExternalGame(gameId: ExternalGameId, onBack: () => void) {
  if (!app) return;
  const host = document.createElement("section");
  host.className = "ahg-external-host";
- host.setAttribute("aria-label", gameId === "ggl-space" ? "GGL Space game" : "Big Brothers Racing game");
+ host.setAttribute("aria-label", gameId === "big-brothers-racing" ? "Big Brothers Racing game" : gameId === "khoi-khoi-hunt" ? "Impala Hunt — GGL Space clone" : "GGL Space game");
  const leave = () => { closeExternalGame(); onBack(); };
  activeBackHandler = leave;
  window.addEventListener("ahg-external-back", leave);
