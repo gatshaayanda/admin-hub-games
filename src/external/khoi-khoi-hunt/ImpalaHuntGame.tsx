@@ -38,6 +38,7 @@ function makeHunter() {
 
   const arms: THREE.Group[] = [];
   const legs: THREE.Group[] = [];
+  const feet: THREE.Group[] = [];
   for (const side of [-1, 1]) {
     const arm = new THREE.Group();
     arm.position.set(side * .30, 1.37, 0);
@@ -56,15 +57,16 @@ function makeHunter() {
     const knee = new THREE.Group(); knee.position.y = -.39; leg.add(knee);
     const shin = new THREE.Mesh(new THREE.CapsuleGeometry(.073, .31, 5, 12), skin);
     shin.position.y = -.18; shin.castShadow = true; knee.add(shin);
-    const foot = new THREE.Mesh(new THREE.SphereGeometry(.115, 12, 8), shoe);
-    foot.scale.set(.85, .48, 1.42); foot.position.set(0, -.26, -.065); knee.add(foot);
-    root.add(leg); legs.push(leg);
+    const foot = new THREE.Group(); foot.position.set(0, -.26, -.065); knee.add(foot);
+    const boot = new THREE.Mesh(new THREE.SphereGeometry(.115, 12, 8), shoe);
+    boot.scale.set(.85, .48, 1.42); boot.position.z = -.025; boot.castShadow = true; foot.add(boot);
+    root.add(leg); legs.push(leg); feet.push(foot);
   }
 
   // A small soft-sided field pouch; deliberately avoid the oversized square backpack.
   const pouch = new THREE.Mesh(new THREE.CapsuleGeometry(.13, .30, 4, 10), leather);
   pouch.position.set(0, 1.08, .265); pouch.scale.set(1, 1, .42); root.add(pouch);
-  const rig = { arms, legs, knees: legs.map(leg => leg.children[1] as THREE.Group), torso };
+  const rig = { arms, legs, knees: legs.map(leg => leg.children[1] as THREE.Group), feet, torso };
   root.userData.locomotion = rig;
   root.scale.setScalar(.84);
   return root;
@@ -204,20 +206,39 @@ export default function ImpalaHuntGame() {
       hunter.position.y = 0;
       const actualSpeed = Math.hypot(vx, vz);
       if (actualSpeed > .18) hunter.rotation.y = Math.atan2(vx, -vz);
-      const locomotion = hunter.userData.locomotion as { arms: THREE.Group[]; legs: THREE.Group[]; knees: THREE.Group[]; torso: THREE.Mesh };
-      const stride = Math.min(1, actualSpeed / 5.5);
+      const locomotion = hunter.userData.locomotion as { arms: THREE.Group[]; legs: THREE.Group[]; knees: THREE.Group[]; feet: THREE.Group[]; torso: THREE.Mesh };
       const moving = actualSpeed > .12;
       const sprinting = boosting && moving;
-      if (moving) gaitPhase += dt * (sprinting ? 12 : 9);
-      const gaitSwing = Math.sin(gaitPhase) * stride * (sprinting ? .78 : .68);
-      locomotion.legs[0].rotation.x = gaitSwing;
-      locomotion.legs[1].rotation.x = -gaitSwing;
-      locomotion.knees[0].rotation.x = Math.max(0, Math.cos(gaitPhase)) * (sprinting ? .55 : .34);
-      locomotion.knees[1].rotation.x = Math.max(0, Math.cos(gaitPhase + Math.PI)) * (sprinting ? .55 : .34);
-      locomotion.arms[0].rotation.x = -gaitSwing * .65;
-      locomotion.arms[1].rotation.x = gaitSwing * .65;
-      locomotion.torso.position.y = 1.12 + (moving ? Math.abs(Math.sin(gaitPhase * 2)) * (sprinting ? .035 : .018) : Math.sin(now * .0018) * .006);
-      locomotion.torso.rotation.x = moving ? -(sprinting ? .12 : .045) : 0;
+      // A stride is advanced by distance travelled, not by elapsed time.
+      // This keeps foot cadence matched to ground speed and prevents skating.
+      if (moving) gaitPhase += (actualSpeed * dt / 2.25) * Math.PI * 2;
+      const gaitWeight = damp((hunter.userData.gaitWeight as number) || 0, moving ? clamp(actualSpeed / 2.1, 0, 1) : 0, moving ? 13 : 9, dt);
+      hunter.userData.gaitWeight = gaitWeight;
+      const cycle = ((gaitPhase % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const strideLength = sprinting ? .72 : .58;
+      locomotion.legs.forEach((leg, index) => {
+        const phase = (cycle + (index === 0 ? 0 : Math.PI)) % (Math.PI * 2);
+        const progress = phase / (Math.PI * 2);
+        const stance = progress < .62;
+        const swingProgress = stance ? 0 : (progress - .62) / .38;
+        const hipSwing = Math.sin(phase) * (sprinting ? .43 : .34);
+        const kneeLift = stance ? 0 : Math.sin(swingProgress * Math.PI) * (sprinting ? .95 : .72);
+        leg.rotation.x = hipSwing * gaitWeight;
+        locomotion.knees[index].rotation.x = kneeLift * gaitWeight;
+        // During stance the boot travels back relative to the body as if
+        // planted on the ground; during swing it lifts and resets forward.
+        const footTravel = stance
+          ? -.28 + (progress / .62) * strideLength
+          : strideLength - (swingProgress * (strideLength + .28));
+        locomotion.feet[index].position.z = -.065 + footTravel * gaitWeight;
+        locomotion.feet[index].position.y = -.26 + kneeLift * .24 * gaitWeight;
+        locomotion.feet[index].rotation.x = (-hipSwing * .45 - kneeLift * .55) * gaitWeight;
+      });
+      const gaitSwing = Math.sin(cycle) * (sprinting ? .43 : .34) * gaitWeight;
+      locomotion.arms[0].rotation.x = -gaitSwing * .72;
+      locomotion.arms[1].rotation.x = gaitSwing * .72;
+      locomotion.torso.position.y = 1.12 + (moving ? Math.abs(Math.sin(cycle * 2)) * (sprinting ? .025 : .012) * gaitWeight : Math.sin(now * .0018) * .006);
+      locomotion.torso.rotation.x = moving ? -(sprinting ? .10 : .035) * gaitWeight : 0;
       hunter.rotation.z = clamp(-smoothedSteer * .035, -.045, .045);
       if (boosting) sprintEnergy = Math.max(0, sprintEnergy - dt * 25);
       else sprintEnergy = Math.min(100, sprintEnergy + dt * 11);
