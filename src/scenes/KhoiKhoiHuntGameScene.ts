@@ -29,6 +29,14 @@ export class KhoiKhoiHuntGameScene extends Phaser.Scene {
   private joystickPointerId: number | null = null;
   private joystickX = 0;
   private joystickY = 0;
+  private aimBase!: Phaser.GameObjects.Graphics;
+  private aimKnob!: Phaser.GameObjects.Graphics;
+  private aimPointerId: number | null = null;
+  private aimX = 0;
+  private aimY = 0;
+  private aimCenterX = 0;
+  private aimCenterY = 0;
+  private aimRadius = 42;
   private joystickCenterX = 82;
   private joystickCenterY = 0;
   private joystickRadius = 42;
@@ -64,12 +72,22 @@ export class KhoiKhoiHuntGameScene extends Phaser.Scene {
 
     // Mobile twin-axis virtual joystick, fixed to the lower-left of the screen.
     this.joystickCenterY = height - 88;
+    this.aimCenterX = width - 100;
+    this.aimCenterY = height - 190;
+    this.aimBase = this.add.graphics().setScrollFactor(0).setDepth(110);
+    this.aimKnob = this.add.graphics().setScrollFactor(0).setDepth(111);
+    this.drawAimJoystick();
     this.joystickBase = this.add.graphics().setScrollFactor(0).setDepth(110);
     this.joystickKnob = this.add.graphics().setScrollFactor(0).setDepth(111);
     this.drawJoystick();
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       const jx = pointer.x - this.joystickCenterX;
       const jy = pointer.y - this.joystickCenterY;
+      if (Math.hypot(pointer.x - this.aimCenterX, pointer.y - this.aimCenterY) <= this.aimRadius + 22) {
+        this.aimPointerId = pointer.id;
+        this.updateAimJoystick(pointer);
+        return;
+      }
       if (Math.hypot(jx, jy) <= this.joystickRadius + 22) {
         this.joystickPointerId = pointer.id;
         this.moveX = 0;
@@ -85,8 +103,15 @@ export class KhoiKhoiHuntGameScene extends Phaser.Scene {
     });
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       if (this.joystickPointerId === pointer.id && pointer.isDown) this.updateJoystick(pointer);
+      if (this.aimPointerId === pointer.id && pointer.isDown) this.updateAimJoystick(pointer);
     });
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      if (this.aimPointerId === pointer.id) {
+        this.aimPointerId = null;
+        this.aimX = 0;
+        this.aimY = 0;
+        this.drawAimJoystick();
+      }
       if (this.joystickPointerId === pointer.id) {
         this.joystickPointerId = null;
         this.joystickX = 0;
@@ -172,7 +197,7 @@ export class KhoiKhoiHuntGameScene extends Phaser.Scene {
     const target = this.impalas.filter(a => a.alive).sort((a, b) =>
       Phaser.Math.Distance.Between(this.hunterX, this.hunterY, a.x, a.y) -
       Phaser.Math.Distance.Between(this.hunterX, this.hunterY, b.x, b.y))[0];
-    const angle = target ? Phaser.Math.Angle.Between(this.hunterX, this.hunterY, target.x, target.y) : -Math.PI / 4;
+    const angle = Math.hypot(this.aimX, this.aimY) > 0.18 ? Math.atan2(this.aimY, this.aimX) : (target ? Phaser.Math.Angle.Between(this.hunterX, this.hunterY, target.x, target.y) : -Math.PI / 4);
     const graphic = this.add.graphics().setDepth(22);
     const spear: Spear = { x: this.hunterX, y: this.hunterY - 5, vx: Math.cos(angle) * 540,
       vy: Math.sin(angle) * 540, graphic };
@@ -199,6 +224,27 @@ export class KhoiKhoiHuntGameScene extends Phaser.Scene {
     this.drawJoystick();
   }
 
+  private updateAimJoystick(pointer: Phaser.Input.Pointer) {
+    const dx = pointer.x - this.aimCenterX;
+    const dy = pointer.y - this.aimCenterY;
+    const distance = Math.hypot(dx, dy);
+    const scale = distance > this.aimRadius ? this.aimRadius / distance : 1;
+    this.aimX = (dx * scale) / this.aimRadius;
+    this.aimY = (dy * scale) / this.aimRadius;
+    this.drawAimJoystick();
+  }
+
+  private drawAimJoystick() {
+    if (!this.aimBase || !this.aimKnob) return;
+    this.aimBase.clear();
+    this.aimBase.fillStyle(0x202719, 0.58).fillCircle(this.aimCenterX, this.aimCenterY, this.aimRadius + 17);
+    this.aimBase.lineStyle(3, 0xfff6dc, 0.72).strokeCircle(this.aimCenterX, this.aimCenterY, this.aimRadius + 17);
+    this.aimBase.fillStyle(0xfff6dc, 0.16).fillCircle(this.aimCenterX, this.aimCenterY, this.aimRadius);
+    this.aimKnob.clear();
+    this.aimKnob.fillStyle(0xc98d58, 0.94).fillCircle(this.aimCenterX + this.aimX * this.aimRadius, this.aimCenterY + this.aimY * this.aimRadius, 20);
+    this.aimKnob.lineStyle(2, 0x4b3824, 0.9).strokeCircle(this.aimCenterX + this.aimX * this.aimRadius, this.aimCenterY + this.aimY * this.aimRadius, 20);
+  }
+
   private drawJoystick() {
     if (!this.joystickBase || !this.joystickKnob) return;
     this.joystickBase.clear();
@@ -222,7 +268,10 @@ export class KhoiKhoiHuntGameScene extends Phaser.Scene {
     this.throwButton.setPosition(width - 18, height - 22);
     this.message.setPosition(width / 2, height * 0.17);
     this.joystickCenterY = height - 88;
+    this.aimCenterX = width - 100;
+    this.aimCenterY = height - 190;
     this.drawJoystick();
+    this.drawAimJoystick();
   }
 
   update(time: number, delta: number) {
