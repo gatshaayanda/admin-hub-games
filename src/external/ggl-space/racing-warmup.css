@@ -1439,24 +1439,24 @@
 }
 
 /* Impala Hunt initial menu: suppress the inherited GGL Space scene and HUD until ENTER. */
-.race-hub-embedded.hunter-mode:has(.space-lifecycle-overlay #space-lifecycle-title) .warmup-hud,
-.race-hub-embedded.hunter-mode .warmup-canvas-wrap,
-.race-hub-embedded.hunter-mode .space-flight-status,
-.race-hub-embedded.hunter-mode .space-mission-inbox-alert,
-.race-hub-embedded.hunter-mode .space-chronicle-dock,
-.race-hub-embedded.hunter-mode .space-ship-manifest,
-.race-hub-embedded.hunter-mode .space-proximity-toggle,
-.race-hub-embedded.hunter-mode .space-proximity-actions,
-.race-hub-embedded.hunter-mode .space-flight-log-dock,
-.race-hub-embedded.hunter-mode .warmup-controls,
-.race-hub-embedded.hunter-mode .warmup-driving,
-.race-hub-embedded.hunter-mode .warmup-nos,
-.race-hub-embedded.hunter-mode .warmup-actions { display:none!important; }
-.race-hub-embedded.hunter-mode .warmup-game { max-width:none!important; padding:0!important; margin:0!important; }
-.race-hub-embedded.hunter-mode .space-lifecycle-overlay { position:fixed!important; inset:0!important; z-index:100!important; display:flex!important; align-items:center!important; justify-content:center!important; padding:20px!important; overflow:auto!important; background:linear-gradient(145deg,#18291d,#31472a 55%,#17251b)!important; backdrop-filter:none!important; -webkit-backdrop-filter:none!important; }
-.race-hub-embedded.hunter-mode .space-lifecycle-card { width:min(460px,100%)!important; max-height:none!important; padding:clamp(24px,6vw,42px)!important; border:1px solid rgba(210,232,174,.3)!important; border-radius:16px!important; background:#17251b!important; box-shadow:0 24px 70px rgba(0,0,0,.35)!important; text-align:center!important; }
-.race-hub-embedded.hunter-mode .space-lifecycle-brand { color:#b8d58a!important; }
-.race-hub-embedded.hunter-mode .space-lifecycle-card h2 { color:#f2f4e9!important; font-size:clamp(32px,7vw,48px)!important; letter-spacing:.03em!important; }
-.race-hub-embedded.hunter-mode .space-lifecycle-card p { color:#d2ddc8!important; max-width:360px!important; font-size:14px!important; }
-.race-hub-embedded.hunter-mode .space-lifecycle-actions button { min-height:54px!important; border-radius:9px!important; font-size:14px!important; }
-.race-hub-embedded.hunter-mode .space-lifecycle-primary { background:#c5f36b!important; color:#17251b!important; border-color:#c5f36b!important; }
+.race-hub-embedded.hunter-menu:has(.space-lifecycle-overlay #space-lifecycle-title) .warmup-hud,
+.race-hub-embedded.hunter-menu .warmup-canvas-wrap,
+.race-hub-embedded.hunter-menu .space-flight-status,
+.race-hub-embedded.hunter-menu .space-mission-inbox-alert,
+.race-hub-embedded.hunter-menu .space-chronicle-dock,
+.race-hub-embedded.hunter-menu .space-ship-manifest,
+.race-hub-embedded.hunter-menu .space-proximity-toggle,
+.race-hub-embedded.hunter-menu .space-proximity-actions,
+.race-hub-embedded.hunter-menu .space-flight-log-dock,
+.race-hub-embedded.hunter-menu .warmup-controls,
+.race-hub-embedded.hunter-menu .warmup-driving,
+.race-hub-embedded.hunter-menu .warmup-nos,
+.race-hub-embedded.hunter-menu .warmup-actions { display:none!important; }
+.race-hub-embedded.hunter-menu .warmup-game { max-width:none!important; padding:0!important; margin:0!important; }
+.race-hub-embedded.hunter-menu .space-lifecycle-overlay { position:fixed!important; inset:0!important; z-index:100!important; display:flex!important; align-items:center!important; justify-content:center!important; padding:20px!important; overflow:auto!important; background:linear-gradient(145deg,#18291d,#31472a 55%,#17251b)!important; backdrop-filter:none!important; -webkit-backdrop-filter:none!important; }
+.race-hub-embedded.hunter-menu .space-lifecycle-card { width:min(460px,100%)!important; max-height:none!important; padding:clamp(24px,6vw,42px)!important; border:1px solid rgba(210,232,174,.3)!important; border-radius:16px!important; background:#17251b!important; box-shadow:0 24px 70px rgba(0,0,0,.35)!important; text-align:center!important; }
+.race-hub-embedded.hunter-menu .space-lifecycle-brand { color:#b8d58a!important; }
+.race-hub-embedded.hunter-menu .space-lifecycle-card h2 { color:#f2f4e9!important; font-size:clamp(32px,7vw,48px)!important; letter-spacing:.03em!important; }
+.race-hub-embedded.hunter-menu .space-lifecycle-card p { color:#d2ddc8!important; max-width:360px!important; font-size:14px!important; }
+.race-hub-embedded.hunter-menu .space-lifecycle-actions button { min-height:54px!important; border-radius:9px!important; font-size:14px!important; }
+.race-hub-embedded.hunter-menu .space-lifecycle-primary { background:#c5f36b!important; color:#17251b!important; border-color:#c5f36b!important; }
