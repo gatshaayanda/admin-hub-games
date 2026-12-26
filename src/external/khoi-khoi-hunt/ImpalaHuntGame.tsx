@@ -428,7 +428,7 @@ export default function ImpalaHuntGame() {
           const fallProgress = clamp((now - (animal.userData.fallStart as number)) / 650, 0, 1);
           animal.rotation.z = damp(animal.rotation.z, Math.PI / 2, 8, dt);
           animal.position.y = Math.max(0, 0.12 * (1 - fallProgress));
-          continue;
+          return;
         }
         animal.position.y = Math.sin(now * .0015 + i) * .025;
         if (animal.userData.flee) { animal.userData.flee = Math.max(0, (animal.userData.flee as number) - dt); const flee = animal.position.clone().sub(hunter.position).setY(0).normalize(); animal.position.addScaledVector(flee, dt * 9); animal.rotation.y = Math.atan2(-flee.x, -flee.z); }
