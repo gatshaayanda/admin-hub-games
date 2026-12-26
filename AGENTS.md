@@ -6157,47 +6157,110 @@ Current state: **Stage 01 — In progress; three candidate definitions are curat
 
 The current playable foundation is the starting point. Improve it incrementally; do not replace it with an unrelated walking simulator or redesign the game from scratch. Preserve the responsive third-person action feel inherited from GGL Space while translating the controls and world into a grounded Botswana bushveld hunting experience. Keep changes scoped to this game unless a shared shell issue is demonstrated.
 
-### Priority 1 — Grounded hunter movement and animation (current checkpoint)
+### Priority 1 — Grounded hunter movement, walking and camera (CURRENT; owner QA required)
+
+This is the active checkpoint. Priority 2 must not begin until the product owner confirms that the camera and hunter movement feel right in the actual game.
+
+- Restore and tune the GGL Space-style directional chase relationship: camera remains behind the hunter's current travel/facing direction, follows smoothly, and looks ahead rather than behaving like a fixed side or static camera.
+- Make the hunter's view and movement agree: the character should be seen from a useful third-person rear gameplay angle, with the head/body facing the intended travel or aim direction.
 - Replace the rigid sliding-person presentation with convincing locomotion: idle, walk, jog, sprint, turn, decelerate and stop.
 - Animation cadence must be driven by actual horizontal travel speed, not merely by whether a movement key is pressed.
 - Include alternating leg swing, knee/foot articulation, opposite arm swing, subtle pelvis/body bob, forward lean under acceleration and a stronger sprint posture.
-- Prevent the hunter from visibly floating or skating. Keep feet aligned with the ground; movement and animation must remain coherent when changing direction, stopping, or releasing controls.
-- Improve chase-camera behaviour to communicate speed and turning without excessive shake.
-- Maintain touch joystick and keyboard controls, stamina/sprint behaviour and phone performance.
-- Keep this checkpoint focused on locomotion and its immediately necessary presentation fixes. Do not implement the weapon/collision priority in the same checkpoint.
+- Prevent the hunter from visibly floating, skating or appearing to run on rollers. Keep feet aligned with the ground; movement and animation must remain coherent when changing direction, stopping, or releasing controls.
+- Check the character's proportions, skin/material consistency, head orientation and silhouette from the actual gameplay camera—not only from a code or close-up view.
+- Maintain responsive touch joystick and keyboard controls, stamina/sprint behaviour and phone performance. Keep on-screen controls visible, reachable and clear of the shared GAME LIBRARY/back control.
+- Keep this checkpoint focused on camera, locomotion and immediately necessary character/control presentation fixes. Do not implement the spear/collision/carcass priority in the same checkpoint.
 - **Mobile shell/UI:** the shared fixed “GAME LIBRARY” back button overlays the top-left of the game. Any external game with its own top HUD/header must reserve safe vertical space so its title, labels and controls are not obscured by that button or the device safe area. Do not move or break the shared back action.
 
-### Priority 2 — Thrown hunting spear and world collision (not an arrow/bow)
-- The hunting weapon is a **spear**, not an arrow. Do not build the next weapon milestone around a bow, bowstring, nocking, archery aiming or arrow ammunition.
-- Translate the existing responsive GGL firing/action input into a deliberate spear-throw action: ready/hold, throw/release, projectile flight and recovery. The player should be able to aim the throw direction and elevation.
-- Model a visible spear with a shaft and point; use gravity and velocity for a readable ballistic arc.
-- Use swept projectile collision between previous and current positions to prevent tunnelling through targets at normal frame rates.
-- Add distinct colliders for impala body regions, tree trunks/branches, ground and hunter. Resolve the nearest valid impact first.
-- Spear impacts must be visible and persistent where appropriate: embed in a tree/target or remain on the ground; orient it to the impact trajectory and show clear impact feedback.
-- A hit must register only on a real collider intersection, not a broad distance-to-animal-centre approximation. Provide distinct hit, miss and obstacle feedback.
-- Impala response should reflect the actual impact event and be designed respectfully; do not add graphic gore.
+**Priority 1 acceptance gate:** the owner tests the real game and accepts the rear chase-camera behaviour, walking, turning, stopping, jogging/sprinting, character facing and phone controls. A source change or successful build alone does not close Priority 1. The directional camera restoration is committed, but this roadmap remains at Priority 1 until the remaining camera-and-walking result is accepted by the owner.
+
+### Priority 2 — Spear hit, impala collapse and movable carcass (PLANNED; blocked by Priority 1 acceptance)
+
+The target interaction is:
+
+`Hunt → spear impact → impala reacts → impala collapses → hunter approaches → hunter drags carcass → hunter releases carcass`
+
+This is one connected hunting interaction, but it must be implemented in small, testable stages. The animal must not simply disappear, continue fleeing after a confirmed hit, or become a weightless object that slides around like a box. Keep the depiction non-graphic.
+
+#### 2A — Accurate thrown-spear collision and impact
+
+- Keep the weapon as a **thrown spear**, not a bow, bowstring, nocking mechanic or arrow-ammunition system.
+- Preserve a readable throw action, aim direction/elevation, projectile flight and recovery using the existing game input patterns.
+- Give the spear a clear shaft and point, a ballistic arc and visible impact feedback.
+- Use swept collision from the spear's previous position to its current position so a fast spear cannot tunnel through a target between frames.
+- Give the impala separate, proportionate hit volumes for the torso, neck and head. The hit must come from an actual intersection with the animal—not a broad distance check against the animal's centre.
+- Include world colliders for relevant tree trunks/branches, ground and the hunter. Resolve the nearest valid collision first.
+- Record the impact point and surface direction so the spear can orient correctly and visibly embed in a target or remain stuck in the ground when appropriate.
+- Distinguish a valid animal hit, a miss and an obstacle hit. Prevent one projectile from registering more than one impact and prevent repeated hits from changing an animal that is already down.
+
+#### 2B — Articulated impala collapse
+
+- Replace the current rigid, straight cylinder legs with articulated foreleg and hindleg groups whose pivots allow the limbs to fold.
+- Give the impala explicit states: standing, alerted/fleeing, hit, collapsing and downed. A confirmed hit must transition into the collapse sequence rather than re-entering the normal flee behaviour.
+- On impact, show a short, readable loss-of-balance reaction.
+- Fold the legs beneath the body, lower the torso to the ground and roll/settle the body onto its side.
+- Let the neck and head follow the fall and settle naturally; avoid a stiff, upright head or limbs passing through the torso.
+- Keep the animal present on the ground in a persistent downed state. Do not make it vanish, teleport, or continue running after the collapse.
+- Prevent a second spear hit from restarting or duplicating the collapse sequence.
+- Use proportionate, recognisable impala references for body, limb and resting posture. Do not add graphic wounds or gore.
+
+**First Priority 2 QA checkpoint:** complete 2A and 2B together, then stop for owner QA of spear hits, misses, obstacle impacts and the animal's full collapse. Do not add dragging before this checkpoint is accepted.
+
+#### 2C — Ground contact and lightweight carcass physics
+
+- Give the downed animal a simple physical state in the Three.js world without introducing a large physics dependency just for this feature.
+- Apply gravity/ground contact and damping so it settles instead of hovering, sinking, bouncing indefinitely or sliding without cause.
+- Preserve the animal's weight and orientation while it rests on the terrain.
+- Keep the physical representation stable at normal mobile frame rates. Handle uneven ground within the limits of the current terrain representation.
+
+#### 2D — Approach, drag and release interaction
+
+- Detect when the hunter is close enough to a downed animal and show a clear contextual drag interaction.
+- Require an explicit player action to begin dragging; proximity alone must not attach the animal.
+- Reuse and adapt the existing movement controls so the hunter can pull the carcass through the world, with touch and keyboard behaviour both considered.
+- Keep the carcass behind or beside the hunter in a consistent pull relationship. It should respond with weight and a little lag rather than snapping rigidly to the player.
+- On release, detach it and let it settle under the lightweight ground/physics rules.
+- Prevent the carcass from passing through the hunter, trees or solid environmental obstacles. Avoid adding a control overlay that blocks the existing mobile controls or GAME LIBRARY action.
+
+#### 2E — Collision, interaction and regression testing
+
+- Test spear collision against each intended impala body region, misses, trees, ground and the hunter.
+- Test that the nearest valid impact wins, the spear stops or embeds appropriately, and one spear/animal interaction is resolved only once.
+- Test the complete sequence repeatedly: throw, hit, collapse, approach, start dragging, move, release and re-approach.
+- Check ground contact, slope behaviour, obstacle contact, orientation and separation between hunter and carcass.
+- Test keyboard and touch controls, portrait/landscape resize and representative phone performance.
+- Check that ordinary unhit herd animals still use their own behaviour and are not accidentally treated as downed carcasses.
+- Fix regressions within the Impala Hunt boundary. Do not change Hall, the shared shell or unrelated games to solve a game-local problem.
+
+**Priority 2 implementation gates:** first 2A–2B and owner QA; then 2C–2D and owner QA; then 2E regression/cleanup. Each gate gets its own coherent checkpoint on `main`. Do not stack the dragging system on top of an unaccepted collision/collapse result.
 
 ### Priority 3 — Impala herd behaviour
-- Implement distinct grazing/resting, alert, alarm, flee and recover/regroup states.
+
+- Implement distinct grazing/resting, alert, alarm, flee and recover/regroup states for animals that have not entered Priority 2's downed state.
 - Use staggered reactions so the herd does not behave as identical synchronised objects.
 - Include head/ear attention, alarm response, directional escape and believable bounding locomotion.
-- Proximity, player movement and weapon impacts should produce appropriate reactions.
+- Proximity, player movement and weapon impacts should produce appropriate reactions without overriding a confirmed hit/collapse state.
 
-### Priority 4 — Bushveld, terrain and physical interaction
+### Priority 4 — Bushveld, terrain and environmental collision
+
 - Add subtle terrain variation and ground-height handling while retaining stable mobile performance.
 - Improve southern African bushveld vegetation variety, scale and silhouettes.
 - Add hunter/vegetation interaction, practical obstacle collision and environmental effects.
 - Use instancing or other efficient rendering for repeated vegetation; profile on representative Android hardware.
 
 ### Priority 5 — Hunting experience and polish
+
 - Make Observe a real camera/gameplay mode, not an invisible message update.
 - Add tracking cues, animal/environment audio, footsteps, weapon sounds and impact feedback.
 - Refine HUD, reticle/aim feedback, stamina and action states.
-- Add progression/outcomes only after core movement, spear and animal systems are reliable.
+- Add progression/outcomes only after core movement, spear, animal and carcass systems are reliable.
 
 ### Acceptance and checkpoint discipline
+
 - Work one priority at a time; push a coherent checkpoint to `main` and invite product-owner QA before starting the next priority.
-- Do not claim device QA, gameplay QA or deployment verification from CI alone.
+- Priority 2 is planned work, not permission to begin early. Priority 1 camera and walking behaviour must first be accepted by the owner in the actual game.
+- Do not claim device QA, gameplay QA or deployment verification from CI or a source commit alone.
 - For Priority 1, verify typecheck, tests and production build; inspect the mobile top safe-area layout and confirm the fixed library-back control remains usable.
+- For each Priority 2 stage, report code/build checks separately from owner gameplay QA. A collision test passing in code is not proof that the hit or collapse looks right in the real camera.
 - Protect Hall and unrelated games. Do not alter shared game routing or shell behaviour beyond a strictly necessary, reviewed layout correction.
-- The user-provided mobile screenshot is the visual reference for the current game HUD and overlay problem.
+- The user-provided mobile screenshot remains the visual reference for the current game HUD and overlay problem.
