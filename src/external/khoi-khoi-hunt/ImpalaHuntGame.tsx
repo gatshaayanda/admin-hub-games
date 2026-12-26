@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
-type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean };
+type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean; lift: number };
 type TouchOrigin = { x: number; y: number; pointerId: number };
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const damp = (current: number, target: number, rate: number, dt: number) => current + (target - current) * (1 - Math.exp(-rate * dt));
@@ -157,7 +157,7 @@ function makeImpala(seed: number) {
 
 export default function ImpalaHuntGame() {
   const mountRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<InputState>({ steer: 0, throttle: 0, sprint: false, fire: false });
+  const inputRef = useRef<InputState>({ steer: 0, throttle: 0, sprint: false, fire: false, lift: 0 });
   const touchOriginRef = useRef<TouchOrigin | null>(null);
   const [started, setStarted] = useState(false);
   const [speed, setSpeed] = useState(0);
@@ -296,7 +296,7 @@ export default function ImpalaHuntGame() {
     for (let i = 0; i < 22; i++) { const puff = new THREE.Mesh(dustGeometry, new THREE.MeshBasicMaterial({ color: "#c6a879", transparent: true, opacity: .25, depthWrite: false })); puff.visible = false; scene.add(puff); dustPool.push(puff); }
     let dustClock = 0, lastShot = -10;
     let gaitPhase = 0;
-    let yaw = 0, throttle = 0, vx = 0, vz = 0, sprintEnergy = 100, last = performance.now(), raf = 0, uiTimer = 0;
+    let yaw = 0, throttle = 0, vx = 0, vz = 0, verticalVelocity = 0, sprintEnergy = 100, last = performance.now(), raf = 0, uiTimer = 0;
     const target = new THREE.Vector3();
     const desiredCamera = new THREE.Vector3();
     const forward = new THREE.Vector3();
@@ -328,7 +328,12 @@ export default function ImpalaHuntGame() {
         if (Math.hypot(vx, vz) < .035) { vx = 0; vz = 0; }
       }
       hunter.position.x += vx * dt; hunter.position.z += vz * dt;
-      hunter.position.y = 0;
+      // Vertical flight uses Three.js Y (height); Z remains the forward/depth axis.
+      const liftAcceleration = input.lift > 0 ? 22 : input.lift < 0 ? -18 : -9.8;
+      verticalVelocity = clamp(verticalVelocity + liftAcceleration * dt, -12, 9);
+      hunter.position.y = clamp(hunter.position.y + verticalVelocity * dt, 0, 24);
+      if (hunter.position.y <= 0) { hunter.position.y = 0; verticalVelocity = 0; }
+      if (hunter.position.y >= 24 && verticalVelocity > 0) verticalVelocity = 0;
       const actualSpeed = Math.hypot(vx, vz);
       // Keep the hunter facing the exact heading used by the movement vector.\n      // Deriving yaw from velocity with the opposite sign made left/right look reversed.\n      hunter.rotation.y = yaw;
       const moving = actualSpeed > .12;
@@ -425,19 +430,19 @@ export default function ImpalaHuntGame() {
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
-      const keys = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift", " ", "f", "enter"]);
+      const keys = new Set(["w", "a", "s", "d", "q", "e", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift", " ", "f", "enter"]);
       if (!keys.has(event.key.toLowerCase())) return;
       const held = (window as Window & { __impalaKeys?: Set<string> }).__impalaKeys ||= new Set<string>();
       held.add(event.key.toLowerCase());
-      inputRef.current = { ...inputRef.current, steer: Number(held.has("a") || held.has("arrowleft")) * -1 + Number(held.has("d") || held.has("arrowright")), throttle: Number(held.has("w") || held.has("arrowup")) - Number(held.has("s") || held.has("arrowdown")), sprint: held.has("shift"), fire: held.has("f") || held.has("enter") || held.has(" ") };
+      inputRef.current = { ...inputRef.current, steer: Number(held.has("a") || held.has("arrowleft")) * -1 + Number(held.has("d") || held.has("arrowright")), throttle: Number(held.has("w") || held.has("arrowup")) - Number(held.has("s") || held.has("arrowdown")), sprint: held.has("shift"), fire: held.has("f") || held.has("enter") || held.has(" "), lift: Number(held.has("e")) - Number(held.has("q")) };
     };
     const up = (event: KeyboardEvent) => {
       const held = (window as Window & { __impalaKeys?: Set<string> }).__impalaKeys;
       held?.delete(event.key.toLowerCase());
-      inputRef.current = { ...inputRef.current, steer: Number(Boolean(held?.has("a") || held?.has("arrowleft"))) * -1 + Number(Boolean(held?.has("d") || held?.has("arrowright"))), throttle: Number(Boolean(held?.has("w") || held?.has("arrowup"))) - Number(Boolean(held?.has("s") || held?.has("arrowdown"))), sprint: Boolean(held?.has("shift")), fire: Boolean(held?.has("f") || held?.has("enter") || held?.has(" ")) };
+      inputRef.current = { ...inputRef.current, steer: Number(Boolean(held?.has("a") || held?.has("arrowleft"))) * -1 + Number(Boolean(held?.has("d") || held?.has("arrowright"))), throttle: Number(Boolean(held?.has("w") || held?.has("arrowup"))) - Number(Boolean(held?.has("s") || held?.has("arrowdown"))), sprint: Boolean(held?.has("shift")), fire: Boolean(held?.has("f") || held?.has("enter") || held?.has(" ")), lift: Number(Boolean(held?.has("e"))) - Number(Boolean(held?.has("q"))) };
     };
     window.addEventListener("keydown", down); window.addEventListener("keyup", up);
-    const clear = () => { inputRef.current = { steer: 0, throttle: 0, sprint: false, fire: false }; (window as Window & { __impalaKeys?: Set<string> }).__impalaKeys?.clear(); };
+    const clear = () => { inputRef.current = { steer: 0, throttle: 0, sprint: false, fire: false, lift: 0 }; (window as Window & { __impalaKeys?: Set<string> }).__impalaKeys?.clear(); };
     window.addEventListener("blur", clear);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", clear); clear(); };
   }, []);
@@ -476,6 +481,7 @@ export default function ImpalaHuntGame() {
       .impala-actions{display:flex;flex:0 1 48%;max-width:220px;min-width:0;flex-direction:column;align-items:stretch;gap:7px;pointer-events:auto}
       .impala-actions button{width:100%;min-width:0;min-height:42px;padding:9px 10px;line-height:1.2;white-space:normal;border:1px solid #ffffff90;border-radius:8px;background:#18231add;color:white;font-size:10px;font-weight:900;letter-spacing:.08em;touch-action:none}
       .impala-actions button.active{background:#c5ed7a;color:#17251b}
+      .impala-flight{display:flex;gap:5px;width:100%}.impala-flight button{flex:1 1 0;min-width:0}
       .impala-start{position:absolute;inset:0;display:grid;place-items:center;padding:20px;background:linear-gradient(180deg,#15251b38,#15251bdc)}
       .impala-start-card{width:min(440px,100%);padding:30px;border:1px solid #d4e2b655;border-radius:14px;background:#17251bf2;text-align:center;box-shadow:0 22px 70px #0006}
       .impala-kicker{font-size:10px;letter-spacing:.2em;color:#c2d99a;font-weight:900}
@@ -489,7 +495,7 @@ export default function ImpalaHuntGame() {
       <div ref={mountRef} style={{ position: "absolute", inset: 0 }} />
       {started && <><div className="impala-hud"><span>MOVE / SPRINT · {speed} KM/H</span><span>RANGE · DAYLIGHT</span></div><div className="impala-controls">
         <div className="impala-stick" style={{ ["--sx" as string]: `${stick.x * 40}px`, ["--sy" as string]: `${stick.y * 40}px` } as React.CSSProperties} onPointerDown={beginStick} onPointerMove={updateStick} onPointerUp={endStick} onPointerCancel={endStick} aria-label="Movement joystick"><div className="impala-stick-label">MOVE / TURN</div></div>
-        <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onPointerDown={() => { inputRef.current.fire = true; }} onPointerUp={() => { inputRef.current.fire = false; }} onPointerCancel={() => { inputRef.current.fire = false; }} onPointerLeave={() => { inputRef.current.fire = false; }}>HOLD TO THROW SPEAR</button><button type="button" onClick={() => setMessage("Observe the herd from a distance. Move slowly to avoid startling the impala.")}>OBSERVE</button></div>
+        <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onPointerDown={() => { inputRef.current.fire = true; }} onPointerUp={() => { inputRef.current.fire = false; }} onPointerCancel={() => { inputRef.current.fire = false; }} onPointerLeave={() => { inputRef.current.fire = false; }}>HOLD TO THROW SPEAR</button><div className="impala-flight" aria-label="Flight controls"><button type="button" onPointerDown={() => { inputRef.current.lift = 1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↑ UP</button><button type="button" onPointerDown={() => { inputRef.current.lift = -1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↓ DOWN</button></div></div>
       </div></>}
       {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">THE RANGE IS OPEN</div><h1>IMPALA HUNT</h1><p>Explore a Botswana-inspired bushveld in a third-person field view. The movement system is adapted from GGL Space: steer, accelerate, ease off, and sprint when needed.</p><p style={{fontSize:10,opacity:.78}}>3D hunter model: Soldier by vinish.dev · CC BY 4.0. Impala model: Mint · CC0 1.0.</p><button type="button" onClick={() => { setStarted(true); setMessage("Use the left stick or WASD / arrows to steer and move. Hold Shift to sprint; press F or hold THROW SPEAR to throw a spear."); }}>ENTER TO START</button></div></div>}
     </section>
