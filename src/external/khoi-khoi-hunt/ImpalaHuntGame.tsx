@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean };
 type TouchOrigin = { x: number; y: number; pointerId: number };
@@ -218,8 +219,71 @@ export default function ImpalaHuntGame() {
       tuft.rotation.z = (random() - .5) * .4; scene.add(tuft);
     }
 
-    const hunter = makeHunter(); hunter.position.set(0, 0, 0); hunter.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true; }); scene.add(hunter);
-    const herd = [makeImpala(1), makeImpala(2), makeImpala(3), makeImpala(4)];
+    const hunterFallback = makeHunter();
+    const hunter = new THREE.Group();
+    hunter.add(hunterFallback);
+    hunter.position.set(0, 0, 0);
+    scene.add(hunter);
+    const herdFallbacks = [makeImpala(1), makeImpala(2), makeImpala(3), makeImpala(4)];
+    const herd = herdFallbacks.map((fallback) => { const animal = new THREE.Group(); animal.add(fallback); return animal; });
+    const modelLoader = new GLTFLoader();
+    let hunterMixer: THREE.AnimationMixer | null = null;
+    let hunterActions: Record<string, THREE.AnimationAction> = {};
+    let activeHunterAction = "";
+    const loadStatus = { hunter: "loading", impala: "loading" };
+    // Models are loaded from their publishers' direct GLB endpoints. Procedural
+    // silhouettes remain as a graceful fallback if a device is offline or a
+    // publisher endpoint is unavailable.
+    modelLoader.load(
+      "https://models.vinish.dev/people/soldier.glb",
+      (gltf) => {
+        const visual = gltf.scene;
+        visual.rotation.y = Math.PI; // Vinish models face +Z; gameplay forward is -Z.
+        visual.scale.setScalar(.78); // published model height 1.82 m -> ~1.42 m hunter.
+        visual.traverse((object: THREE.Object3D) => {
+          const mesh = object as THREE.Mesh;
+          if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
+        });
+        hunter.remove(hunterFallback);
+        hunter.add(visual);
+        hunterMixer = new THREE.AnimationMixer(visual);
+        const idle = gltf.animations.find((clip) => /idle/i.test(clip.name));
+        const walk = gltf.animations.find((clip) => /walk/i.test(clip.name));
+        const run = gltf.animations.find((clip) => /run/i.test(clip.name));
+        if (idle) hunterActions.idle = hunterMixer.clipAction(idle);
+        if (walk) hunterActions.walk = hunterMixer.clipAction(walk);
+        if (run) hunterActions.run = hunterMixer.clipAction(run);
+        const first = hunterActions.idle || hunterActions.walk || hunterActions.run;
+        if (first) { first.play(); activeHunterAction = first === hunterActions.idle ? "idle" : first === hunterActions.walk ? "walk" : "run"; }
+        loadStatus.hunter = "loaded";
+      },
+      undefined,
+      () => { loadStatus.hunter = "fallback"; },
+    );
+    modelLoader.load(
+      "https://mint.gg/free-3d-models/download/impala-antelope.glb",
+      (gltf) => {
+        const source = gltf.scene;
+        const bounds = new THREE.Box3().setFromObject(source);
+        const dimensions = bounds.getSize(new THREE.Vector3());
+        const uniformScale = dimensions.y > 0 ? 1.12 / dimensions.y : 1;
+        herd.forEach((animal, index) => {
+          const fallback = herdFallbacks[index];
+          animal.remove(fallback);
+          const visual = source.clone(true);
+          visual.scale.setScalar(uniformScale);
+          visual.position.y = -bounds.min.y * uniformScale;
+          visual.traverse((object: THREE.Object3D) => {
+            const mesh = object as THREE.Mesh;
+            if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
+          });
+          animal.add(visual);
+        });
+        loadStatus.impala = "loaded";
+      },
+      undefined,
+      () => { loadStatus.impala = "fallback"; },
+    );
     herd.forEach((animal, i) => { animal.position.set(8 + (i % 2) * 4, 0, -38 - Math.floor(i / 2) * 7); animal.rotation.y = Math.PI + (i - 1) * .12; animal.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true; }); scene.add(animal); });
 
     const arrows: Array<{ mesh: THREE.Group; velocity: THREE.Vector3; age: number }> = [];
@@ -267,20 +331,32 @@ export default function ImpalaHuntGame() {
       hunter.position.y = 0;
       const actualSpeed = Math.hypot(vx, vz);
       if (actualSpeed > .18) hunter.rotation.y = Math.atan2(vx, -vz);
-      const locomotion = hunter.userData.locomotion as { arms: THREE.Group[]; legs: THREE.Group[]; torso: THREE.Mesh };
       const moving = actualSpeed > .12;
       const sprinting = boosting && moving;
-      // Use the same simple, proven pivot swing as Sri Lanka League. The
-      // hunter's smooth velocity controller drives the stride; no independent
-      // knee solver, foot sliding offsets or extra ankle corrections.
-      const stride = Math.min(1, actualSpeed / 5.5);
-      const swing = Math.sin(now * (sprinting ? 12 : 9) / 1000) * stride * .68;
-      locomotion.legs[0].rotation.x = swing;
-      locomotion.legs[1].rotation.x = -swing;
-      locomotion.arms[0].rotation.x = -swing * .65;
-      locomotion.arms[1].rotation.x = swing * .65;
-      locomotion.torso.position.y = 1.13 + (moving ? Math.abs(Math.sin(now * (sprinting ? 24 : 18) / 1000)) * (sprinting ? .018 : .009) : Math.sin(now * .0018) * .006);
-      locomotion.torso.rotation.x = moving ? -(sprinting ? .075 : .025) * stride : 0;
+      const locomotion = hunterFallback.userData.locomotion as { arms: THREE.Group[]; legs: THREE.Group[]; torso: THREE.Mesh };
+      // Keep the proven fallback gait active only until the rigged GLB arrives.
+      if (loadStatus.hunter !== "loaded") {
+        const stride = Math.min(1, actualSpeed / 5.5);
+        const swing = Math.sin(now * (sprinting ? 12 : 9) / 1000) * stride * .68;
+        locomotion.legs[0].rotation.x = swing;
+        locomotion.legs[1].rotation.x = -swing;
+        locomotion.arms[0].rotation.x = -swing * .65;
+        locomotion.arms[1].rotation.x = swing * .65;
+        locomotion.torso.position.y = 1.13 + (moving ? Math.abs(Math.sin(now * (sprinting ? 24 : 18) / 1000)) * (sprinting ? .018 : .009) : Math.sin(now * .0018) * .006);
+        locomotion.torso.rotation.x = moving ? -(sprinting ? .075 : .025) * stride : 0;
+      } else {
+        const desiredAction = sprinting && hunterActions.run ? "run" : moving && hunterActions.walk ? "walk" : hunterActions.idle ? "idle" : hunterActions.walk ? "walk" : "run";
+        if (desiredAction !== activeHunterAction && hunterActions[desiredAction]) {
+          const next = hunterActions[desiredAction];
+          const current = hunterActions[activeHunterAction];
+          next.reset().fadeIn(.18).play();
+          current?.fadeOut(.18);
+          activeHunterAction = desiredAction;
+        }
+        if (activeHunterAction === "run") hunterActions.run?.setEffectiveTimeScale(sprinting ? 1.12 : .95);
+        if (activeHunterAction === "walk") hunterActions.walk?.setEffectiveTimeScale(1);
+      }
+      hunterMixer?.update(dt);
       hunter.rotation.z = clamp(-smoothedSteer * .035, -.045, .045);
       if (boosting) sprintEnergy = Math.max(0, sprintEnergy - dt * 25);
       else sprintEnergy = Math.min(100, sprintEnergy + dt * 11);
@@ -415,7 +491,7 @@ export default function ImpalaHuntGame() {
         <div className="impala-stick" style={{ ["--sx" as string]: `${stick.x * 40}px`, ["--sy" as string]: `${stick.y * 40}px` } as React.CSSProperties} onPointerDown={beginStick} onPointerMove={updateStick} onPointerUp={endStick} onPointerCancel={endStick} aria-label="Movement joystick"><div className="impala-stick-label">MOVE / TURN</div></div>
         <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onPointerDown={() => { inputRef.current.fire = true; }} onPointerUp={() => { inputRef.current.fire = false; }} onPointerCancel={() => { inputRef.current.fire = false; }} onPointerLeave={() => { inputRef.current.fire = false; }}>HOLD TO THROW SPEAR</button><button type="button" onClick={() => setMessage("Observe the herd from a distance. Move slowly to avoid startling the impala.")}>OBSERVE</button></div>
       </div></>}
-      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">THE RANGE IS OPEN</div><h1>IMPALA HUNT</h1><p>Explore a Botswana-inspired bushveld in a third-person field view. The movement system is adapted from GGL Space: steer, accelerate, ease off, and sprint when needed.</p><button type="button" onClick={() => { setStarted(true); setMessage("Use the left stick or WASD / arrows to steer and move. Hold Shift to sprint; press F or hold THROW SPEAR to throw a spear."); }}>ENTER TO START</button></div></div>}
+      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">THE RANGE IS OPEN</div><h1>IMPALA HUNT</h1><p>Explore a Botswana-inspired bushveld in a third-person field view. The movement system is adapted from GGL Space: steer, accelerate, ease off, and sprint when needed.</p><p style={{fontSize:10,opacity:.78}}>3D hunter model: Soldier by vinish.dev · CC BY 4.0. Impala model: Mint · CC0 1.0.</p><button type="button" onClick={() => { setStarted(true); setMessage("Use the left stick or WASD / arrows to steer and move. Hold Shift to sprint; press F or hold THROW SPEAR to throw a spear."); }}>ENTER TO START</button></div></div>}
     </section>
   </main>;
 }
