@@ -227,8 +227,8 @@ export default function ImpalaHuntGame() {
     const herdFallbacks = [makeImpala(1), makeImpala(2), makeImpala(3), makeImpala(4)];
     const herd = herdFallbacks.map((fallback) => { const animal = new THREE.Group(); animal.add(fallback); return animal; });
     const modelLoader = new GLTFLoader();
-    let hunterMixer: THREE.AnimationMixer | null = null;
-    let hunterActions: Record<string, THREE.AnimationAction> = {};
+    let hunterMixer: any = null;
+    let hunterActions: Record<string, any> = {};
     let activeHunterAction = "";
     const loadStatus = { hunter: "loading", impala: "loading" };
     // Models are loaded from their publishers' direct GLB endpoints. Procedural
@@ -246,10 +246,10 @@ export default function ImpalaHuntGame() {
         });
         hunter.remove(hunterFallback);
         hunter.add(visual);
-        hunterMixer = new THREE.AnimationMixer(visual);
-        const idle = gltf.animations.find((clip) => /idle/i.test(clip.name));
-        const walk = gltf.animations.find((clip) => /walk/i.test(clip.name));
-        const run = gltf.animations.find((clip) => /run/i.test(clip.name));
+        hunterMixer = new (THREE as any).AnimationMixer(visual);
+        const idle = gltf.animations.find((clip: any) => /idle/i.test(clip.name));
+        const walk = gltf.animations.find((clip: any) => /walk/i.test(clip.name));
+        const run = gltf.animations.find((clip: any) => /run/i.test(clip.name));
         if (idle) hunterActions.idle = hunterMixer.clipAction(idle);
         if (walk) hunterActions.walk = hunterMixer.clipAction(walk);
         if (run) hunterActions.run = hunterMixer.clipAction(run);
@@ -264,7 +264,7 @@ export default function ImpalaHuntGame() {
       "https://mint.gg/free-3d-models/download/impala-antelope.glb",
       (gltf) => {
         const source = gltf.scene;
-        const bounds = new THREE.Box3().setFromObject(source);
+        const bounds = new (THREE as any).Box3().setFromObject(source);
         const dimensions = bounds.getSize(new THREE.Vector3());
         const uniformScale = dimensions.y > 0 ? 1.12 / dimensions.y : 1;
         herd.forEach((animal, index) => {
