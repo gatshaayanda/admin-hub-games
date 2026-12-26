@@ -379,6 +379,18 @@ const WARDROBE_PLAYER_DEFINITION: WardrobeCharacterDefinition = {
 
 const WARDROBE_CHARACTER_DEFINITIONS: WardrobeCharacterDefinition[] = [
   {
+    id: 'shooters_trigger_arena',
+    name: 'SHOOTERS TRIGGER · EXACT ARENA PLAYER REFERENCE',
+    source: 'arena',
+    basePath: '',
+    displaySize: 80,
+    targetVisibleHeight: 60,
+    frameWidth: 1,
+    frameHeight: 1,
+    originY: 1,
+    embeddedWeapon: true,
+  },
+  {
     id: 'soldier_01',
     name: 'CANDIDATE 1 · SOLDIER 01 · ARMED DIRECTIONAL SPRITES',
     source: 'soldier',
