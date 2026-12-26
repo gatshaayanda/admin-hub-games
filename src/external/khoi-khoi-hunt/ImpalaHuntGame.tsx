@@ -377,8 +377,25 @@ export default function ImpalaHuntGame() {
       for (let i = arrows.length - 1; i >= 0; i--) {
         const arrow = arrows[i]; arrow.age += dt; arrow.velocity.y -= 8.5 * dt; arrow.mesh.position.addScaledVector(arrow.velocity, dt);
         arrow.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), arrow.velocity.clone().normalize());
-        const hit = herd.find(animal => arrow.mesh.position.distanceTo(animal.position.clone().add(new THREE.Vector3(0, 1, 0))) < 1.25);
-        if (hit) { hit.userData.flee = 1; scene.remove(arrow.mesh); arrows.splice(i, 1); continue; }
+        // Sweep the projectile segment against a body-sized impala hit sphere.
+        // Segment testing prevents fast arrows tunnelling through the animal.
+        const arrowPrevious = arrow.mesh.position.clone().sub(arrow.velocity.clone().multiplyScalar(dt));
+        const hit = herd.find(animal => {
+          if (animal.userData.hunted) return false;
+          const center = animal.position.clone().add(new THREE.Vector3(0, 1.02, 0));
+          const segment = arrow.mesh.position.clone().sub(arrowPrevious);
+          const lengthSq = segment.lengthSq();
+          const t = lengthSq > 0 ? clamp(center.clone().sub(arrowPrevious).dot(segment) / lengthSq, 0, 1) : 0;
+          const closest = arrowPrevious.clone().addScaledVector(segment, t);
+          return closest.distanceTo(center) < 0.82;
+        });
+        if (hit) {
+          hit.userData.hunted = true;
+          hit.userData.fallStart = now;
+          hit.userData.fallRotation = hit.rotation.z;
+          hit.userData.fallPosition = hit.position.y;
+          scene.remove(arrow.mesh); arrows.splice(i, 1); continue;
+        }
         if (arrow.age > 3 || arrow.mesh.position.y < .08) { scene.remove(arrow.mesh); arrows.splice(i, 1); }
       }
       if (boosting) {
@@ -407,6 +424,12 @@ export default function ImpalaHuntGame() {
       camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * 4.5));
       camera.lookAt(target);
       herd.forEach((animal, i) => {
+        if (animal.userData.hunted) {
+          const fallProgress = clamp((now - (animal.userData.fallStart as number)) / 650, 0, 1);
+          animal.rotation.z = damp(animal.rotation.z, Math.PI / 2, 8, dt);
+          animal.position.y = Math.max(0, 0.12 * (1 - fallProgress));
+          continue;
+        }
         animal.position.y = Math.sin(now * .0015 + i) * .025;
         if (animal.userData.flee) { animal.userData.flee = Math.max(0, (animal.userData.flee as number) - dt); const flee = animal.position.clone().sub(hunter.position).setY(0).normalize(); animal.position.addScaledVector(flee, dt * 9); animal.rotation.y = Math.atan2(-flee.x, -flee.z); }
         const distance = animal.position.distanceTo(hunter.position);
