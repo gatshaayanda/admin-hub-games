@@ -1,0 +1,70 @@
+export type FlightState =
+  | "grounded"
+  | "takeoff"
+  | "ascending"
+  | "hovering"
+  | "descending"
+  | "landing";
+
+export type FlightMotion = {
+  height: number;
+  verticalVelocity: number;
+  state: FlightState;
+};
+
+export const MAX_FLIGHT_HEIGHT = 24;
+
+const clamp = (value: number, min: number, max: number) =>
+  Math.max(min, Math.min(max, value));
+
+/**
+ * Advances the hunter's vertical flight mode. Neutral input damps vertical
+ * speed into a stable hover; descending is deliberate and lands at y = 0.
+ */
+export function updateFlightMotion(
+  current: FlightMotion,
+  liftInput: number,
+  deltaSeconds: number,
+): FlightMotion {
+  const dt = clamp(deltaSeconds, 0, 0.05);
+  const lift = clamp(liftInput, -1, 1);
+
+  if (current.state === "landing") {
+    return lift > 0
+      ? { height: 0, verticalVelocity: 18 * dt, state: "takeoff" }
+      : { height: 0, verticalVelocity: 0, state: "grounded" };
+  }
+
+  if (current.height <= 0 && current.state === "grounded" && lift <= 0) {
+    return { height: 0, verticalVelocity: 0, state: "grounded" };
+  }
+
+  let verticalVelocity = current.verticalVelocity;
+  if (lift > 0) {
+    verticalVelocity = Math.min(5.5, verticalVelocity + 18 * dt);
+  } else if (lift < 0) {
+    verticalVelocity = Math.max(-6, verticalVelocity - 18 * dt);
+  } else {
+    verticalVelocity += (0 - verticalVelocity) * (1 - Math.exp(-7 * dt));
+  }
+
+  const previousHeight = Math.max(0, current.height);
+  const height = clamp(previousHeight + verticalVelocity * dt, 0, MAX_FLIGHT_HEIGHT);
+  if (height === 0 && lift < 0 && previousHeight > 0) {
+    return { height: 0, verticalVelocity: 0, state: "landing" };
+  }
+  if (height === 0 && lift <= 0) {
+    return { height: 0, verticalVelocity: 0, state: "grounded" };
+  }
+  if (height === MAX_FLIGHT_HEIGHT && verticalVelocity > 0) {
+    verticalVelocity = 0;
+  }
+
+  const state: FlightState = lift > 0
+    ? previousHeight === 0 ? "takeoff" : "ascending"
+    : lift < 0
+      ? "descending"
+      : "hovering";
+
+  return { height, verticalVelocity, state };
+}
