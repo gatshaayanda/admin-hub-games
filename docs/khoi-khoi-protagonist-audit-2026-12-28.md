@@ -126,3 +126,33 @@ Do not modify:
 1. **Visual direction (proposed):** stylised-realistic human field protagonist, with believable anatomy and practical bushveld clothing, matching the current environment rather than a pixel-art character.
 2. **Asset route (proposed):** inspect/validate the current remote model as a reference, then generate or source a dedicated local model if it does not pass; rig it with a verified humanoid skeleton and a multi-clip animation set.
 3. **Paid generation:** no asset generation or paid rigging request is submitted until the product owner approves the design and the exact estimated cost is available.
+
+
+## Implementation addendum — 2026-12-28
+
+### Delivered in the protagonist flight checkpoint
+
+- Added `flight-state.ts` with explicit grounded, takeoff, ascending, hovering, descending and landing states.
+- Neutral vertical input damps vertical velocity into a stable hover; downward input descends and transitions through landing to grounded.
+- Height is clamped to 24 world units and ground contact cannot go below y = 0.
+- Integrated the state helper into the existing Three.js hunt component without changing the Phaser publisher shell.
+- Added flight state to the HUD and clearer ascend/descend control labels and start instructions.
+- Added detection for optional flight, take-off and landing animation clips. Existing soldier asset only supplies clips when the publisher's GLB contains them; this checkpoint does not fabricate missing clips.
+- Procedural fallback uses a distinct airborne pose rather than continuing the ground gait.
+- No impala, spear, animal, Firebase, PWA, Hall or unrelated game behaviour was changed by this checkpoint.
+
+### Verification evidence
+
+- New flight-state tests were first run on the test-only commit and failed because the implementation module did not yet exist. The failure was the expected missing-module failure.
+- After implementation, GitHub Actions ran `npm test` and `npm run build` successfully on the final implementation commit.
+- Both workflows passed:
+  - Verify Admin Hub Games — run 52268090315.
+  - Build — run 52268090293.
+- These are automated repository checks, not a visual browser or physical-phone QA. Product-owner QA remains required for character proportions, movement feel, camera framing and on-device control placement.
+
+### Asset-generation blocker
+
+- A complete estimate for one Hunyuan 3D v3.6 textured human model was US$1.40.
+- The generation request was rejected before a job was created because the connected fal account has exhausted its credits. No generation was completed and no charge was made.
+- Do not retry or use another account automatically. Resume asset creation only after the connected account is funded and its status is checked.
+- The custom replacement human, rig, authored locomotion/flight clips and local bundled asset are therefore **not delivered** by this checkpoint. The current remotely loaded soldier and procedural fallback remain in place until that asset work can be completed.
