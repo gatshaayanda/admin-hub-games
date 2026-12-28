@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { updateFlightMotion, type FlightMotion } from "./flight-state";
 
 type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean; lift: number };
 type TouchOrigin = { x: number; y: number; pointerId: number };
@@ -163,6 +164,7 @@ export default function ImpalaHuntGame() {
   const [speed, setSpeed] = useState(0);
   const [message, setMessage] = useState("Move quietly through the bushveld and observe the herd.");
   const [stick, setStick] = useState({ x: 0, y: 0 });
+  const [flightStatus, setFlightStatus] = useState("GROUNDED");
 
   useEffect(() => {
     const host = mountRef.current;
@@ -250,9 +252,15 @@ export default function ImpalaHuntGame() {
         const idle = gltf.animations.find((clip: any) => /idle/i.test(clip.name));
         const walk = gltf.animations.find((clip: any) => /walk/i.test(clip.name));
         const run = gltf.animations.find((clip: any) => /run/i.test(clip.name));
+        const fly = gltf.animations.find((clip: any) => /fly|flight|hover|airborne/i.test(clip.name));
+        const takeoff = gltf.animations.find((clip: any) => /take.?off/i.test(clip.name));
+        const land = gltf.animations.find((clip: any) => /land(ing)?/i.test(clip.name));
         if (idle) hunterActions.idle = hunterMixer.clipAction(idle);
         if (walk) hunterActions.walk = hunterMixer.clipAction(walk);
         if (run) hunterActions.run = hunterMixer.clipAction(run);
+        if (fly) hunterActions.fly = hunterMixer.clipAction(fly);
+        if (takeoff) hunterActions.takeoff = hunterMixer.clipAction(takeoff);
+        if (land) hunterActions.land = hunterMixer.clipAction(land);
         const first = hunterActions.idle || hunterActions.walk || hunterActions.run;
         if (first) { first.play(); activeHunterAction = first === hunterActions.idle ? "idle" : first === hunterActions.walk ? "walk" : "run"; }
         loadStatus.hunter = "loaded";
@@ -296,7 +304,8 @@ export default function ImpalaHuntGame() {
     for (let i = 0; i < 22; i++) { const puff = new THREE.Mesh(dustGeometry, new THREE.MeshBasicMaterial({ color: "#c6a879", transparent: true, opacity: .25, depthWrite: false })); puff.visible = false; scene.add(puff); dustPool.push(puff); }
     let dustClock = 0, lastShot = -10;
     let gaitPhase = 0;
-    let yaw = 0, throttle = 0, vx = 0, vz = 0, verticalVelocity = 0, sprintEnergy = 100, last = performance.now(), raf = 0, uiTimer = 0;
+    let yaw = 0, throttle = 0, vx = 0, vz = 0, sprintEnergy = 100, last = performance.now(), raf = 0, uiTimer = 0;
+    let flightMotion: FlightMotion = { height: 0, verticalVelocity: 0, state: "grounded" };
     const target = new THREE.Vector3();
     const desiredCamera = new THREE.Vector3();
     const forward = new THREE.Vector3();
@@ -328,12 +337,9 @@ export default function ImpalaHuntGame() {
         if (Math.hypot(vx, vz) < .035) { vx = 0; vz = 0; }
       }
       hunter.position.x += vx * dt; hunter.position.z += vz * dt;
-      // Vertical flight uses Three.js Y (height); Z remains the forward/depth axis.
-      const liftAcceleration = input.lift > 0 ? 22 : input.lift < 0 ? -18 : -9.8;
-      verticalVelocity = clamp(verticalVelocity + liftAcceleration * dt, -12, 9);
-      hunter.position.y = clamp(hunter.position.y + verticalVelocity * dt, 0, 24);
-      if (hunter.position.y <= 0) { hunter.position.y = 0; verticalVelocity = 0; }
-      if (hunter.position.y >= 24 && verticalVelocity > 0) verticalVelocity = 0;
+      // Vertical flight uses Three.js Y (height); neutral input stabilises a hover.
+      flightMotion = updateFlightMotion(flightMotion, input.lift, dt);
+      hunter.position.y = flightMotion.height;
       const actualSpeed = Math.hypot(vx, vz);
       // Keep the hunter facing the exact heading used by the movement vector.\n      // Deriving yaw from velocity with the opposite sign made left/right look reversed.\n      hunter.rotation.y = yaw;
       const moving = actualSpeed > .12;
@@ -341,16 +347,29 @@ export default function ImpalaHuntGame() {
       const locomotion = hunterFallback.userData.locomotion as { arms: THREE.Group[]; legs: THREE.Group[]; torso: THREE.Mesh };
       // Keep the proven fallback gait active only until the rigged GLB arrives.
       if (loadStatus.hunter !== "loaded") {
-        const stride = Math.min(1, actualSpeed / 5.5);
-        const swing = Math.sin(now * (sprinting ? 12 : 9) / 1000) * stride * .68;
-        locomotion.legs[0].rotation.x = swing;
-        locomotion.legs[1].rotation.x = -swing;
-        locomotion.arms[0].rotation.x = -swing * .65;
-        locomotion.arms[1].rotation.x = swing * .65;
-        locomotion.torso.position.y = 1.13 + (moving ? Math.abs(Math.sin(now * (sprinting ? 24 : 18) / 1000)) * (sprinting ? .018 : .009) : Math.sin(now * .0018) * .006);
-        locomotion.torso.rotation.x = moving ? -(sprinting ? .075 : .025) * stride : 0;
+        const airborne = flightMotion.state === "ascending" || flightMotion.state === "hovering" || flightMotion.state === "descending" || flightMotion.state === "takeoff";
+        if (airborne) {
+          locomotion.arms[0].rotation.x = -.62;
+          locomotion.arms[1].rotation.x = -.62;
+          locomotion.legs[0].rotation.x = .22;
+          locomotion.legs[1].rotation.x = -.22;
+          locomotion.torso.rotation.x = -.12;
+        } else {
+          const stride = Math.min(1, actualSpeed / 5.5);
+          const swing = Math.sin(now * (sprinting ? 12 : 9) / 1000) * stride * .68;
+          locomotion.legs[0].rotation.x = swing;
+          locomotion.legs[1].rotation.x = -swing;
+          locomotion.arms[0].rotation.x = -swing * .65;
+          locomotion.arms[1].rotation.x = swing * .65;
+          locomotion.torso.position.y = 1.13 + (moving ? Math.abs(Math.sin(now * (sprinting ? 24 : 18) / 1000)) * (sprinting ? .018 : .009) : Math.sin(now * .0018) * .006);
+          locomotion.torso.rotation.x = moving ? -(sprinting ? .075 : .025) * stride : 0;
+        }
       } else {
-        const desiredAction = sprinting && hunterActions.run ? "run" : moving && hunterActions.walk ? "walk" : hunterActions.idle ? "idle" : hunterActions.walk ? "walk" : "run";
+        const airborne = flightMotion.state === "ascending" || flightMotion.state === "hovering" || flightMotion.state === "descending";
+        const desiredAction = flightMotion.state === "takeoff" ? (hunterActions.takeoff ? "takeoff" : hunterActions.fly ? "fly" : "idle")
+          : airborne ? (hunterActions.fly ? "fly" : hunterActions.idle ? "idle" : "run")
+          : flightMotion.state === "landing" ? (hunterActions.land ? "land" : "idle")
+          : sprinting && hunterActions.run ? "run" : moving && hunterActions.walk ? "walk" : hunterActions.idle ? "idle" : hunterActions.walk ? "walk" : "run";
         if (desiredAction !== activeHunterAction && hunterActions[desiredAction]) {
           const next = hunterActions[desiredAction];
           const current = hunterActions[activeHunterAction];
@@ -440,7 +459,7 @@ export default function ImpalaHuntGame() {
         }
       });
       uiTimer += dt;
-      if (uiTimer > .2) { setSpeed(Math.round(actualSpeed * 3.6)); uiTimer = 0; }
+      if (uiTimer > .2) { setSpeed(Math.round(actualSpeed * 3.6)); setFlightStatus(flightMotion.state.toUpperCase()); uiTimer = 0; }
       renderer.render(scene, camera);
       raf = requestAnimationFrame(render);
     };
@@ -516,11 +535,11 @@ export default function ImpalaHuntGame() {
     <header className="impala-top"><div className="impala-brand">KHOI KHOI <span>IMPALA HUNT · BOTSWANA BUSHVELD</span></div><div className="impala-stats">FIELD HUNT · THIRD-PERSON<br/>SPEAR · SPRINT · TRACK</div></header>
     <section className="impala-stage" aria-label="Three-dimensional Botswana bushveld environment">
       <div ref={mountRef} style={{ position: "absolute", inset: 0 }} />
-      {started && <><div className="impala-hud"><span>MOVE / SPRINT · {speed} KM/H</span><span>RANGE · DAYLIGHT</span></div><div className="impala-controls">
+      {started && <><div className="impala-hud"><span>MOVE / SPRINT · {speed} KM/H</span><span>{flightStatus} · RANGE · DAYLIGHT</span></div><div className="impala-controls">
         <div className="impala-stick" style={{ ["--sx" as string]: `${stick.x * 40}px`, ["--sy" as string]: `${stick.y * 40}px` } as React.CSSProperties} onPointerDown={beginStick} onPointerMove={updateStick} onPointerUp={endStick} onPointerCancel={endStick} aria-label="Movement joystick"><div className="impala-stick-label">MOVE / TURN</div></div>
-        <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onPointerDown={() => { inputRef.current.fire = true; }} onPointerUp={() => { inputRef.current.fire = false; }} onPointerCancel={() => { inputRef.current.fire = false; }} onPointerLeave={() => { inputRef.current.fire = false; }}>HOLD TO THROW SPEAR</button><div className="impala-flight" aria-label="Flight controls"><button type="button" onPointerDown={() => { inputRef.current.lift = 1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↑ UP</button><button type="button" onPointerDown={() => { inputRef.current.lift = -1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↓ DOWN</button></div></div>
+        <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onPointerDown={() => { inputRef.current.fire = true; }} onPointerUp={() => { inputRef.current.fire = false; }} onPointerCancel={() => { inputRef.current.fire = false; }} onPointerLeave={() => { inputRef.current.fire = false; }}>HOLD TO THROW SPEAR</button><div className="impala-flight" aria-label="Flight controls"><button type="button" onPointerDown={() => { inputRef.current.lift = 1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↑ ASCEND</button><button type="button" onPointerDown={() => { inputRef.current.lift = -1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↓ DESCEND</button></div></div>
       </div></>}
-      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">THE RANGE IS OPEN</div><h1>IMPALA HUNT</h1><p>Explore a Botswana-inspired bushveld in a third-person field view. The movement system is adapted from GGL Space: steer, accelerate, ease off, and sprint when needed.</p><p style={{fontSize:10,opacity:.78}}>3D hunter model: Soldier by vinish.dev · CC BY 4.0. Impala model: Mint · CC0 1.0.</p><button type="button" onClick={() => { setStarted(true); setMessage("Use the left stick or WASD / arrows to steer and move. Hold Shift to sprint; press F or hold THROW SPEAR to throw a spear."); }}>ENTER TO START</button></div></div>}
+      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">THE RANGE IS OPEN</div><h1>IMPALA HUNT</h1><p>Explore a Botswana-inspired bushveld in a third-person field view. The movement system is adapted from GGL Space: steer, accelerate, ease off, and sprint when needed.</p><p style={{fontSize:10,opacity:.78}}>3D hunter model: Soldier by vinish.dev · CC BY 4.0. Impala model: Mint · CC0 1.0.</p><button type="button" onClick={() => { setStarted(true); setMessage("Use the left stick or WASD / arrows to move. Hold ↑ to take off and rise, release to hover, and hold ↓ to descend and land. Hold Shift to sprint."); }}>ENTER TO START</button></div></div>}
     </section>
   </main>;
 }
