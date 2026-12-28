@@ -125,7 +125,7 @@ Do not modify:
 
 1. **Visual direction (proposed):** stylised-realistic human field protagonist, with believable anatomy and practical bushveld clothing, matching the current environment rather than a pixel-art character.
 2. **Asset route (proposed):** inspect/validate the current remote model as a reference, then generate or source a dedicated local model if it does not pass; rig it with a verified humanoid skeleton and a multi-clip animation set.
-3. **Paid generation:** no asset generation or paid rigging request is submitted until the product owner approves the design and the exact estimated cost is available.
+3. **Paid generation:** the product owner approved the visual direction and the first model request was estimated at US$1.40; submission was rejected before job creation because the connected fal account had no available credits. No charge was made.
 
 
 ## Implementation addendum — 2026-12-28
