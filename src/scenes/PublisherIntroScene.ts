@@ -98,14 +98,14 @@ export class PublisherIntroScene extends Phaser.Scene {
     world.add(ground);
 
     const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(12, 100),
+      new THREE.PlaneGeometry(100, 12),
       new THREE.MeshStandardMaterial({ color: '#393a34', roughness: 0.95 }),
     );
     road.rotation.x = -Math.PI / 2;
     road.position.set(0, 0.005, -12);
     world.add(road);
     const roadLine = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.12, 100),
+      new THREE.PlaneGeometry(100, 0.12),
       new THREE.MeshBasicMaterial({ color: '#d6bd83' }),
     );
     roadLine.rotation.x = -Math.PI / 2;
@@ -162,7 +162,7 @@ export class PublisherIntroScene extends Phaser.Scene {
     };
 
     // Keep cinematic startup resilient: each supplied model is independent.
-    const [carAsset, houseAsset, treeAsset, personAsset] = await Promise.all([
+    const [carAsset, houseAsset, treeAsset] = await Promise.all([
       loadModel(MODEL_URLS.car).catch((e) => { console.warn('Roadster GLB unavailable', e); return null; }),
       loadModel(MODEL_URLS.house).catch((e) => { console.warn('House GLB unavailable', e); return null; }),
       loadModel(MODEL_URLS.tree).catch((e) => { console.warn('Baobab GLB unavailable', e); return null; }),
@@ -221,7 +221,7 @@ export class PublisherIntroScene extends Phaser.Scene {
       } else if (elapsed < 5.5) {
         if (!character.visible) {
           character.visible = true;
-          character.position.set(2.0, 0, 2.5);
+          character.position.set(0.4, 0, 3.5);
           if (personMixer && personAsset?.animations[0]) {
             personMixer.clipAction(personAsset.animations[0]).play();
           }
@@ -231,7 +231,7 @@ export class PublisherIntroScene extends Phaser.Scene {
         character.position.z = 2.5 + Math.sin(exitProgress * Math.PI) * 0.28;
         exitedAt = performance.now();
       } else {
-        character.position.x = 3.7;
+        character.position.z = 4.8;
         if (!finished) {
           finished = true;
           this.introReady = true;
