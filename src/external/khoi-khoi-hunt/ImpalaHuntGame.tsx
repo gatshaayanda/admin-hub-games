@@ -325,12 +325,12 @@ export default function ImpalaHuntGame() {
     for (let i = 0; i < 22; i++) { const puff = new THREE.Mesh(dustGeometry, new THREE.MeshBasicMaterial({ color: "#c6a879", transparent: true, opacity: .25, depthWrite: false })); puff.visible = false; scene.add(puff); dustPool.push(puff); }
     let dustClock = 0, lastShot = -10;
     let gaitPhase = 0;
-    let yaw = 0, throttle = 0, vx = 0, vz = 0, sprintEnergy = 100, last = performance.now(), raf = 0, uiTimer = 0;
+    let yaw = 0, moveYaw = 0, throttle = 0, vx = 0, vz = 0, sprintEnergy = 100, last = performance.now(), raf = 0, uiTimer = 0;
     let flightMotion: FlightMotion = { height: 0, verticalVelocity: 0, state: "grounded" };
     const target = new THREE.Vector3();
     const desiredCamera = new THREE.Vector3();
     const forward = new THREE.Vector3();
-    const aimDirection = new THREE.Vector3(), cameraForward = new THREE.Vector3(), cameraRight = new THREE.Vector3();
+    const aimDirection = new THREE.Vector3(), cameraForward = new THREE.Vector3(), cameraRight = new THREE.Vector3(), movementForward = new THREE.Vector3();
     // Initialize the chase camera behind the hunter's starting heading,
     // using the original GGL Space camera's forward-facing setup.
     forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -343,16 +343,18 @@ export default function ImpalaHuntGame() {
       const steerEase = 1 - Math.exp(-dt * (Math.abs(steer) > Math.abs((hunter.userData.steering as number) || 0) ? 16 : 10));
       hunter.userData.steering = damp((hunter.userData.steering as number) || 0, steer, steerEase / Math.max(dt, .001), dt);
       const smoothedSteer = hunter.userData.steering as number;
-      yaw += -smoothedSteer * 2.45 * dt;
+      moveYaw += -smoothedSteer * 2.45 * dt;
+      yaw = moveYaw;
       throttle = damp(throttle, input.throttle, input.throttle !== 0 ? 9 : 7, dt);
       const boosting = input.sprint && sprintEnergy > 0 && throttle > .05;
+      movementForward.set(-Math.sin(moveYaw),0,-Math.cos(moveYaw));
       forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
       const aimActive = Math.hypot(input.aimX,input.aimY)>.12;
-      if(aimActive){camera.getWorldDirection(cameraForward);cameraForward.y=0;cameraForward.normalize();cameraRight.setFromMatrixColumn(camera.matrixWorld,0);cameraRight.y=0;cameraRight.normalize();aimDirection.copy(cameraForward).addScaledVector(cameraRight,input.aimX*.85).normalize();yaw=Math.atan2(-aimDirection.x,-aimDirection.z);forward.set(-Math.sin(yaw),0,-Math.cos(yaw));}else aimDirection.copy(forward);
+      if(aimActive){camera.getWorldDirection(cameraForward);cameraForward.y=0;cameraForward.normalize();cameraRight.setFromMatrixColumn(camera.matrixWorld,0);cameraRight.y=0;cameraRight.normalize();aimDirection.copy(cameraForward).addScaledVector(cameraRight,input.aimX*.85).normalize();yaw=Math.atan2(-aimDirection.x,-aimDirection.z);forward.set(-Math.sin(yaw),0,-Math.cos(yaw));}else { yaw=moveYaw; forward.copy(movementForward); aimDirection.copy(forward); }
       const maxSpeed = boosting ? 8.2 : 5.1;
       const targetSpeed = throttle * maxSpeed;
-      const targetVx = forward.x * targetSpeed;
-      const targetVz = forward.z * targetSpeed;
+      const targetVx = movementForward.x * targetSpeed;
+      const targetVz = movementForward.z * targetSpeed;
       const velocityEase = 1 - Math.exp(-dt * 11);
       vx += (targetVx - vx) * velocityEase;
       vz += (targetVz - vz) * velocityEase;
@@ -446,7 +448,7 @@ export default function ImpalaHuntGame() {
         if (dustClock > .045) {
           dustClock = 0;
           const puff = dustPool.find(p => !p.visible);
-          if (puff) { puff.visible = true; puff.position.set(hunter.position.x - forward.x * 1.1 + (Math.random() - .5) * .5, .12, hunter.position.z - forward.z * 1.1 + (Math.random() - .5) * .5); puff.userData.life = .65; puff.scale.setScalar(.5 + Math.random() * .5); }
+          if (puff) { puff.visible = true; puff.position.set(hunter.position.x - movementForward.x * 1.1 + (Math.random() - .5) * .5, .12, hunter.position.z - movementForward.z * 1.1 + (Math.random() - .5) * .5); puff.userData.life = .65; puff.scale.setScalar(.5 + Math.random() * .5); }
         }
       }
       dustPool.forEach(puff => { if (!puff.visible) return; const life = (puff.userData.life as number) - dt; puff.userData.life = life; puff.position.y += dt * .65; puff.scale.multiplyScalar(1 + dt * 1.8); (puff.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / .65) * .25; if (life <= 0) puff.visible = false; });
