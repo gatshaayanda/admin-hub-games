@@ -233,18 +233,30 @@ export default function ImpalaHuntGame() {
     let hunterActions: Record<string, any> = {};
     let activeHunterAction = "";
     const loadStatus = { hunter: "loading", impala: "loading" };
-    // Models are loaded from their publishers' direct GLB endpoints. Procedural
-    // silhouettes remain as a graceful fallback if a device is offline or a
-    // publisher endpoint is unavailable.
+    // The hunter is loaded from the owner's public Dropbox GLB link. Keep the
+    // procedural model as an offline/network fallback; the asset itself is CC0.
     modelLoader.load(
-      "https://models.vinish.dev/people/soldier.glb",
+      "https://dl.dropboxusercontent.com/scl/fi/g907cxahxczpus21o4qfo/grab3d-cozy-character.glb?rlkey=nyjyvw9kkcrgv8jkjgl0137ys&dl=0",
       (gltf) => {
         const visual = gltf.scene;
-        visual.rotation.y = Math.PI; // Vinish models face +Z; gameplay forward is -Z.
-        visual.scale.setScalar(.78); // published model height 1.82 m -> ~1.42 m hunter.
+        visual.rotation.y = Math.PI; // Grab3D face details point +Z; gameplay forward is -Z.
+        const bounds = new THREE.Box3().setFromObject(visual);
+        const dimensions = bounds.getSize(new THREE.Vector3());
+        const modelScale = dimensions.y > 0 ? 1.55 / dimensions.y : 1;
+        visual.scale.setScalar(modelScale);
+        visual.position.y = -bounds.min.y * modelScale;
         visual.traverse((object: THREE.Object3D) => {
           const mesh = object as THREE.Mesh;
-          if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
+          if (mesh.isMesh) {
+            const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            // The exported preset carries a rod and potion in its hand slots.
+            // Hide those accessory materials while retaining the skinned hands.
+            materials.forEach((material) => {
+              if (/^hand[RL]_/.test(material.name)) material.visible = false;
+            });
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+          }
         });
         hunter.remove(hunterFallback);
         hunter.add(visual);
@@ -545,7 +557,7 @@ export default function ImpalaHuntGame() {
         <div className="impala-stick" style={{ ["--sx" as string]: `${stick.x * 40}px`, ["--sy" as string]: `${stick.y * 40}px` } as React.CSSProperties} onPointerDown={beginStick} onPointerMove={updateStick} onPointerUp={endStick} onPointerCancel={endStick} aria-label="Movement joystick"><div className="impala-stick-label">MOVE / TURN</div></div>
         <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onPointerDown={() => { inputRef.current.fire = true; }} onPointerUp={() => { inputRef.current.fire = false; }} onPointerCancel={() => { inputRef.current.fire = false; }} onPointerLeave={() => { inputRef.current.fire = false; }}>HOLD TO THROW SPEAR</button><div className="impala-flight" aria-label="Flight controls"><button type="button" onPointerDown={() => { inputRef.current.lift = 1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↑ ASCEND</button><button type="button" onPointerDown={() => { inputRef.current.lift = -1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↓ DESCEND</button></div></div>
       </div></>}
-      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">THE RANGE IS OPEN</div><h1>IMPALA HUNT</h1><p>Explore a Botswana-inspired bushveld in a third-person field view. The movement system is adapted from GGL Space: steer, accelerate, ease off, and sprint when needed.</p><p style={{fontSize:10,opacity:.78}}>3D hunter model: Soldier by vinish.dev · CC BY 4.0. Impala model: Mint · CC0 1.0.</p><button type="button" onClick={() => { setStarted(true); setMessage("Use the left stick or WASD / arrows to move. Hold ↑ to take off and rise, release to hover, and hold ↓ to descend and land. Hold Shift to sprint."); }}>ENTER TO START</button></div></div>}
+      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">THE RANGE IS OPEN</div><h1>IMPALA HUNT</h1><p>Explore a Botswana-inspired bushveld in a third-person field view. The movement system is adapted from GGL Space: steer, accelerate, ease off, and sprint when needed.</p><p style={{fontSize:10,opacity:.78}}>3D hunter: Grab3D Character Mixer · CC0 1.0. Impala model: Mint · CC0 1.0.</p><button type="button" onClick={() => { setStarted(true); setMessage("Use the left stick or WASD / arrows to move. Hold ↑ to take off and rise, release to hover, and hold ↓ to descend and land. Hold Shift to sprint."); }}>ENTER TO START</button></div></div>}
     </section>
   </main>;
 }
