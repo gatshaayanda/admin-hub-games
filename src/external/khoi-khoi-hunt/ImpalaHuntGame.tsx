@@ -320,13 +320,13 @@ export default function ImpalaHuntGame() {
     const rainMaterial = new (THREE as any).LineBasicMaterial({ color: "#b8d5e8", transparent: true, opacity: .48, depthWrite: false });
     const rain = new (THREE as any).LineSegments(rainGeometry, rainMaterial);
     rain.visible = false; scene.add(rain);
-    let stormFlash = 0;
     let nextLightning = 18 + Math.random() * 24;
     let weatherClock = 0;
 
-    const collisionSpheres: Array<{ x: number; z: number; radius: number }> = [];
+    const collisionSpheres: Array<{ x: number; z: number; radius: number; radiusX: number; radiusZ: number; minY: number; maxY: number }> = [];
     const projectileBlockers: Array<{ x: number; z: number; radius: number; minY: number; maxY: number }> = [];
-    const addCollider = (x: number, z: number, radius: number) => collisionSpheres.push({ x, z, radius });
+    const addCollider = (x: number, z: number, radius: number, maxY = Infinity, minY = 0, radiusX = radius, radiusZ = radius) =>
+      collisionSpheres.push({ x, z, radius, radiusX, radiusZ, minY, maxY });
     const addProjectileBlocker = (x: number, z: number, radius: number, maxY: number) => projectileBlockers.push({ x, z, radius, minY: 0, maxY });
     const waterhole = { x: 24, z: -92, radius: 7.4, shoreRadius: 10.2 };
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshStandardMaterial({ color: "#a58a59", roughness: 1 }));
@@ -336,6 +336,8 @@ export default function ImpalaHuntGame() {
       const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), farHillMat);
       hill.scale.set(22 + (i % 3) * 8, 5 + (i % 2) * 2, 10);
       hill.position.set(-110 + i * 28, 2, -95 - (i % 3) * 13); scene.add(hill);
+      // Distant hills are solid terrain rather than scenery the hunter can enter.
+      addCollider(hill.position.x, hill.position.z, Math.max(hill.scale.x, hill.scale.z), 7, -3, hill.scale.x, hill.scale.z);
     }
     const treeMat = new THREE.MeshStandardMaterial({ color: "#596a43", roughness: 1 });
     const trunkMat = new THREE.MeshStandardMaterial({ color: "#55412e", roughness: 1 });
@@ -350,7 +352,8 @@ export default function ImpalaHuntGame() {
       const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 7), treeMat);
       crown.scale.set(2.8 + random() * 2.5, .8 + random() * .5, 1.8 + random() * 1.5); crown.position.y = 3.5; crown.castShadow = true; tree.add(crown);
       tree.position.set(x, 0, z); scene.add(tree);
-      addCollider(x, z, 1.12);
+      addCollider(x, z, .68, 3.2);
+      addCollider(x, z, 3.25, 4.6, 2.6);
       addProjectileBlocker(x, z, 3.25, 4.6);
     }
     const grassMat = new THREE.MeshStandardMaterial({ color: "#77834c", roughness: 1 });
@@ -511,7 +514,8 @@ export default function ImpalaHuntGame() {
         const tree = index === 0 ? source : source.clone(true);
         tree.position.set(x, 0, z);
         scene.add(tree);
-        addCollider(x, z, 2.05);
+        addCollider(x, z, .82, 6.1);
+        addCollider(x, z, 2.8, 6.1, 2.2);
         addProjectileBlocker(x, z, 2.05, 6.1);
       });
     });
@@ -596,7 +600,7 @@ export default function ImpalaHuntGame() {
       rock.position.set(x, scale + .95, z);
       rock.rotation.set(index * .13, index * .47, index * .09);
       rock.castShadow = true; rock.receiveShadow = true; scene.add(rock);
-      addCollider(x, z, 1.65);
+      addCollider(x, z, 2.15, 3.2);
       addProjectileBlocker(x, z, 1.65, 3.2);
     });
     // Thorn trees and grassland clearings make the regions legible at a distance.
@@ -608,7 +612,10 @@ export default function ImpalaHuntGame() {
       const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), treeMat);
       crown.scale.set(1.7 + random() * .9, .55 + random() * .3, 1.4 + random() * .8);
       crown.position.y = 2.45; crown.castShadow = true; thorn.add(crown);
-      thorn.position.set(x, 0, z); scene.add(thorn); addCollider(x, z, .92); addProjectileBlocker(x, z, 1.9, 3.1);
+      thorn.position.set(x, 0, z); scene.add(thorn);
+      addCollider(x, z, .58, 2.25);
+      addCollider(x, z, 1.9, 3.1, 1.9);
+      addProjectileBlocker(x, z, 1.9, 3.1);
     }
     const porcupine = new THREE.Group();
     porcupine.position.set(-12, 0, -52);
@@ -878,42 +885,7 @@ export default function ImpalaHuntGame() {
         spark.scale.setScalar(0.7 + Math.random() * 0.8);
       }
     };
-    const aura = new THREE.Group();
-    hunter.add(aura);
-    const auraRings = [0.62, 1.12, 1.62].map((height, index) => {
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(index === 1 ? 0.78 : 0.58, 0.025, 6, 40),
-        new THREE.MeshBasicMaterial({ color: index === 1 ? "#d7f4dc" : "#83e5d0", transparent: true, opacity: 0, depthWrite: false, blending: (THREE as any).AdditiveBlending }),
-      );
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = height;
-      aura.add(ring);
-      return ring;
-    });
-    const auraShell = new THREE.Mesh(
-      new THREE.SphereGeometry(0.72, 12, 16),
-      new THREE.MeshBasicMaterial({ color: "#9beed7", transparent: true, opacity: 0, wireframe: true, depthWrite: false, blending: (THREE as any).AdditiveBlending }),
-    );
-    auraShell.scale.set(0.78, 1.5, 0.78);
-    aura.add(auraShell);
-    const auraParticles: THREE.Mesh[] = [];
-    const auraParticleGeometry = new (THREE as any).OctahedronGeometry(0.055, 0);
-    for (let i = 0; i < 28; i += 1) {
-      const mote = new THREE.Mesh(auraParticleGeometry, new THREE.MeshBasicMaterial({ color: "#b7f7e8", transparent: true, opacity: 0, depthWrite: false, blending: (THREE as any).AdditiveBlending }));
-      mote.visible = false;
-      mote.userData.life = 0;
-      aura.add(mote);
-      auraParticles.push(mote);
-    }
-    const flightBurst = new THREE.Mesh(
-      new THREE.TorusGeometry(0.72, 0.055, 7, 42),
-      new THREE.MeshBasicMaterial({ color: "#e9f2d4", transparent: true, opacity: 0, depthWrite: false, blending: (THREE as any).AdditiveBlending }),
-    );
-    flightBurst.rotation.x = Math.PI / 2;
-    flightBurst.visible = false;
-    scene.add(flightBurst);
-    let burstLife = 0;
-    let auraClock = 0;
+    // Flight uses the character's animation and movement only; no glowing aura or burst.
     let previousFlightState = "grounded";
     let dustClock = 0, lastShot = -10;
     let gaitPhase = 0;
@@ -963,13 +935,8 @@ export default function ImpalaHuntGame() {
       rainAttribute.needsUpdate = true;
       weatherClock += dt;
       if (rainStrength > .65 && weatherClock > nextLightning) {
-        stormFlash = .16;
+        // Thunderstorms no longer trigger a jarring full-scene white flash.
         nextLightning = weatherClock + 22 + Math.random() * 35;
-      }
-      stormFlash = Math.max(0, stormFlash - dt);
-      if (stormFlash > 0) {
-        sun.intensity += stormFlash * 18;
-        hemisphere.intensity += stormFlash * 8;
       }
       const input = inputRef.current;
       const huntedTier = Math.min(3, Math.floor(totalHunted / 3));
@@ -989,8 +956,10 @@ export default function ImpalaHuntGame() {
       const boosting = input.sprint && sprintEnergy > 0 && throttle > .05;
       movementForward.set(-Math.sin(moveYaw),0,-Math.cos(moveYaw));
       forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-      const aimActive = Math.hypot(input.aimX,input.aimY)>.12;
-      if(aimActive){camera.getWorldDirection(cameraForward);cameraForward.y=0;cameraForward.normalize();cameraRight.setFromMatrixColumn(camera.matrixWorld,0);cameraRight.y=0;cameraRight.normalize();aimDirection.copy(cameraForward).addScaledVector(cameraRight,input.aimX*.85).normalize();yaw=Math.atan2(-aimDirection.x,-aimDirection.z);forward.set(-Math.sin(yaw),0,-Math.cos(yaw));}else { yaw=moveYaw; forward.copy(movementForward); aimDirection.copy(forward); }
+      const aimActive = false;
+      yaw = moveYaw;
+      forward.copy(movementForward);
+      aimDirection.copy(forward);
       const inShallows = flightMotion.height < 1.2 && Math.hypot(hunter.position.x - waterhole.x, hunter.position.z - waterhole.z) < waterhole.radius + 2.4;
       const maxSpeed = (boosting ? 8.2 : 5.1) * (inShallows ? .58 : 1);
       const targetSpeed = throttle * maxSpeed;
@@ -1003,16 +972,19 @@ export default function ImpalaHuntGame() {
         vx *= Math.exp(-dt * 7.5); vz *= Math.exp(-dt * 7.5);
         if (Math.hypot(vx, vz) < .035) { vx = 0; vz = 0; }
       }
-      // Resolve horizontal movement against lightweight circular colliders.
+      // Resolve horizontal movement against height-aware tree, rock and terrain colliders.
       // Axis-separated sliding keeps movement responsive instead of snagging on props.
       const nextX = hunter.position.x + vx * dt;
       const nextZ = hunter.position.z + vz * dt;
       const clearAt = (x: number, z: number) => {
         if (Math.abs(x) > 148 || z > 12 || z < -252) return false;
+        const playerBottom = flightMotion.height;
+        const playerTop = playerBottom + 1.55;
         const blockedByStatic = collisionSpheres.some((obstacle) => {
-          const dx = x - obstacle.x, dz = z - obstacle.z;
-          const minimum = obstacle.radius + .58;
-          return dx * dx + dz * dz < minimum * minimum;
+          if (playerTop <= obstacle.minY || playerBottom >= obstacle.maxY) return false;
+          const dx = (x - obstacle.x) / (obstacle.radiusX + .58);
+          const dz = (z - obstacle.z) / (obstacle.radiusZ + .58);
+          return dx * dx + dz * dz < 1;
         });
         if (blockedByStatic) return false;
         // Wildlife are solid actors too: the hunter cannot walk through the herd,
@@ -1027,77 +999,16 @@ export default function ImpalaHuntGame() {
           return dx * dx + dz * dz >= (radius + .58) * (radius + .58);
         });
       };
+      // Update altitude first so collision checks also apply while flying.
+      flightMotion = updateFlightMotion(flightMotion, input.lift, dt);
+      hunter.position.y = flightMotion.height;
       if (clearAt(nextX, hunter.position.z)) hunter.position.x = nextX;
       else vx = 0;
       if (clearAt(hunter.position.x, nextZ)) hunter.position.z = nextZ;
       else vz = 0;
-      // Vertical flight uses Three.js Y (height); neutral input stabilises a hover.
-      flightMotion = updateFlightMotion(flightMotion, input.lift, dt);
-      hunter.position.y = flightMotion.height;
       const flightState = flightMotion.state;
       if (flightState !== previousFlightState) {
-        if (flightState === "takeoff" || flightState === "landing") {
-          flightBurst.position.set(hunter.position.x, 0.09, hunter.position.z);
-          flightBurst.visible = true;
-          flightBurst.scale.setScalar(0.38);
-          burstLife = 0.52;
-          dustClock = 0;
-          for (let i = 0; i < 9; i += 1) {
-            const puff = dustPool.find((particle) => !particle.visible);
-            if (!puff) break;
-            const angle = (i / 9) * Math.PI * 2;
-            puff.visible = true;
-            puff.position.set(hunter.position.x + Math.cos(angle) * 0.8, 0.1, hunter.position.z + Math.sin(angle) * 0.8);
-            puff.userData.life = 0.58;
-            puff.scale.setScalar(0.65 + Math.random() * 0.35);
-          }
-        }
         previousFlightState = flightState;
-      }
-      const auraIntensity = flightState === "takeoff" ? 0.95
-        : flightState === "ascending" ? 0.82
-        : flightState === "hovering" ? 0.56
-        : flightState === "descending" ? 0.72
-        : flightState === "landing" ? 0.22 : 0;
-      aura.visible = auraIntensity > 0.01;
-      auraShell.material.opacity = auraIntensity * 0.16;
-      auraShell.rotation.y += dt * 0.38;
-      auraRings.forEach((ring, index) => {
-        ring.rotation.y += dt * (index % 2 ? -1.9 : 1.45);
-        ring.material.opacity = auraIntensity * (index === 1 ? 0.62 : 0.4);
-        const pulse = 1 + Math.sin(now * 0.006 + index * 1.7) * 0.07;
-        ring.scale.setScalar(pulse * (flightState === "takeoff" ? 1.12 : 1));
-      });
-      if (auraIntensity > 0.05) {
-        auraClock += dt;
-        if (auraClock > 0.045) {
-          auraClock = 0;
-          const mote = auraParticles.find((particle) => !particle.visible);
-          if (mote) {
-            const angle = Math.random() * Math.PI * 2;
-            const radius = 0.35 + Math.random() * 0.62;
-            mote.visible = true;
-            mote.position.set(Math.cos(angle) * radius, 0.22 + Math.random() * 1.55, Math.sin(angle) * radius);
-            mote.userData.life = 0.5 + Math.random() * 0.4;
-            mote.userData.velocity = new THREE.Vector3(Math.cos(angle) * 0.18, 1.0 + Math.random() * 1.4, Math.sin(angle) * 0.18);
-          }
-        }
-      }
-      auraParticles.forEach((mote) => {
-        if (!mote.visible) return;
-        const life = (mote.userData.life as number) - dt;
-        mote.userData.life = life;
-        mote.position.addScaledVector(mote.userData.velocity as THREE.Vector3, dt);
-        mote.scale.multiplyScalar(1 + dt * 0.6);
-        (mote.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / 0.9) * auraIntensity * 0.75;
-        if (life <= 0 || auraIntensity <= 0.01) mote.visible = false;
-      });
-      if (burstLife > 0) {
-        burstLife = Math.max(0, burstLife - dt);
-        const progress = 1 - burstLife / 0.52;
-        flightBurst.scale.setScalar(0.38 + progress * 2.1);
-        (flightBurst.material as THREE.MeshBasicMaterial).opacity = (burstLife / 0.52) * 0.7;
-        if (burstLife <= 0) flightBurst.visible = false;
       }
       hunter.rotation.x = flightState === "takeoff" || flightState === "ascending" ? -0.13
         : flightState === "descending" ? 0.12 : flightState === "landing" ? 0.2 : 0;
@@ -1200,7 +1111,7 @@ export default function ImpalaHuntGame() {
       hunter.rotation.z = clamp(-smoothedSteer * .035, -.045, .045);
       if (boosting) sprintEnergy = Math.max(0, sprintEnergy - dt * 25);
       else sprintEnergy = Math.min(100, sprintEnergy + dt * 11);
-      if(!input.fire&&wasFiring&&now-lastShot>180){lastShot=now;shotKick=.85;const arrow=new THREE.Group();if(loadedArrowTemplate){arrow.add(loadedArrowTemplate.clone(true));}else{const shaft=new THREE.Mesh(arrowShaft,arrowWood);shaft.rotation.x=Math.PI/2;arrow.add(shaft);const tip=new THREE.Mesh(arrowHead,arrowStone);tip.rotation.x=-Math.PI/2;tip.position.z=-.62;arrow.add(tip);}const horizontal=aimDirection.clone().setY(0).normalize();const pitch=aimActive?clamp(-input.aimY*.34,-.32,.32):0;const shotDirection=horizontal.clone().multiplyScalar(Math.cos(pitch)).add(new THREE.Vector3(0,Math.sin(pitch),0)).normalize();bowRig.getWorldPosition(bowWorldOrigin);const origin=bowWorldOrigin.clone().addScaledVector(horizontal,.08);arrow.position.copy(origin);arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),shotDirection);scene.add(arrow);arrows.push({mesh:arrow,velocity:shotDirection.multiplyScalar(38).add(new THREE.Vector3(vx*.35,0,vz*.35)),age:0});} wasFiring=input.fire;
+      if(!input.fire&&wasFiring&&now-lastShot>180){lastShot=now;shotKick=.85;const arrow=new THREE.Group();if(loadedArrowTemplate){arrow.add(loadedArrowTemplate.clone(true));}else{const shaft=new THREE.Mesh(arrowShaft,arrowWood);shaft.rotation.x=Math.PI/2;arrow.add(shaft);const tip=new THREE.Mesh(arrowHead,arrowStone);tip.rotation.x=-Math.PI/2;tip.position.z=-.62;arrow.add(tip);}const horizontal=aimDirection.clone().setY(0).normalize();const pitch=0;const shotDirection=horizontal.clone().multiplyScalar(Math.cos(pitch)).add(new THREE.Vector3(0,Math.sin(pitch),0)).normalize();bowRig.getWorldPosition(bowWorldOrigin);const origin=bowWorldOrigin.clone().addScaledVector(horizontal,.08);arrow.position.copy(origin);arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),shotDirection);scene.add(arrow);arrows.push({mesh:arrow,velocity:shotDirection.multiplyScalar(38).add(new THREE.Vector3(vx*.35,0,vz*.35)),age:0});} wasFiring=input.fire;
       for (let i = arrows.length - 1; i >= 0; i--) {
         const arrow = arrows[i]; arrow.age += dt; arrow.velocity.y -= 8.5 * dt; arrow.mesh.position.addScaledVector(arrow.velocity, dt);
         arrow.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), arrow.velocity.clone().normalize());
@@ -1360,9 +1271,9 @@ export default function ImpalaHuntGame() {
       // Preserve GGL Space's actual chase-camera relationship: rear offset
       // and look-ahead are both driven by the hunter's facing vector.
       // This keeps the camera behind the character through steering turns.
-      const cameraDistance=aimActive?6.8:9.2;
-      target.set(hunter.position.x+forward.x*(aimActive?9:11),hunter.position.y+(aimActive?1.45:1.6),hunter.position.z+forward.z*(aimActive?9:11));
-      desiredCamera.set(hunter.position.x-forward.x*cameraDistance,hunter.position.y+(aimActive?3.7:4.8),hunter.position.z-forward.z*cameraDistance);
+      const cameraDistance = 9.2;
+      target.set(hunter.position.x + forward.x * 11, hunter.position.y + 1.6, hunter.position.z + forward.z * 11);
+      desiredCamera.set(hunter.position.x - forward.x * cameraDistance, hunter.position.y + 4.8, hunter.position.z - forward.z * cameraDistance);
       camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * 4.5));
       camera.lookAt(target);
       // Wildlife state machine: graze/rest -> alert -> alarm/flee -> regroup.
@@ -1597,22 +1508,6 @@ export default function ImpalaHuntGame() {
     touchOriginRef.current = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
     updateStick(event);
   };
-  const aimTouchOriginRef = useRef<TouchOrigin | null>(null);
-  const beginStageAim = (event: ReactPointerEvent<HTMLElement>) => {
-    if ((event.target as HTMLElement).closest("button, .impala-controls, .impala-hud, .impala-start")) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    aimTouchOriginRef.current = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
-  };
-  const updateStageAim = (event: ReactPointerEvent<HTMLElement>) => {
-    const origin = aimTouchOriginRef.current;
-    if (!origin || event.pointerId !== origin.pointerId) return;
-    inputRef.current = { ...inputRef.current, aimX: clamp((event.clientX - origin.x) / 110, -1, 1), aimY: clamp((event.clientY - origin.y) / 110, -1, 1) };
-  };
-  const endStageAim = (event: ReactPointerEvent<HTMLElement>) => {
-    if (aimTouchOriginRef.current?.pointerId !== event.pointerId) return;
-    aimTouchOriginRef.current = null;
-    inputRef.current = { ...inputRef.current, aimX: 0, aimY: 0 };
-  };
   const endStick = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (touchOriginRef.current?.pointerId !== event.pointerId) return;
     touchOriginRef.current = null; setStick({ x: 0, y: 0 });
@@ -1646,7 +1541,7 @@ export default function ImpalaHuntGame() {
       @media(max-width:600px){.impala-message{top:48px;font-size:9px;max-width:calc(100% - 20px)}.impala-top{padding:9px 12px}.impala-stick{width:76px;height:76px;flex-basis:76px}.impala-controls{left:8px;right:8px;gap:5px}.impala-actions{flex:0 1 126px;width:126px;max-width:126px;gap:5px}.impala-actions button{min-height:34px;padding:6px 5px;font-size:8px}.impala-actions button{font-size:8px;min-height:36px;padding:6px 4px}.impala-hud{inset:9px 9px auto}.impala-hud span{font-size:9px;padding:7px 8px}}
     `}</style>
     <header className="impala-top"><div className="impala-brand">KHOI KHOI <span>IMPALA HUNT · BOTSWANA BUSHVELD</span></div><div className="impala-stats">FIELD HUNT · THIRD-PERSON<br/>BOW · ARROW · SPRINT</div></header>
-    <section className="impala-stage" aria-label="Three-dimensional Botswana bushveld environment" onPointerDown={beginStageAim} onPointerMove={updateStageAim} onPointerUp={endStageAim} onPointerCancel={endStageAim}>
+    <section className="impala-stage" aria-label="Three-dimensional Botswana bushveld environment">
       <div ref={mountRef} style={{ position: "absolute", inset: 0 }} />
       {started && <><div className="impala-hud"><span>MOVE / SPRINT · {speed} KM/H</span><span>{flightStatus} · VITALS {health}% · CAMP T{campTier} · HUNT {hunts} · DOWN {deaths}</span><button type="button" className={trackingMode ? "active" : ""} aria-pressed={trackingMode} onClick={() => { const next = !trackingMode; trackingModeRef.current = next; setTrackingMode(next); setMessage(next ? "TRACKING ACTIVE · Follow the hoofprints to find wildlife." : "TRACKING OFF · Explore and observe the bushveld."); setTrackingHint(next ? "FOLLOW THE PRINTS · LOOK FOR FRESHER TRACKS" : "TRACKS HIDDEN · SCAN THE BUSHVELD"); }}>TRACKS {trackingMode ? "ON" : "OFF"}</button></div><div className="impala-message" aria-live="polite">{message}</div>{trackingMode && <div className="impala-track-hint">{trackingHint}</div>}<div className="impala-controls">
         <div className="impala-stick" style={{ ["--sx" as string]: `${stick.x * 40}px`, ["--sy" as string]: `${stick.y * 40}px` } as React.CSSProperties} onPointerDown={beginStick} onPointerMove={updateStick} onPointerUp={endStick} onPointerCancel={endStick} aria-label="Movement joystick"><div className="impala-stick-label">MOVE / TURN</div></div>
