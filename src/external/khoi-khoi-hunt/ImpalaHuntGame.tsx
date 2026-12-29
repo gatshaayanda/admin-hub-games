@@ -316,7 +316,10 @@ export default function ImpalaHuntGame() {
     const bowRig = new THREE.Group(); bowRig.position.set(.38, 1.25, -.48);
     const bowCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0,-.48,0),new THREE.Vector3(.17,-.31,0),new THREE.Vector3(.22,0,0),new THREE.Vector3(.17,.31,0),new THREE.Vector3(0,.48,0)]);
     const bow = new THREE.Mesh(new THREE.TubeGeometry(bowCurve,24,.035,8,false),new THREE.MeshStandardMaterial({color:"#684326",roughness:.82})); bow.castShadow=true; bowRig.add(bow);
-    const bowString = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,-.48,0),new THREE.Vector3(0,.48,0)]),new THREE.LineBasicMaterial({color:"#e3d8b9"})); bowRig.add(bowString);
+    const bowStringPositions = new Float32Array([0,-.48,0, 0,0,0, 0,.48,0]);
+    const bowStringGeometry = new THREE.BufferGeometry();
+    bowStringGeometry.setAttribute("position",new THREE.BufferAttribute(bowStringPositions,3));
+    const bowString = new THREE.Line(bowStringGeometry,new THREE.LineBasicMaterial({color:"#e3d8b9"})); bowRig.add(bowString);
     const nockedArrow = new THREE.Group(); const nockShaft = new THREE.Mesh(arrowShaft,arrowWood); nockShaft.rotation.x=Math.PI/2; nockedArrow.add(nockShaft);
     const nockTip = new THREE.Mesh(arrowHead,arrowStone); nockTip.rotation.x=-Math.PI/2; nockTip.position.z=-.62; nockedArrow.add(nockTip); bowRig.add(nockedArrow); hunter.add(bowRig);
     let drawAmount=0, wasFiring=false;
@@ -330,7 +333,7 @@ export default function ImpalaHuntGame() {
     const target = new THREE.Vector3();
     const desiredCamera = new THREE.Vector3();
     const forward = new THREE.Vector3();
-    const aimDirection = new THREE.Vector3(), cameraForward = new THREE.Vector3(), cameraRight = new THREE.Vector3(), movementForward = new THREE.Vector3();
+    const aimDirection = new THREE.Vector3(), cameraForward = new THREE.Vector3(), cameraRight = new THREE.Vector3(), movementForward = new THREE.Vector3(), bowWorldOrigin = new THREE.Vector3();
     // Initialize the chase camera behind the hunter's starting heading,
     // using the original GGL Space camera's forward-facing setup.
     forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -414,11 +417,11 @@ export default function ImpalaHuntGame() {
       }
       hunterMixer?.update(dt);
       drawAmount=damp(drawAmount,input.fire?1:0,input.fire?13:18,dt); bowRig.rotation.z=aimActive?clamp(input.aimX*-.16,-.18,.18):0; nockedArrow.position.z=-.04+drawAmount*.34;
-      bowString.geometry.setFromPoints([new THREE.Vector3(0,-.48,0),new THREE.Vector3(0,0,drawAmount*.34),new THREE.Vector3(0,.48,0)]);
+      bowStringPositions[3]=0; bowStringPositions[4]=0; bowStringPositions[5]=drawAmount*.34; (bowString.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate=true;
       hunter.rotation.z = clamp(-smoothedSteer * .035, -.045, .045);
       if (boosting) sprintEnergy = Math.max(0, sprintEnergy - dt * 25);
       else sprintEnergy = Math.min(100, sprintEnergy + dt * 11);
-      if(!input.fire&&wasFiring&&now-lastShot>180){lastShot=now;const arrow=new THREE.Group();const shaft=new THREE.Mesh(arrowShaft,arrowWood);shaft.rotation.x=Math.PI/2;arrow.add(shaft);const tip=new THREE.Mesh(arrowHead,arrowStone);tip.rotation.x=-Math.PI/2;tip.position.z=-.62;arrow.add(tip);const horizontal=aimDirection.clone().setY(0).normalize();const pitch=aimActive?clamp(-input.aimY*.34,-.32,.32):0;const shotDirection=horizontal.clone().multiplyScalar(Math.cos(pitch)).add(new THREE.Vector3(0,Math.sin(pitch),0)).normalize();const origin=hunter.position.clone().add(new THREE.Vector3(0,1.42,0)).addScaledVector(horizontal,.72);arrow.position.copy(origin);arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),shotDirection);scene.add(arrow);arrows.push({mesh:arrow,velocity:shotDirection.multiplyScalar(38).add(new THREE.Vector3(vx*.35,0,vz*.35)),age:0});} wasFiring=input.fire;
+      if(!input.fire&&wasFiring&&now-lastShot>180){lastShot=now;const arrow=new THREE.Group();const shaft=new THREE.Mesh(arrowShaft,arrowWood);shaft.rotation.x=Math.PI/2;arrow.add(shaft);const tip=new THREE.Mesh(arrowHead,arrowStone);tip.rotation.x=-Math.PI/2;tip.position.z=-.62;arrow.add(tip);const horizontal=aimDirection.clone().setY(0).normalize();const pitch=aimActive?clamp(-input.aimY*.34,-.32,.32):0;const shotDirection=horizontal.clone().multiplyScalar(Math.cos(pitch)).add(new THREE.Vector3(0,Math.sin(pitch),0)).normalize();bowRig.getWorldPosition(bowWorldOrigin);const origin=bowWorldOrigin.clone().addScaledVector(horizontal,.08);arrow.position.copy(origin);arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),shotDirection);scene.add(arrow);arrows.push({mesh:arrow,velocity:shotDirection.multiplyScalar(38).add(new THREE.Vector3(vx*.35,0,vz*.35)),age:0});} wasFiring=input.fire;
       for (let i = arrows.length - 1; i >= 0; i--) {
         const arrow = arrows[i]; arrow.age += dt; arrow.velocity.y -= 8.5 * dt; arrow.mesh.position.addScaledVector(arrow.velocity, dt);
         arrow.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), arrow.velocity.clone().normalize());
