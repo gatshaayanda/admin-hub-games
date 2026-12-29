@@ -365,6 +365,7 @@ export default function ImpalaHuntGame() {
     let lionAttackCooldown = 0;
     let playerHealth = 100;
     let lionMode: "patrol" | "chase" | "attack" | "watch" = "patrol";
+    let lionLoaded = false;
     const mountLion = (gltf: any) => {
       const visual = gltf.scene as THREE.Group;
       const bounds = new (THREE as any).Box3().setFromObject(visual);
@@ -377,6 +378,7 @@ export default function ImpalaHuntGame() {
         if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
       });
       lion.add(visual);
+      lionLoaded = true;
       if (gltf.animations?.length) {
         lionMixer = new (THREE as any).AnimationMixer(visual);
         const find = (pattern: RegExp) => gltf.animations.find((clip: any) => pattern.test(clip.name));
@@ -567,6 +569,12 @@ export default function ImpalaHuntGame() {
       aura.add(ring);
       return ring;
     });
+    const auraShell = new THREE.Mesh(
+      new THREE.SphereGeometry(0.72, 12, 16),
+      new THREE.MeshBasicMaterial({ color: "#9beed7", transparent: true, opacity: 0, wireframe: true, depthWrite: false, blending: (THREE as any).AdditiveBlending }),
+    );
+    auraShell.scale.set(0.78, 1.5, 0.78);
+    aura.add(auraShell);
     const auraParticles: THREE.Mesh[] = [];
     const auraParticleGeometry = new (THREE as any).OctahedronGeometry(0.055, 0);
     for (let i = 0; i < 28; i += 1) {
@@ -655,6 +663,8 @@ export default function ImpalaHuntGame() {
         : flightState === "descending" ? 0.72
         : flightState === "landing" ? 0.22 : 0;
       aura.visible = auraIntensity > 0.01;
+      auraShell.material.opacity = auraIntensity * 0.16;
+      auraShell.rotation.y += dt * 0.38;
       auraRings.forEach((ring, index) => {
         ring.rotation.y += dt * (index % 2 ? -1.9 : 1.45);
         ring.material.opacity = auraIntensity * (index === 1 ? 0.62 : 0.4);
@@ -810,7 +820,7 @@ export default function ImpalaHuntGame() {
       const lionDistance = lionToHunter.length();
       const playerEscapedVertically = flightMotion.height > 3.1;
       let desiredLionAction = "idle";
-      if (lionDistance < 24 && !playerEscapedVertically) {
+      if (lionLoaded && lionDistance < 24 && !playerEscapedVertically) {
         lionMode = lionDistance < 1.85 ? "attack" : "chase";
         const direction = lionToHunter.normalize();
         lion.rotation.y = Math.atan2(-direction.x, -direction.z);
