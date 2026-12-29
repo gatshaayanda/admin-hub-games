@@ -536,9 +536,9 @@ export default function ImpalaHuntGame() {
     const dustGeometry = new THREE.SphereGeometry(.18, 6, 5);
     for (let i = 0; i < 22; i++) { const puff = new THREE.Mesh(dustGeometry, new THREE.MeshBasicMaterial({ color: "#c6a879", transparent: true, opacity: .25, depthWrite: false })); puff.visible = false; scene.add(puff); dustPool.push(puff); }
     const impactParticles: THREE.Mesh[] = [];
-    const impactGeometry = new THREE.OctahedronGeometry(0.055, 0);
+    const impactGeometry = new (THREE as any).OctahedronGeometry(0.055, 0);
     for (let i = 0; i < 18; i += 1) {
-      const spark = new THREE.Mesh(impactGeometry, new THREE.MeshBasicMaterial({ color: i % 2 ? "#f0d18b" : "#d9e8c5", transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const spark = new THREE.Mesh(impactGeometry, new THREE.MeshBasicMaterial({ color: i % 2 ? "#f0d18b" : "#d9e8c5", transparent: true, opacity: 0.9, depthWrite: false, blending: (THREE as any).AdditiveBlending }));
       spark.visible = false;
       spark.userData.life = 0;
       scene.add(spark);
@@ -560,7 +560,7 @@ export default function ImpalaHuntGame() {
     const auraRings = [0.62, 1.12, 1.62].map((height, index) => {
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(index === 1 ? 0.78 : 0.58, 0.025, 6, 40),
-        new THREE.MeshBasicMaterial({ color: index === 1 ? "#d7f4dc" : "#83e5d0", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }),
+        new THREE.MeshBasicMaterial({ color: index === 1 ? "#d7f4dc" : "#83e5d0", transparent: true, opacity: 0, depthWrite: false, blending: (THREE as any).AdditiveBlending }),
       );
       ring.rotation.x = Math.PI / 2;
       ring.position.y = height;
@@ -568,9 +568,9 @@ export default function ImpalaHuntGame() {
       return ring;
     });
     const auraParticles: THREE.Mesh[] = [];
-    const auraParticleGeometry = new THREE.OctahedronGeometry(0.055, 0);
+    const auraParticleGeometry = new (THREE as any).OctahedronGeometry(0.055, 0);
     for (let i = 0; i < 28; i += 1) {
-      const mote = new THREE.Mesh(auraParticleGeometry, new THREE.MeshBasicMaterial({ color: "#b7f7e8", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const mote = new THREE.Mesh(auraParticleGeometry, new THREE.MeshBasicMaterial({ color: "#b7f7e8", transparent: true, opacity: 0, depthWrite: false, blending: (THREE as any).AdditiveBlending }));
       mote.visible = false;
       mote.userData.life = 0;
       aura.add(mote);
@@ -578,7 +578,7 @@ export default function ImpalaHuntGame() {
     }
     const flightBurst = new THREE.Mesh(
       new THREE.TorusGeometry(0.72, 0.055, 7, 42),
-      new THREE.MeshBasicMaterial({ color: "#e9f2d4", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }),
+      new THREE.MeshBasicMaterial({ color: "#e9f2d4", transparent: true, opacity: 0, depthWrite: false, blending: (THREE as any).AdditiveBlending }),
     );
     flightBurst.rotation.x = Math.PI / 2;
     flightBurst.visible = false;
