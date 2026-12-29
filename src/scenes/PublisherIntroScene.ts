@@ -55,6 +55,7 @@ export class PublisherIntroScene extends Phaser.Scene {
 
     this.startCinematic(width, height).catch((error) => {
       console.error('[PublisherIntro] 3D intro failed; using fallback scene.', error);
+      this.destroy3d();
       this.showFallback(width, height);
     });
   }
@@ -112,14 +113,14 @@ export class PublisherIntroScene extends Phaser.Scene {
       new THREE.MeshStandardMaterial({ color: '#393a34', roughness: 0.95 }),
     );
     road.rotation.x = -Math.PI / 2;
-    road.position.set(0, 0.005, -12);
+    road.position.set(0, 0.005, 2.5);
     world.add(road);
     const roadLine = new THREE.Mesh(
       new THREE.PlaneGeometry(100, 0.12),
       new THREE.MeshBasicMaterial({ color: '#d6bd83' }),
     );
     roadLine.rotation.x = -Math.PI / 2;
-    roadLine.position.set(0, 0.012, -12);
+    roadLine.position.set(0, 0.012, 2.5);
     world.add(roadLine);
 
     // Warm Botswana-inspired open landscape: low horizon, distant ridges and a
