@@ -4,11 +4,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { adminHubAudio } from '../audio';
 import { renderCatalog } from '../catalog';
 
-// The intro uses the same hunter model and bushveld palette as Khoi Khoi Impala Hunt.
+// The intro uses the owner's supplied character and environment models, framed in the Khoi Khoi game's bushveld art direction.
 // These are the owner's supplied GLB assets; no geometric character/vehicle substitutes.
 const MODEL_URLS = {
   car: 'https://dl.dropboxusercontent.com/scl/fi/3kz29kzafb8qw6zdy30z1/1950s-roadster.glb?rlkey=pypdjpgxkmcs0z5okhfy9lrhi&dl=0',
-  character: 'https://dl.dropboxusercontent.com/scl/fi/g907cxahxczpus21o4qfo/grab3d-cozy-character.glb?rlkey=nyjyvw9kkcrgv8jkjgl0137ys&dl=0',
+  character: 'https://dl.dropboxusercontent.com/scl/fi/pmo4alm6x4q26xyni6tqg/guitarist.glb?rlkey=hvc3t0rnd483v7xioqkml7pkg&dl=0',
   house: 'https://dl.dropboxusercontent.com/scl/fi/mnuujtb4c358d5je6wj7z/modern-house.glb?rlkey=psqvq40kh3c73ukmwjz6q20rq&dl=0',
   tree: 'https://dl.dropboxusercontent.com/scl/fi/742kq46rq8clx2l0f0f7b/baobab-tree.glb?rlkey=4rvet3ypl108i3g20kochw4ay&dl=0',
 };
@@ -183,7 +183,7 @@ export class PublisherIntroScene extends Phaser.Scene {
     baobab.position.set(-11, 0, -17);
     scene.add(baobab);
 
-    // This is the exact Grab3D character already used by Khoi Khoi Impala Hunt.
+    // This is the character model the owner explicitly supplied for the publisher intro.
     const character = personAsset.scene;
     fit(character, 1.55);
     prepare(character);
