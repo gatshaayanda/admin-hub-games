@@ -14,7 +14,7 @@ const MODEL_URLS = {
 export class PublisherIntroScene extends Phaser.Scene {
   private leaving = false;
   private introReady = false;
-  private renderer?: THREE.WebGLRenderer;
+  private webglRenderer?: THREE.WebGLRenderer;
   private world?: THREE.Scene;
   private camera?: THREE.PerspectiveCamera;
   private frameId = 0;
@@ -81,7 +81,7 @@ export class PublisherIntroScene extends Phaser.Scene {
     const pointerSkip = () => this.skipIntro();
     renderer.domElement.addEventListener('pointerdown', pointerSkip);
     this.game.canvas.style.visibility = 'hidden';
-    this.renderer = renderer;
+    this.webglRenderer = renderer;
 
     const world = new THREE.Scene();
     world.background = new THREE.Color('#d4a36e');
@@ -154,7 +154,7 @@ export class PublisherIntroScene extends Phaser.Scene {
     const loadModel = async (url: string) => {
       const gltf = await loader.loadAsync(url);
       const model = gltf.scene;
-      model.traverse((node) => {
+      model.traverse((node: any) => {
         if ((node as THREE.Mesh).isMesh) {
           const mesh = node as THREE.Mesh;
           mesh.castShadow = true;
@@ -179,7 +179,7 @@ export class PublisherIntroScene extends Phaser.Scene {
       loadModel(MODEL_URLS.tree).catch((e) => { console.warn('Baobab GLB unavailable', e); return null; }),
     ]);
 
-    if (this.leaving || !this.renderer) return;
+    if (this.leaving || !this.webglRenderer) return;
     if (carAsset) {
       world.remove(car);
       fit(carAsset.model, 4.8);
@@ -204,7 +204,7 @@ export class PublisherIntroScene extends Phaser.Scene {
 
     let personMixer: THREE.AnimationMixer | null = null;
     loadModel(MODEL_URLS.character).then((personAsset) => {
-      if (this.leaving || !this.renderer) return;
+      if (this.leaving || !this.webglRenderer) return;
       fit(personAsset.model, 1.8);
       personAsset.model.rotation.y = Math.PI;
       character.clear();
@@ -220,7 +220,7 @@ export class PublisherIntroScene extends Phaser.Scene {
     const start = performance.now();
     let finished = false;
     const animate = () => {
-      if (!this.renderer || !this.world || !this.camera) return;
+      if (!this.webglRenderer || !this.world || !this.camera) return;
       const elapsed = (performance.now() - start) / 1000;
       const dt = Math.min(clock.getDelta(), 0.05);
       if (personMixer) personMixer.update(dt);
@@ -270,7 +270,7 @@ export class PublisherIntroScene extends Phaser.Scene {
       renderer.domElement.remove();
       skipOverlay.remove();
       this.skipOverlay = undefined;
-      this.renderer = undefined;
+      this.webglRenderer = undefined;
       this.world = undefined;
       this.camera = undefined;
       this.game.canvas.style.visibility = 'visible';
@@ -375,8 +375,8 @@ export class PublisherIntroScene extends Phaser.Scene {
 
   private revealBrand() {
     if (this.leaving || !this.ambientBrand) return;
-    if (this.renderer?.domElement) {
-      this.renderer.domElement.style.opacity = '0';
+    if (this.webglRenderer?.domElement) {
+      this.webglRenderer.domElement.style.opacity = '0';
       this.time.delayedCall(950, () => {
         this.destroy3d();
         this.showPublisherCard(this.ambientBrand!, this.scale.width, this.scale.height);
@@ -427,20 +427,20 @@ export class PublisherIntroScene extends Phaser.Scene {
 
   private handleResize(width: number, height: number) {
     if (this.leaving) return;
-    if (this.camera && this.renderer) {
+    if (this.camera && this.webglRenderer) {
       this.camera.aspect = width / height;
       this.camera.updateProjectionMatrix();
-      this.renderer.setSize(width, height);
+      this.webglRenderer.setSize(width, height);
     }
   }
 
   private destroy3d() {
     this.cleanup3d?.();
     this.cleanup3d = undefined;
-    if (this.renderer) {
-      this.renderer.dispose();
-      this.renderer.domElement.remove();
-      this.renderer = undefined;
+    if (this.webglRenderer) {
+      this.webglRenderer.dispose();
+      this.webglRenderer.domElement.remove();
+      this.webglRenderer = undefined;
       this.game.canvas.style.visibility = 'visible';
     }
   }
