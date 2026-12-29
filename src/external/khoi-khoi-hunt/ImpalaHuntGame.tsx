@@ -330,6 +330,7 @@ export default function ImpalaHuntGame() {
     const projectileBlockers: Array<{ x: number; z: number; radius: number; minY: number; maxY: number }> = [];
     const addCollider = (x: number, z: number, radius: number) => collisionSpheres.push({ x, z, radius });
     const addProjectileBlocker = (x: number, z: number, radius: number, maxY: number) => projectileBlockers.push({ x, z, radius, minY: 0, maxY });
+    const waterhole = { x: 24, z: -92, radius: 7.4, shoreRadius: 10.2 };
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshStandardMaterial({ color: "#a58a59", roughness: 1 }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -.08; ground.receiveShadow = true; scene.add(ground);
     const farHillMat = new THREE.MeshStandardMaterial({ color: "#87906a", roughness: 1 });
@@ -345,6 +346,7 @@ export default function ImpalaHuntGame() {
     for (let i = 0; i < 115; i++) {
       const x = (random() - .5) * 260, z = -20 - random() * 220;
       if (Math.abs(x) < 9 && z > -70) continue;
+      if (Math.hypot(x - waterhole.x, z - waterhole.z) < waterhole.shoreRadius + 4) continue;
       const tree = new THREE.Group();
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.18, .3, 3.2, 7), trunkMat); trunk.position.y = 1.6; trunk.castShadow = true; tree.add(trunk);
       const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 7), treeMat);
@@ -356,8 +358,10 @@ export default function ImpalaHuntGame() {
     const grassMat = new THREE.MeshStandardMaterial({ color: "#77834c", roughness: 1 });
     const grassGeo = new THREE.ConeGeometry(.055, .6, 4);
     for (let i = 0; i < 900; i++) {
+      const x = (random() - .5) * 240, z = -20 - random() * 220;
+      if (Math.hypot(x - waterhole.x, z - waterhole.z) < waterhole.shoreRadius + 1.5) continue;
       const tuft = new THREE.Mesh(grassGeo, grassMat);
-      tuft.position.set((random() - .5) * 240, .28, -20 - random() * 220);
+      tuft.position.set(x, .28, z);
       tuft.rotation.z = (random() - .5) * .4; scene.add(tuft);
     }
 
@@ -521,7 +525,6 @@ export default function ImpalaHuntGame() {
     });
     // A permanent waterhole gives wildlife a shared resource and creates a natural meeting point.
     // The rim is shallow and traversable rather than a solid collision wall.
-    const waterhole = { x: 24, z: -92, radius: 7.4, shoreRadius: 10.2 };
     const waterSurface = new THREE.Mesh(new THREE.CircleGeometry(waterhole.radius, 48), new THREE.MeshStandardMaterial({ color: "#4d817b", roughness: .24, metalness: .08, transparent: true, opacity: .84 }));
     waterSurface.rotation.x = -Math.PI / 2; waterSurface.position.set(waterhole.x, .055, waterhole.z); scene.add(waterSurface);
     const waterRim = new THREE.Mesh(new THREE.RingGeometry(waterhole.radius + .25, waterhole.shoreRadius, 48), new THREE.MeshStandardMaterial({ color: "#b29a68", roughness: 1, side: (THREE as any).DoubleSide }));
@@ -1321,8 +1324,8 @@ export default function ImpalaHuntGame() {
           // Between encounters the lion patrols the waterhole perimeter, where
           // its scent and movement can disturb animals gathering to drink.
           const patrolAngle = now * .00013;
-          const patrolX = waterhole.x + Math.cos(patrolAngle) * 15;
-          const patrolZ = waterhole.z + Math.sin(patrolAngle) * 12;
+          const patrolX = waterhole.x + Math.cos(patrolAngle) * 23;
+          const patrolZ = waterhole.z + Math.sin(patrolAngle) * 18;
           lion.position.x = damp(lion.position.x, patrolX, .08, dt);
           lion.position.z = damp(lion.position.z, patrolZ, .08, dt);
         }
@@ -1405,7 +1408,7 @@ export default function ImpalaHuntGame() {
         data.waterNeed = Math.min(1, (data.waterNeed as number) + dt * .008);
         const herdAlarm = alarmedHerds.has(data.herdId);
         const noiseRadius = detectionBySpecies[species] + (movingNoise ? 12 : 0);
-        const lionThreat = lionLoaded && animal.position.distanceTo(lion.position) < 25;
+        const lionThreat = lionLoaded && animal.position.distanceTo(lion.position) < 12.5;
         const detected = (distance < noiseRadius && (distance < detectionBySpecies[species] || movingNoise || shotNoise)) || lionThreat;
         if ((data.state === "graze" || data.state === "rest") && data.waterNeed > .76 && !detected && !herdAlarm) {
           data.state = "waterApproach";
