@@ -303,7 +303,7 @@ export default function ImpalaHuntGame() {
     scene.add(hemisphere);
     // Night remains visibly playable: a soft ambient fill prevents the ground,
     // wildlife and hunter from disappearing when the day cycle begins at midnight.
-    const nightFill = new THREE.AmbientLight("#aebbd0", 0.48);
+    const nightFill = new THREE.HemisphereLight("#aebbd0", "#283044", 0.48);
     scene.add(nightFill);
     const sun = new THREE.DirectionalLight("#fff0cf", 2.6);
     sun.position.set(-35, 65, -24); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); scene.add(sun);
