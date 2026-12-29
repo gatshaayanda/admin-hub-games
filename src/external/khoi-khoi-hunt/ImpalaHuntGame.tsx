@@ -321,7 +321,9 @@ export default function ImpalaHuntGame() {
     let weatherClock = 0;
 
     const collisionSpheres: Array<{ x: number; z: number; radius: number }> = [];
+    const projectileBlockers: Array<{ x: number; z: number; radius: number; minY: number; maxY: number }> = [];
     const addCollider = (x: number, z: number, radius: number) => collisionSpheres.push({ x, z, radius });
+    const addProjectileBlocker = (x: number, z: number, radius: number, maxY: number) => projectileBlockers.push({ x, z, radius, minY: 0, maxY });
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshStandardMaterial({ color: "#a58a59", roughness: 1 }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -.08; ground.receiveShadow = true; scene.add(ground);
     const farHillMat = new THREE.MeshStandardMaterial({ color: "#87906a", roughness: 1 });
@@ -343,6 +345,7 @@ export default function ImpalaHuntGame() {
       crown.scale.set(2.8 + random() * 2.5, .8 + random() * .5, 1.8 + random() * 1.5); crown.position.y = 3.5; crown.castShadow = true; tree.add(crown);
       tree.position.set(x, 0, z); scene.add(tree);
       addCollider(x, z, 1.12);
+      addProjectileBlocker(x, z, 3.25, 4.6);
     }
     const grassMat = new THREE.MeshStandardMaterial({ color: "#77834c", roughness: 1 });
     const grassGeo = new THREE.ConeGeometry(.055, .6, 4);
@@ -499,6 +502,7 @@ export default function ImpalaHuntGame() {
         tree.position.set(x, 0, z);
         scene.add(tree);
         addCollider(x, z, 2.05);
+        addProjectileBlocker(x, z, 2.05, 6.1);
       });
     });
     loadGrab3D(ASSET_URLS.crater, (crater) => {
@@ -548,6 +552,8 @@ export default function ImpalaHuntGame() {
       // Keep the arch opening passable; only its two stone supports are solid.
       addCollider(44.5, -145, 1.7);
       addCollider(51.5, -145, 1.7);
+      addProjectileBlocker(44.5, -145, 1.7, 5.2);
+      addProjectileBlocker(51.5, -145, 1.7, 5.2);
     });
     // Three readable exploration pockets beyond the opening grassland:
     // a thornveld belt, a rocky eastern ridge and a baobab woodland.
@@ -565,6 +571,7 @@ export default function ImpalaHuntGame() {
       rock.rotation.set(index * .13, index * .47, index * .09);
       rock.castShadow = true; rock.receiveShadow = true; scene.add(rock);
       addCollider(x, z, 1.65);
+      addProjectileBlocker(x, z, 1.65, 3.2);
     });
     // Thorn trees and grassland clearings make the regions legible at a distance.
     for (let i = 0; i < 26; i++) {
@@ -575,7 +582,7 @@ export default function ImpalaHuntGame() {
       const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), treeMat);
       crown.scale.set(1.7 + random() * .9, .55 + random() * .3, 1.4 + random() * .8);
       crown.position.y = 2.45; crown.castShadow = true; thorn.add(crown);
-      thorn.position.set(x, 0, z); scene.add(thorn); addCollider(x, z, .92);
+      thorn.position.set(x, 0, z); scene.add(thorn); addCollider(x, z, .92); addProjectileBlocker(x, z, 1.9, 3.1);
     }
     const porcupine = new THREE.Group();
     porcupine.position.set(-12, 0, -52);
@@ -749,7 +756,7 @@ export default function ImpalaHuntGame() {
     carryActionsRef.current = {
       pickup: () => {
         if (carriedAnimals.length >= 3) { setMessage("CARRY LIMIT · You can carry three animals. Drop your load first."); return; }
-        const nearest = herd.filter((animal) => animal.userData.hunted && !animal.userData.carried)
+        const nearest = herd.filter((animal) => animal.userData.hunted && animal.userData.fallComplete === true && !animal.userData.carried)
           .map((animal) => ({ animal, distance: animal.position.distanceTo(hunter.position) }))
           .filter((entry) => entry.distance <= 4.5)
           .sort((a, b) => a.distance - b.distance)[0];
@@ -1168,7 +1175,19 @@ export default function ImpalaHuntGame() {
           return arrowPrevious.clone().addScaledVector(segment, t).distanceTo(center) < radius;
         };
         const worldBlock = collisionSpheres.some((obstacle) => segmentHitsSphere(new THREE.Vector3(obstacle.x, .9, obstacle.z), obstacle.radius));
-        const hit = worldBlock ? undefined : herd.find(animal => {
+        const horizontalLengthSq = segment.x * segment.x + segment.z * segment.z;
+        const blockedBySolid = projectileBlockers.some((obstacle) => {
+          const t = horizontalLengthSq > 0
+            ? clamp(((obstacle.x - arrowPrevious.x) * segment.x + (obstacle.z - arrowPrevious.z) * segment.z) / horizontalLengthSq, 0, 1)
+            : 0;
+          const closestX = arrowPrevious.x + segment.x * t;
+          const closestZ = arrowPrevious.z + segment.z * t;
+          const heightAtClosest = arrowPrevious.y + segment.y * t;
+          const dx = closestX - obstacle.x, dz = closestZ - obstacle.z;
+          return dx * dx + dz * dz <= obstacle.radius * obstacle.radius
+            && heightAtClosest >= obstacle.minY && heightAtClosest <= obstacle.maxY;
+        });
+        const hit = worldBlock || blockedBySolid ? undefined : herd.find(animal => {
           if (animal.userData.hunted) return false;
           const center = animal.position.clone().add(new THREE.Vector3(0, 1.02, 0));
           const segment = arrow.mesh.position.clone().sub(arrowPrevious);
@@ -1181,14 +1200,20 @@ export default function ImpalaHuntGame() {
         });
         if (hit) {
           hit.userData.hunted = true;
-          totalHunted += 1; setHunts(totalHunted);
-          hit.userData.fallStart = now;
+          hit.userData.fallComplete = false;
+          hit.userData.hitStart = now;
+          hit.userData.fallStart = now + 0.16;
+          hit.userData.hitOrigin = hit.position.clone();
+          hit.userData.hitDirection = arrow.velocity.clone().setY(0).normalize();
           hit.userData.fallRotation = hit.rotation.z;
+          hit.userData.fallRotationY = hit.rotation.y;
+          hit.userData.fallDirection = hit.userData.hitDirection.x >= 0 ? 1 : -1;
           hit.userData.fallPosition = hit.position.y;
+          totalHunted += 1; setHunts(totalHunted);
           spawnImpact((hit.userData.impactPoint as THREE.Vector3) || hit.position.clone().add(new THREE.Vector3(0, 1.02, 0)));
           scene.remove(arrow.mesh); arrows.splice(i, 1); continue;
         }
-        if (worldBlock || arrow.age > 3 || arrow.mesh.position.y < .08 || Math.abs(arrow.mesh.position.x) > 150 || arrow.mesh.position.z > 14 || arrow.mesh.position.z < -255) {
+        if (worldBlock || blockedBySolid || arrow.age > 3 || arrow.mesh.position.y < .08 || Math.abs(arrow.mesh.position.x) > 150 || arrow.mesh.position.z > 14 || arrow.mesh.position.z < -255) {
           scene.remove(arrow.mesh); arrows.splice(i, 1);
         }
       }
@@ -1304,9 +1329,31 @@ export default function ImpalaHuntGame() {
               animal.rotation.z = Math.PI / 2;
             }
           } else {
-            const fallProgress = clamp((now - (data.fallStart as number)) / 650, 0, 1);
-            animal.rotation.z = damp(animal.rotation.z, Math.PI / 2, 8, dt);
-            animal.position.y = Math.max(0, 0.12 * (1 - fallProgress));
+            const hitElapsed = now - (data.hitStart as number);
+            const hitOrigin = data.hitOrigin as THREE.Vector3;
+            const hitDirection = data.hitDirection as THREE.Vector3;
+            if (hitElapsed < 160) {
+              const recoil = Math.sin(clamp(hitElapsed / 160, 0, 1) * Math.PI) * 0.22;
+              animal.position.x = hitOrigin.x - hitDirection.x * recoil;
+              animal.position.z = hitOrigin.z - hitDirection.z * recoil;
+              animal.rotation.y = data.fallRotationY as number;
+              animal.rotation.x = Math.sin(hitElapsed * 0.035) * 0.055;
+              animal.rotation.z = (data.fallRotation as number) + Math.sin(hitElapsed * 0.04) * 0.035;
+              animal.position.y = 0.035 + Math.sin(hitElapsed * 0.045) * 0.025;
+            } else {
+              const fallProgress = clamp((now - (data.fallStart as number)) / 820, 0, 1);
+              const easedFall = fallProgress * fallProgress * (3 - 2 * fallProgress);
+              const fallDirection = data.fallDirection as number;
+              animal.rotation.z = (data.fallRotation as number) + fallDirection * (Math.PI / 2) * easedFall;
+              animal.rotation.x = damp(animal.rotation.x, 0, 9, dt);
+              animal.position.x = damp(animal.position.x, hitOrigin.x - hitDirection.x * 0.22, 8, dt);
+              animal.position.z = damp(animal.position.z, hitOrigin.z - hitDirection.z * 0.22, 8, dt);
+              animal.position.y = 0.025;
+              if (fallProgress >= 1) {
+                data.fallComplete = true;
+                animal.rotation.z = (data.fallRotation as number) + fallDirection * Math.PI / 2;
+              }
+            }
           }
           return;
         }
