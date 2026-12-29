@@ -8,7 +8,7 @@ import { renderCatalog } from '../catalog';
 // These are the owner's supplied GLB assets; no geometric character/vehicle substitutes.
 const MODEL_URLS = {
   car: 'https://dl.dropboxusercontent.com/scl/fi/3kz29kzafb8qw6zdy30z1/1950s-roadster.glb?rlkey=pypdjpgxkmcs0z5okhfy9lrhi&dl=0',
-  character: 'https://dl.dropboxusercontent.com/scl/fi/pmo4alm6x4q26xyni6tqg/guitarist.glb?rlkey=hvc3t0rnd483v7xioqkml7pkg&dl=0',
+  character: 'https://dl.dropboxusercontent.com/scl/fi/pcjlodmfob4a7do9f3yxx/guitarist-rigged.glb?rlkey=dlz8f488pikccusutkbc0uh49&dl=0',
   house: 'https://dl.dropboxusercontent.com/scl/fi/mnuujtb4c358d5je6wj7z/modern-house.glb?rlkey=psqvq40kh3c73ukmwjz6q20rq&dl=0',
   tree: 'https://dl.dropboxusercontent.com/scl/fi/742kq46rq8clx2l0f0f7b/baobab-tree.glb?rlkey=4rvet3ypl108i3g20kochw4ay&dl=0',
 };
@@ -193,27 +193,50 @@ export class PublisherIntroScene extends Phaser.Scene {
     baobab.position.set(-11, 0, -17);
     scene.add(baobab);
 
-    // This is the character model the owner explicitly supplied for the publisher intro.
+    // Use the newly supplied rigged character. Keep its root attached to the
+    // vehicle during arrival, then stage a door-open / exit / walk sequence.
     const character = personAsset.scene;
     fitHeight(character, 1.55);
     prepare(character);
-    character.rotation.y = 0;
-    character.position.set(-1.2, 0, 5.2);
-    character.visible = false;
+    character.rotation.y = car.rotation.y;
+    character.position.set(car.position.x + 0.15, 0.42, car.position.z);
+    character.visible = true;
     scene.add(character);
 
     const mixer = new THREE.AnimationMixer(character);
-    const idleClip = personAsset.animations.find((clip: any) => /idle/i.test(clip.name));
-    const walkClip = personAsset.animations.find((clip: any) => /walk/i.test(clip.name));
-    const idle = idleClip ? mixer.clipAction(idleClip) : null;
-    const walk = walkClip ? mixer.clipAction(walkClip) : null;
-    if (idle) idle.play();
-    else if (personAsset.animations[0]) mixer.clipAction(personAsset.animations[0]).play();
+    const clips = personAsset.animations;
+    const findClip = (...patterns: RegExp[]) => clips.find((clip: any) => patterns.some((pattern) => pattern.test(clip.name)));
+    const sitClip = findClip(/sit|seat|drive|driv/i);
+    const standClip = findClip(/stand|get.?up|rise|exit/i);
+    const walkClip = findClip(/walk|locomot/i);
+    const idleClip = findClip(/idle|stand/i);
+    let activeAction: THREE.AnimationAction | null = null;
+    const playClip = (clip: THREE.AnimationClip | undefined, fade = 0.22, loop = THREE.LoopRepeat) => {
+      if (!clip) return;
+      const next = mixer.clipAction(clip);
+      next.reset();
+      next.setLoop(loop, loop === THREE.LoopOnce ? 1 : Infinity);
+      next.clampWhenFinished = loop === THREE.LoopOnce;
+      next.fadeIn(fade).play();
+      if (activeAction && activeAction !== next) activeAction.fadeOut(fade);
+      activeAction = next;
+    };
+    // If the rig contains authored clips, use them rather than translating a
+    // rigid mesh and pretending that is locomotion.
+    playClip(sitClip ?? idleClip ?? clips[0], 0.01);
 
+    // Open a real authored door node when the roadster exposes one. We do not
+    // invent a replacement door mesh if the source model has none.
+    const doors: THREE.Object3D[] = [];
+    car.traverse((node) => {
+      if (/door/i.test(node.name)) doors.push(node);
+    });
+    const doorRotations = doors.map((door) => ({ door, y: door.rotation.y, z: door.rotation.z }));
     const clock = new THREE.Clock();
     const start = performance.now();
-    let walking = false;
     let completed = false;
+    let exitStarted = false;
+    const exitStart = new THREE.Vector3();
     const animate = () => {
       if (!this.webglRenderer || this.leaving) return;
       const elapsed = (performance.now() - start) / 1000;
@@ -222,24 +245,53 @@ export class PublisherIntroScene extends Phaser.Scene {
 
       if (elapsed < 4.2) {
         const t = THREE.MathUtils.clamp(elapsed / 4.2, 0, 1);
-        car.position.x = THREE.MathUtils.lerp(-22, -1.5, t * t * (3 - 2 * t));
-        car.position.y = Math.abs(Math.sin(elapsed * 7)) * 0.018;
-      } else if (elapsed < 5.1) {
-        if (!character.visible) {
-          character.visible = true;
-          walking = true;
-          if (idle) idle.fadeOut(0.15);
-          if (walk) { walk.reset().fadeIn(0.15).play(); }
+        const eased = t * t * (3 - 2 * t);
+        car.position.x = THREE.MathUtils.lerp(-22, -1.5, eased);
+        car.position.y = Math.sin(elapsed * 7) * 0.018 * (1 - eased);
+        character.position.set(car.position.x + 0.15, 0.42, car.position.z);
+        character.rotation.y = car.rotation.y;
+        camera.position.x = THREE.MathUtils.lerp(-4, -1.5, eased);
+        camera.lookAt(car.position.x, 1.25, car.position.z);
+      } else if (elapsed < 5.0) {
+        // Brake, settle, and open the door before the character leaves.
+        if (!exitStarted) {
+          exitStarted = true;
+          playClip(standClip ?? idleClip, 0.18, standClip ? THREE.LoopOnce : THREE.LoopRepeat);
+          exitStart.set(car.position.x + 0.15, 0, car.position.z + 0.85);
         }
-        const t = THREE.MathUtils.clamp((elapsed - 4.2) / 0.9, 0, 1);
-        character.position.x = -1.2 + t * 0.45;
-        character.position.z = 5.2 + t * 1.15;
+        const t = THREE.MathUtils.clamp((elapsed - 4.2) / 0.8, 0, 1);
+        doors.forEach(({ rotation }, index) => {
+          const original = doorRotations[index];
+          if (original) {
+            rotation.y = THREE.MathUtils.lerp(original.y, original.y + 0.92, t);
+            rotation.z = original.z;
+          }
+        });
+        character.position.lerpVectors(
+          new THREE.Vector3(car.position.x + 0.15, 0.42, car.position.z),
+          new THREE.Vector3(exitStart.x, 0.0, exitStart.z),
+          t,
+        );
+        camera.position.lerp(new THREE.Vector3(-3.2, 3.1, 10.5), t * 0.08);
+        camera.lookAt(car.position.x, 1.05, car.position.z);
+      } else if (elapsed < 6.4) {
+        const t = THREE.MathUtils.clamp((elapsed - 5.0) / 1.4, 0, 1);
+        // The stand/get-up clip articulates the rig while the root clears the
+        // doorway. If the file has no such clip, hold an honest idle pose.
+        character.position.set(exitStart.x + t * 0.28, 0, exitStart.z + t * 0.15);
+        if (!standClip && t > 0.05) playClip(idleClip, 0.2);
+        camera.position.lerp(new THREE.Vector3(-2.8, 3.4, 9.5), 0.035);
+        camera.lookAt(character.position.x, 1.0, character.position.z);
+      } else if (elapsed < 8.1) {
+        const t = THREE.MathUtils.clamp((elapsed - 6.4) / 1.7, 0, 1);
+        if (walkClip && activeAction?.getClip() !== walkClip) playClip(walkClip, 0.25);
+        character.position.x = exitStart.x + 0.28 + t * 0.95;
+        character.position.z = exitStart.z + 0.15 + t * 0.3;
+        character.rotation.y = car.rotation.y;
+        camera.position.lerp(new THREE.Vector3(1.8, 4.5, 12.5), 0.025);
+        camera.lookAt(character.position.x, 1.05, character.position.z);
       } else {
-        if (walking) {
-          walking = false;
-          if (walk) walk.fadeOut(0.2);
-          if (idle) idle.reset().fadeIn(0.2).play();
-        }
+        if (activeAction?.getClip() !== idleClip && idleClip) playClip(idleClip, 0.25);
         if (!completed) {
           completed = true;
           this.introReady = true;
@@ -248,10 +300,10 @@ export class PublisherIntroScene extends Phaser.Scene {
           if (this.skipHint) this.tweens.add({ targets: this.skipHint, alpha: 0.35, duration: 900, yoyo: true, repeat: -1 });
           this.time.delayedCall(700, () => this.revealBrand());
         }
-        const reveal = THREE.MathUtils.clamp((elapsed - 5.1) / 3.2, 0, 1);
-        camera.position.x = THREE.MathUtils.lerp(-4, 4.5, reveal);
-        camera.position.y = THREE.MathUtils.lerp(6.5, 5.3, reveal);
-        camera.position.z = THREE.MathUtils.lerp(17, 20, reveal);
+        const reveal = THREE.MathUtils.clamp((elapsed - 8.1) / 2.8, 0, 1);
+        camera.position.x = THREE.MathUtils.lerp(1.8, 4.5, reveal);
+        camera.position.y = THREE.MathUtils.lerp(4.5, 5.3, reveal);
+        camera.position.z = THREE.MathUtils.lerp(12.5, 20, reveal);
         camera.lookAt(1, 1.5, -7);
       }
 
@@ -308,31 +360,35 @@ export class PublisherIntroScene extends Phaser.Scene {
 
   private showPublisherCard(ambientBrand: Phaser.GameObjects.Text, width: number, height: number) {
     if (this.leaving) return;
-    const veil = this.add.rectangle(width / 2, height / 2, width, height, 0x17251b, 0.46).setDepth(80).setAlpha(0);
-    const panelWidth = Math.min(width * 0.84, 760);
-    const panelHeight = Math.min(height * 0.38, 220);
-    const panel = this.add.rectangle(width / 2, height * 0.49, panelWidth, panelHeight, 0x17251b, 0.94)
-      .setStrokeStyle(Math.max(2, Math.min(width, height) * 0.004), 0xc5ed7a, 0.95)
-      .setDepth(81).setAlpha(0).setScale(0.94);
-    const titleSize = Math.max(30, Math.min(62, Math.min(width, height) * 0.10));
-    const title = this.add.text(width / 2, height * 0.455, 'ADMIN HUB GAMES', {
+    const veil = this.add.rectangle(width / 2, height / 2, width, height, 0x101a13, 0.62).setDepth(80).setAlpha(0);
+    const ruleWidth = Math.min(width * 0.38, 280);
+    const rule = this.add.rectangle(width / 2, height * 0.405, ruleWidth, 2, 0xc7d99a, 0.95).setDepth(81).setScaleX(0);
+    const titleSize = Math.max(26, Math.min(54, Math.min(width, height) * 0.085));
+    const eyebrow = this.add.text(width / 2, height * 0.435, 'AN ADMIN HUB ORIGINAL', {
+      fontFamily: 'system-ui, sans-serif', fontSize: '10px', fontStyle: 'bold',
+      color: '#c7d99a', letterSpacing: 3, align: 'center',
+    }).setOrigin(0.5).setDepth(82).setAlpha(0);
+    const title = this.add.text(width / 2, height * 0.515, 'ADMIN HUB GAMES', {
       fontFamily: 'system-ui, sans-serif', fontSize: titleSize + 'px', fontStyle: 'bold',
-      color: '#f5f1df', letterSpacing: Math.max(2, Math.round(titleSize * 0.06)), align: 'center',
+      color: '#fbf8ec', letterSpacing: Math.max(1, Math.round(titleSize * 0.045)), align: 'center',
+    }).setOrigin(0.5).setDepth(82).setAlpha(0).setScale(0.97);
+    const presents = this.add.text(width / 2, height * 0.585, 'presents', {
+      fontFamily: 'Georgia, serif', fontSize: Math.max(17, Math.min(25, Math.min(width, height) * 0.04)) + 'px',
+      color: '#d6e1bd', fontStyle: 'italic', align: 'center',
     }).setOrigin(0.5).setDepth(82).setAlpha(0);
-    const presents = this.add.text(width / 2, height * 0.575, 'presents', {
-      fontFamily: 'system-ui, sans-serif', fontSize: Math.max(15, Math.min(25, Math.min(width, height) * 0.04)) + 'px',
-      color: '#c2d99a', fontStyle: 'italic', align: 'center',
+    const descriptor = this.add.text(width / 2, height * 0.655, 'WORLDS TO EXPLORE  ·  STORIES TO PLAY', {
+      fontFamily: 'system-ui, sans-serif', fontSize: '9px', color: '#e5e8dc',
+      letterSpacing: 2, align: 'center',
     }).setOrigin(0.5).setDepth(82).setAlpha(0);
-    const descriptor = this.add.text(width / 2, height * 0.635, 'BUILD  ·  PLAY  ·  RETURN', {
-      fontFamily: 'system-ui, sans-serif', fontSize: '11px', color: '#e1e6d8', letterSpacing: 2, align: 'center',
-    }).setOrigin(0.5).setDepth(82).setAlpha(0);
-    this.tweens.add({ targets: [veil, panel, title, presents, descriptor], alpha: 1, duration: 850, ease: 'Sine.easeOut' });
-    this.tweens.add({ targets: [panel, title], scale: 1, duration: 850, ease: 'Sine.easeOut' });
+    this.tweens.add({ targets: veil, alpha: 1, duration: 700, ease: 'Sine.easeOut' });
+    this.tweens.add({ targets: [eyebrow, title, presents, descriptor], alpha: 1, duration: 650, delay: 220, ease: 'Sine.easeOut' });
+    this.tweens.add({ targets: [title], scale: 1, duration: 900, delay: 180, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: rule, scaleX: 1, duration: 750, delay: 180, ease: 'Sine.easeOut' });
     this.time.delayedCall(2500, () => {
       this.tweens.add({
-        targets: [veil, panel, title, presents, descriptor], alpha: 0, duration: 900, ease: 'Sine.easeInOut',
+        targets: [veil, rule, eyebrow, title, presents, descriptor], alpha: 0, duration: 850, ease: 'Sine.easeInOut',
         onComplete: () => {
-          veil.destroy(); panel.destroy(); title.destroy(); presents.destroy(); descriptor.destroy();
+          veil.destroy(); rule.destroy(); eyebrow.destroy(); title.destroy(); presents.destroy(); descriptor.destroy();
           ambientBrand.setAlpha(1);
           this.time.delayedCall(250, () => this.leaveIntro());
         },
