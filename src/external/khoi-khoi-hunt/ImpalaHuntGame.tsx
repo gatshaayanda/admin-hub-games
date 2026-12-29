@@ -340,17 +340,22 @@ export default function ImpalaHuntGame() {
     porcupine.position.set(-12, 0, -52);
     scene.add(porcupine);
     let porcupineMixer: any = null;
-    loadGrab3D(ASSET_URLS.porcupine, (visual, animations) => {
-      fitModelHeight(visual, 0.72);
-      porcupine.add(visual);
-      if (animations.length) {
-        porcupineMixer = new (THREE as any).AnimationMixer(visual);
-        const idle = animations.find((clip: any) => /idle|rest/i.test(clip.name));
-        const walk = animations.find((clip: any) => /walk|run/i.test(clip.name));
-        const action = idle || walk || animations[0];
-        if (action) porcupineMixer.clipAction(action).play();
-      }
-    });
+    let porcupineLoaded = false;
+    const loadPorcupine = () => {
+      if (porcupineLoaded) return;
+      porcupineLoaded = true;
+      loadGrab3D(ASSET_URLS.porcupine, (visual, animations) => {
+        fitModelHeight(visual, 0.72);
+        porcupine.add(visual);
+        if (animations.length) {
+          porcupineMixer = new (THREE as any).AnimationMixer(visual);
+          const idle = animations.find((clip: any) => /idle|rest/i.test(clip.name));
+          const walk = animations.find((clip: any) => /walk|run/i.test(clip.name));
+          const action = idle || walk || animations[0];
+          if (action) porcupineMixer.clipAction(action).play();
+        }
+      });
+    };
     const lion = new THREE.Group();
     lion.position.set(-25, 0, -86);
     scene.add(lion);
@@ -793,6 +798,7 @@ export default function ImpalaHuntGame() {
       });
       porcupineMixer?.update(dt);
       const porcupineDistance = porcupine.position.distanceTo(hunter.position);
+      if (porcupineDistance < 42) loadPorcupine();
       if (porcupineDistance < 5.5 && flightMotion.height < 1.2) {
         const retreat = porcupine.position.clone().sub(hunter.position).setY(0).normalize();
         porcupine.position.addScaledVector(retreat, dt * 2.2);
