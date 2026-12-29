@@ -20,7 +20,8 @@ export class PublisherIntroScene extends Phaser.Scene {
   private frameId = 0;
   private cleanup3d?: () => void;
   private skipHint?: Phaser.GameObjects.Text;
-  private ambientBrand?: Phaser.GameObjects.Text;\n  private skipOverlay?: HTMLDivElement;
+  private ambientBrand?: Phaser.GameObjects.Text;
+  private skipOverlay?: HTMLDivElement;\n  private skipOverlay?: HTMLDivElement;
 
   constructor() {
     super('PublisherIntroScene');
@@ -44,9 +45,11 @@ export class PublisherIntroScene extends Phaser.Scene {
 
     const skip = () => this.skipIntro();
     this.input.keyboard?.on('keydown', skip);
+    this.input.on('pointerdown', skip);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize, this);
       this.input.keyboard?.off('keydown', skip);
+      this.input.off('pointerdown', skip);
       this.destroy3d();
     });
 
@@ -69,6 +72,13 @@ export class PublisherIntroScene extends Phaser.Scene {
     renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:5;display:block;opacity:1;transition:opacity 900ms ease;';
     parent.style.position = 'relative';
     parent.appendChild(renderer.domElement);
+    const skipOverlay = document.createElement('div');
+    skipOverlay.textContent = 'TAP TO ENTER';
+    skipOverlay.style.cssText = 'position:absolute;right:5%;bottom:7%;z-index:7;color:#f3e8ce;font:700 10px monospace;letter-spacing:1.5px;opacity:0;pointer-events:none;transition:opacity 300ms ease;text-shadow:0 1px 5px #222;';
+    parent.appendChild(skipOverlay);
+    this.skipOverlay = skipOverlay;
+    const pointerSkip = () => this.skipIntro();
+    renderer.domElement.addEventListener('pointerdown', pointerSkip);
     this.game.canvas.style.visibility = 'hidden';
     this.renderer = renderer;
 
@@ -166,7 +176,6 @@ export class PublisherIntroScene extends Phaser.Scene {
       loadModel(MODEL_URLS.car).catch((e) => { console.warn('Roadster GLB unavailable', e); return null; }),
       loadModel(MODEL_URLS.house).catch((e) => { console.warn('House GLB unavailable', e); return null; }),
       loadModel(MODEL_URLS.tree).catch((e) => { console.warn('Baobab GLB unavailable', e); return null; }),
-      loadModel(MODEL_URLS.character).catch((e) => { console.warn('Guitarist GLB unavailable', e); return null; }),
     ]);
 
     if (this.leaving || !this.renderer) return;
@@ -192,19 +201,22 @@ export class PublisherIntroScene extends Phaser.Scene {
       world.add(treeAsset.model);
     }
 
-    const personMixer = personAsset?.animations.length ? new THREE.AnimationMixer(personAsset.model) : null;
-    if (personAsset) {
+    let personMixer: THREE.AnimationMixer | null = null;
+    loadModel(MODEL_URLS.character).then((personAsset) => {
+      if (this.leaving || !this.renderer) return;
       fit(personAsset.model, 1.8);
       personAsset.model.rotation.y = Math.PI;
       character.clear();
       character.add(personAsset.model);
-    }
+      if (personAsset.animations.length) {
+        personMixer = new THREE.AnimationMixer(personAsset.model);
+        if (character.visible) personMixer.clipAction(personAsset.animations[0]).play();
+      }
+    }).catch((error) => console.warn('Guitarist GLB unavailable; using the lightweight character fallback.', error));
 
     const carRoot = carAsset?.model ?? car;
     const clock = new THREE.Clock();
     const start = performance.now();
-    let stoppedAt = 0;
-    let exitedAt = 0;
     let finished = false;
     const animate = () => {
       if (!this.renderer || !this.world || !this.camera) return;
@@ -217,24 +229,21 @@ export class PublisherIntroScene extends Phaser.Scene {
         carRoot.position.x = THREE.MathUtils.lerp(-18, 0, t * t * (3 - 2 * t));
         carRoot.position.z = 2.5;
         carRoot.rotation.y = Math.PI / 2;
-        if (elapsed > 3.85) stoppedAt = performance.now();
       } else if (elapsed < 5.5) {
         if (!character.visible) {
           character.visible = true;
           character.position.set(0.4, 0, 3.5);
-          if (personMixer && personAsset?.animations[0]) {
-            personMixer.clipAction(personAsset.animations[0]).play();
-          }
+          // The supplied character may still be loading; it joins the scene as soon as ready.
         }
         const exitProgress = THREE.MathUtils.clamp((elapsed - 4.3) / 1.2, 0, 1);
-        character.position.x = THREE.MathUtils.lerp(2.0, 3.7, exitProgress);
-        character.position.z = 2.5 + Math.sin(exitProgress * Math.PI) * 0.28;
-        exitedAt = performance.now();
+        character.position.x = 0.4 + Math.sin(exitProgress * Math.PI) * 0.25;
+        character.position.z = THREE.MathUtils.lerp(3.5, 4.8, exitProgress);
       } else {
         character.position.z = 4.8;
         if (!finished) {
           finished = true;
           this.introReady = true;
+          if (this.skipOverlay) this.skipOverlay.style.opacity = '0.9';
           this.skipHint?.setAlpha(0.85);
           if (this.skipHint) this.tweens.add({ targets: this.skipHint, alpha: 0.35, duration: 900, yoyo: true, repeat: -1 });
           this.time.delayedCall(1000, () => this.revealBrand());
@@ -255,8 +264,11 @@ export class PublisherIntroScene extends Phaser.Scene {
     this.cleanup3d = () => {
       cancelAnimationFrame(this.frameId);
       personMixer?.stopAllAction();
+      renderer.domElement.removeEventListener('pointerdown', pointerSkip);
       renderer.dispose();
       renderer.domElement.remove();
+      skipOverlay.remove();
+      this.skipOverlay = undefined;
       this.renderer = undefined;
       this.world = undefined;
       this.camera = undefined;
