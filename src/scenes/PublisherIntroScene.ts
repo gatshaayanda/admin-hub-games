@@ -21,7 +21,7 @@ export class PublisherIntroScene extends Phaser.Scene {
   private cleanup3d?: () => void;
   private skipHint?: Phaser.GameObjects.Text;
   private ambientBrand?: Phaser.GameObjects.Text;
-  private skipOverlay?: HTMLDivElement;\n  private skipOverlay?: HTMLDivElement;
+  private skipOverlay?: HTMLDivElement;
 
   constructor() {
     super('PublisherIntroScene');
