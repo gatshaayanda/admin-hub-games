@@ -302,10 +302,10 @@ export default function ImpalaHuntGame() {
       const x = (Math.random() - .5) * 70, y = Math.random() * 24, z = (Math.random() - .5) * 70;
       rainPositions.set([x, y, z, x - .12, y - .75, z + .08], i * 6);
     }
-    const rainGeometry = new THREE.BufferGeometry();
-    rainGeometry.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3));
-    const rainMaterial = new THREE.LineBasicMaterial({ color: "#b8d5e8", transparent: true, opacity: .48, depthWrite: false });
-    const rain = new THREE.LineSegments(rainGeometry, rainMaterial);
+    const rainGeometry = new (THREE as any).BufferGeometry();
+    rainGeometry.setAttribute("position", new (THREE as any).BufferAttribute(rainPositions, 3));
+    const rainMaterial = new (THREE as any).LineBasicMaterial({ color: "#b8d5e8", transparent: true, opacity: .48, depthWrite: false });
+    const rain = new (THREE as any).LineSegments(rainGeometry, rainMaterial);
     rain.visible = false; scene.add(rain);
     let stormFlash = 0;
     let nextLightning = 18 + Math.random() * 24;
@@ -863,7 +863,7 @@ export default function ImpalaHuntGame() {
       rain.visible = rainStrength > .015;
       rainMaterial.opacity = .18 + rainStrength * .48;
       rain.position.set(hunter.position.x, 0, hunter.position.z);
-      const rainAttribute = rainGeometry.attributes.position as THREE.BufferAttribute;
+      const rainAttribute = rainGeometry.attributes.position as any;
       for (let i = 0; i < rainCount; i++) {
         let y = rainPositions[i * 6 + 1] - dt * (13 + rainStrength * 24);
         if (y < 0) y = 18 + Math.random() * 8;
