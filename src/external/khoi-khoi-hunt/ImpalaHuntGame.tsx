@@ -256,6 +256,9 @@ export default function ImpalaHuntGame() {
   const [aimStick, setAimStick] = useState({ x: 0, y: 0 });
   const [flightStatus, setFlightStatus] = useState("GROUNDED");
   const [health, setHealth] = useState(100);
+  const [trackingMode, setTrackingMode] = useState(false);
+  const [trackingHint, setTrackingHint] = useState("TRACKS HIDDEN · SCAN THE BUSHVELD");
+  const trackingModeRef = useRef(false);
 
   useEffect(() => {
     const host = mountRef.current;
@@ -360,6 +363,42 @@ export default function ImpalaHuntGame() {
         herdFallbacks.push(fallback);
         scene.add(animal);
       }
+    });
+
+    // Hoofprints are stamped as animals travel and revealed by the player's tracking mode.
+    const trackMaterials: Record<HerdSpecies, THREE.MeshBasicMaterial> = {
+      impala: new THREE.MeshBasicMaterial({ color: "#59452d", transparent: true, opacity: .78, depthWrite: false }),
+      zebra: new THREE.MeshBasicMaterial({ color: "#39352e", transparent: true, opacity: .82, depthWrite: false }),
+      wildebeest: new THREE.MeshBasicMaterial({ color: "#4c4031", transparent: true, opacity: .8, depthWrite: false }),
+      kudu: new THREE.MeshBasicMaterial({ color: "#65503b", transparent: true, opacity: .78, depthWrite: false }),
+      elephant: new THREE.MeshBasicMaterial({ color: "#5c5a50", transparent: true, opacity: .72, depthWrite: false }),
+    };
+    const trackGeometry = new THREE.SphereGeometry(1, 8, 6);
+    const addTrackStamp = (animal: THREE.Group, x: number, z: number, heading: number) => {
+      const species = animal.userData.species as HerdSpecies;
+      const stamp = new THREE.Group();
+      stamp.position.set(x, .018, z);
+      stamp.rotation.y = heading;
+      const size = species === "elephant" ? .19 : species === "zebra" || species === "wildebeest" ? .115 : .095;
+      const spacing = species === "elephant" ? .22 : .145;
+      for (const offset of [0, -.48]) for (const side of [-1, 1]) {
+        const toe = new THREE.Mesh(trackGeometry, trackMaterials[species]);
+        toe.scale.set(size, .025, size * 1.45);
+        toe.position.set(side * spacing * .34, 0, offset);
+        stamp.add(toe);
+      }
+      stamp.visible = trackingModeRef.current;
+      scene.add(stamp);
+      const trail = animal.userData.trackStamps as THREE.Group[];
+      trail.push(stamp);
+      if (trail.length > 9) scene.remove(trail.shift()!);
+    };
+    herd.forEach((animal) => {
+      animal.userData.trackStamps = [];
+      animal.userData.trackLastX = animal.position.x;
+      animal.userData.trackLastZ = animal.position.z;
+      animal.userData.trackDistance = 0;
+      addTrackStamp(animal, animal.position.x, animal.position.z, animal.rotation.y);
     });
     const modelLoader = new GLTFLoader();
     const prepareGrab3D = (root: THREE.Object3D) => {
@@ -1220,9 +1259,33 @@ export default function ImpalaHuntGame() {
         animal.position.y = moving && data.state === "flee" && species !== "elephant"
           ? Math.abs(Math.sin(now * .014 + data.phase)) * .16
           : damp(animal.position.y, 0, 5, dt);
+
+        if (flightMotion.height < 1.2 && data.state !== "hunted") {
+          const dx = animal.position.x - (data.trackLastX as number);
+          const dz = animal.position.z - (data.trackLastZ as number);
+          data.trackDistance = (data.trackDistance as number) + Math.hypot(dx, dz);
+          data.trackLastX = animal.position.x;
+          data.trackLastZ = animal.position.z;
+          if ((data.trackDistance as number) >= (species === "elephant" ? 2.8 : 1.75)) {
+            addTrackStamp(animal, animal.position.x, animal.position.z, Math.atan2(-dx, -dz));
+            data.trackDistance = 0;
+          }
+        }
+        (data.trackStamps as THREE.Group[] | undefined)?.forEach((stamp) => { stamp.visible = trackingModeRef.current; });
       });
       uiTimer += dt;
-      if (uiTimer > .2) { setSpeed(Math.round(actualSpeed * 3.6)); setFlightStatus(flightMotion.state.toUpperCase()); setHealth(Math.round(playerHealth)); uiTimer = 0; }
+      if (uiTimer > .8) {
+        setSpeed(Math.round(actualSpeed * 3.6));
+        setFlightStatus(flightMotion.state.toUpperCase());
+        setHealth(Math.round(playerHealth));
+        if (trackingModeRef.current) {
+          const nearest = herd.filter((animal) => !animal.userData.hunted)
+            .map((animal) => ({ species: animal.userData.species as HerdSpecies, distance: animal.position.distanceTo(hunter.position) }))
+            .sort((a, b) => a.distance - b.distance)[0];
+          setTrackingHint(nearest ? `NEAREST HERD · ${nearest.species.toUpperCase()} · ${Math.round(nearest.distance)}M AWAY` : "NO FRESH TRACKS · KEEP EXPLORING");
+        }
+        uiTimer = 0;
+      }
       renderer.render(scene, camera);
       raf = requestAnimationFrame(render);
     };
@@ -1281,8 +1344,8 @@ export default function ImpalaHuntGame() {
       .impala-stage{position:relative;flex:1 1 0;min-height:0;overflow:hidden;background:#a9b5a0}
       .impala-stage canvas{display:block;width:100%;height:100%;min-height:0}
       .impala-hud{position:absolute;inset:12px 12px auto;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
-      .impala-hud span{padding:8px 11px;border-radius:6px;background:#18231ad9;border:1px solid #ffffff45;font-size:10px;font-weight:800;letter-spacing:.08em}.impala-message{position:absolute;top:56px;left:50%;transform:translateX(-50%);max-width:min(520px,calc(100% - 28px));padding:7px 11px;border-radius:6px;background:#18231ad9;border:1px solid #ffffff35;color:#f5f1df;font-size:10px;font-weight:700;text-align:center;pointer-events:none}
-      .impala-controls{position:absolute;left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:end;justify-content:space-between;gap:12px;pointer-events:none}
+      .impala-hud span{padding:8px 11px;border-radius:6px;background:#18231ad9;border:1px solid #ffffff45;font-size:10px;font-weight:800;letter-spacing:.08em}.impala-hud button{padding:8px 11px;border-radius:6px;border:1px solid #ffffff70;background:#18231ad9;color:#fff;font-size:10px;font-weight:900;letter-spacing:.08em;pointer-events:auto}.impala-hud button.active{background:#c5ed7a;color:#17251b}.impala-message{position:absolute;top:56px;left:50%;transform:translateX(-50%);max-width:min(520px,calc(100% - 28px));padding:7px 11px;border-radius:6px;background:#18231ad9;border:1px solid #ffffff35;color:#f5f1df;font-size:10px;font-weight:700;text-align:center;pointer-events:none}
+      .impala-track-hint{position:absolute;top:91px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);padding:6px 10px;border-radius:5px;background:#18231ad9;color:#e7edcf;border:1px solid #ffffff35;font-size:9px;font-weight:900;letter-spacing:.08em;text-align:center;pointer-events:none}.impala-controls{position:absolute;left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:end;justify-content:space-between;gap:12px;pointer-events:none}
       .impala-stick{flex:0 0 104px;width:104px;height:104px;border:1px solid #ffffff80;border-radius:50%;background:#18231a88;position:relative;touch-action:none;pointer-events:auto;box-shadow:inset 0 0 0 8px #ffffff12}
       .impala-stick:after{content:"";position:absolute;width:48px;height:48px;left:50%;top:50%;transform:translate(calc(-50% + var(--sx,0px)),calc(-50% + var(--sy,0px)));border-radius:50%;background:#d2e7a5;border:2px solid #fff;box-shadow:0 3px 12px #0008}
       .impala-stick-label{position:absolute;inset:auto 0 10px;text-align:center;color:#fff;font-size:8px;font-weight:900;letter-spacing:.1em}
@@ -1304,7 +1367,7 @@ export default function ImpalaHuntGame() {
     <header className="impala-top"><div className="impala-brand">KHOI KHOI <span>IMPALA HUNT · BOTSWANA BUSHVELD</span></div><div className="impala-stats">FIELD HUNT · THIRD-PERSON<br/>BOW · ARROW · SPRINT</div></header>
     <section className="impala-stage" aria-label="Three-dimensional Botswana bushveld environment">
       <div ref={mountRef} style={{ position: "absolute", inset: 0 }} />
-      {started && <><div className="impala-hud"><span>MOVE / SPRINT · {speed} KM/H</span><span>{flightStatus} · VITALS {health}%</span></div><div className="impala-message" aria-live="polite">{message}</div><div className="impala-controls">
+      {started && <><div className="impala-hud"><span>MOVE / SPRINT · {speed} KM/H</span><span>{flightStatus} · VITALS {health}%</span><button type="button" className={trackingMode ? "active" : ""} aria-pressed={trackingMode} onClick={() => { const next = !trackingMode; trackingModeRef.current = next; setTrackingMode(next); setMessage(next ? "TRACKING ACTIVE · Follow the hoofprints to find wildlife." : "TRACKING OFF · Explore and observe the bushveld."); setTrackingHint(next ? "FOLLOW THE PRINTS · LOOK FOR FRESHER TRACKS" : "TRACKS HIDDEN · SCAN THE BUSHVELD"); }}>TRACKS {trackingMode ? "ON" : "OFF"}</button></div><div className="impala-message" aria-live="polite">{message}</div>{trackingMode && <div className="impala-track-hint">{trackingHint}</div>}<div className="impala-controls">
         <div className="impala-stick" style={{ ["--sx" as string]: `${stick.x * 40}px`, ["--sy" as string]: `${stick.y * 40}px` } as React.CSSProperties} onPointerDown={beginStick} onPointerMove={updateStick} onPointerUp={endStick} onPointerCancel={endStick} aria-label="Movement joystick"><div className="impala-stick-label">MOVE / TURN</div></div>
         <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onPointerDown={() => { inputRef.current.fire = true; }} onPointerUp={() => { inputRef.current.fire = false; }} onPointerCancel={() => { inputRef.current.fire = false; }} onPointerLeave={() => { inputRef.current.fire = false; }}>HOLD TO DRAW · RELEASE TO FIRE</button><div className="impala-flight" aria-label="Flight controls"><button type="button" onPointerDown={() => { inputRef.current.lift = 1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↑ ASCEND</button><button type="button" onPointerDown={() => { inputRef.current.lift = -1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↓ DESCEND</button></div></div><div className="impala-aim-stick" style={{ ["--ax" as string]: `${aimStick.x*40}px`, ["--ay" as string]: `${aimStick.y*40}px` } as React.CSSProperties} onPointerDown={beginAimStick} onPointerMove={updateAimStick} onPointerUp={endAimStick} onPointerCancel={endAimStick} aria-label="Aim joystick"><div className="impala-aim-label">AIM</div></div>
       </div></>}
