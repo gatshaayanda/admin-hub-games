@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import * as THREE from 'three';
+import { LoopOnce, LoopRepeat } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { adminHubAudio } from '../audio';
 import { renderCatalog } from '../catalog';
@@ -193,105 +194,92 @@ export class PublisherIntroScene extends Phaser.Scene {
     baobab.position.set(-11, 0, -17);
     scene.add(baobab);
 
-    // Use the newly supplied rigged character. Keep its root attached to the
-    // vehicle during arrival, then stage a door-open / exit / walk sequence.
+    // Keep the character completely out of the vehicle during arrival. The
+    // previous attempt placed a walking rig inside the cabin and translated it
+    // through the bodywork. This version uses a clean cinematic reveal beside
+    // the parked roadster; no unsupported seat/door animation is faked.
     const character = personAsset.scene;
     fitHeight(character, 1.55);
     prepare(character);
     character.rotation.y = car.rotation.y;
-    character.position.set(car.position.x + 0.15, 0.42, car.position.z);
-    character.visible = true;
+    character.visible = false;
     scene.add(character);
 
     const mixer = new THREE.AnimationMixer(character);
     const clips = personAsset.animations;
-    const findClip = (...patterns: RegExp[]) => clips.find((clip: any) => patterns.some((pattern) => pattern.test(clip.name)));
-    const sitClip = findClip(/sit|seat|drive|driv/i);
-    const standClip = findClip(/stand|get.?up|rise|exit/i);
+    const findClip = (...patterns: RegExp[]) => clips.find((clip) => patterns.some((pattern) => pattern.test(clip.name)));
     const walkClip = findClip(/walk|locomot/i);
     const idleClip = findClip(/idle|stand/i);
-    let activeAction: any = null;
-    const playClip = (clip: any, fade = 0.22, loop = (THREE as any).LoopRepeat) => {
+    let activeAction: ReturnType<THREE.AnimationMixer['clipAction']> | null = null;
+    const playClip = (clip: (typeof clips)[number] | undefined, fade = 0.22, loop = LoopRepeat) => {
       if (!clip) return;
       const next = mixer.clipAction(clip);
       next.reset();
-      next.setLoop(loop, loop === (THREE as any).LoopOnce ? 1 : Infinity);
-      next.clampWhenFinished = loop === (THREE as any).LoopOnce;
+      next.setLoop(loop, loop === LoopOnce ? 1 : Infinity);
+      next.clampWhenFinished = loop === LoopOnce;
       next.fadeIn(fade).play();
       if (activeAction && activeAction !== next) activeAction.fadeOut(fade);
       activeAction = next;
     };
-    // If the rig contains authored clips, use them rather than translating a
-    // rigid mesh and pretending that is locomotion.
-    playClip(sitClip ?? idleClip ?? clips[0], 0.01);
 
-    // Open a real authored door node when the roadster exposes one. We do not
-    // invent a replacement door mesh if the source model has none.
-    const doors: THREE.Object3D[] = [];
-    car.traverse((node: THREE.Object3D) => {
-      if (/door/i.test(node.name)) doors.push(node);
-    });
-    const doorRotations = doors.map((door) => ({ door, y: door.rotation.y, z: door.rotation.z }));
     const clock = new THREE.Clock();
     const start = performance.now();
+    const parkedCarX = -1.5;
+    const parkedBounds = new THREE.Box3().setFromObject(car);
+    const characterBounds = new THREE.Box3().setFromObject(character);
+    const characterWidth = Math.max(0.45, characterBounds.getSize(new THREE.Vector3()).x);
+    // Reveal on the camera-facing side of the parked car, with a full body-width
+    // clearance from the vehicle's actual world bounds.
+    const revealPosition = new THREE.Vector3(
+      parkedCarX - 0.15,
+      0,
+      parkedBounds.max.z + characterWidth * 0.5 + 0.35,
+    );
+    const walkEnd = revealPosition.clone().add(new THREE.Vector3(0.9, 0, 0.22));
+    let revealed = false;
     let completed = false;
-    let exitStarted = false;
-    const exitStart = new THREE.Vector3();
+
     const animate = () => {
       if (!this.webglRenderer || this.leaving) return;
       const elapsed = (performance.now() - start) / 1000;
       const dt = Math.min(clock.getDelta(), 0.04);
-      mixer.update(dt);
 
       if (elapsed < 4.2) {
         const t = THREE.MathUtils.clamp(elapsed / 4.2, 0, 1);
         const eased = t * t * (3 - 2 * t);
-        car.position.x = THREE.MathUtils.lerp(-22, -1.5, eased);
+        car.position.x = THREE.MathUtils.lerp(-22, parkedCarX, eased);
         car.position.y = Math.sin(elapsed * 7) * 0.018 * (1 - eased);
-        character.position.set(car.position.x + 0.15, 0.42, car.position.z);
-        character.rotation.y = car.rotation.y;
         camera.position.x = THREE.MathUtils.lerp(-4, -1.5, eased);
         camera.lookAt(car.position.x, 1.25, car.position.z);
-      } else if (elapsed < 5.0) {
-        // Brake, settle, and open the door before the character leaves.
-        if (!exitStarted) {
-          exitStarted = true;
-          playClip(standClip ?? idleClip, 0.18, standClip ? (THREE as any).LoopOnce : (THREE as any).LoopRepeat);
-          exitStart.set(car.position.x + 0.15, 0, car.position.z + 0.85);
+      } else if (elapsed < 5.1) {
+        // Let the suspension settle before the camera moves around the car.
+        const settle = THREE.MathUtils.clamp((elapsed - 4.2) / 0.9, 0, 1);
+        car.position.y = Math.sin((1 - settle) * Math.PI) * 0.025;
+        camera.position.lerp(new THREE.Vector3(2.8, 3.4, 10.8), 0.035);
+        camera.lookAt(car.position.x, 1.0, car.position.z);
+      } else if (elapsed < 7.0) {
+        if (!revealed) {
+          revealed = true;
+          character.visible = true;
+          character.position.copy(revealPosition);
+          character.rotation.y = car.rotation.y + Math.PI;
+          if (walkClip) playClip(walkClip, 0.18, LoopRepeat);
+          else playClip(idleClip, 0.18, LoopRepeat);
         }
-        const t = THREE.MathUtils.clamp((elapsed - 4.2) / 0.8, 0, 1);
-        doors.forEach(({ rotation }, index) => {
-          const original = doorRotations[index];
-          if (original) {
-            rotation.y = THREE.MathUtils.lerp(original.y, original.y + 0.92, t);
-            rotation.z = original.z;
-          }
-        });
-        character.position.lerpVectors(
-          new THREE.Vector3(car.position.x + 0.15, 0.42, car.position.z),
-          new THREE.Vector3(exitStart.x, 0.0, exitStart.z),
-          t,
-        );
-        camera.position.lerp(new THREE.Vector3(-3.2, 3.1, 10.5), t * 0.08);
-        camera.lookAt(car.position.x, 1.05, car.position.z);
-      } else if (elapsed < 6.4) {
-        const t = THREE.MathUtils.clamp((elapsed - 5.0) / 1.4, 0, 1);
-        // The stand/get-up clip articulates the rig while the root clears the
-        // doorway. If the file has no such clip, hold an honest idle pose.
-        character.position.set(exitStart.x + t * 0.28, 0, exitStart.z + t * 0.15);
-        if (!standClip && t > 0.05) playClip(idleClip, 0.2);
-        camera.position.lerp(new THREE.Vector3(-2.8, 3.4, 9.5), 0.035);
+        const t = THREE.MathUtils.clamp((elapsed - 5.1) / 1.9, 0, 1);
+        // Only advance the character if the supplied rig actually has a walk
+        // clip. Without one, hold a grounded idle pose rather than sliding.
+        if (walkClip) {
+          character.position.lerpVectors(revealPosition, walkEnd, t * t * (3 - 2 * t));
+          mixer.update(dt);
+        }
+        camera.position.lerp(new THREE.Vector3(1.8, 4.2, 12.8), 0.025);
         camera.lookAt(character.position.x, 1.0, character.position.z);
-      } else if (elapsed < 8.1) {
-        const t = THREE.MathUtils.clamp((elapsed - 6.4) / 1.7, 0, 1);
-        if (walkClip && activeAction?.getClip() !== walkClip) playClip(walkClip, 0.25);
-        character.position.x = exitStart.x + 0.28 + t * 0.95;
-        character.position.z = exitStart.z + 0.15 + t * 0.3;
-        character.rotation.y = car.rotation.y;
-        camera.position.lerp(new THREE.Vector3(1.8, 4.5, 12.5), 0.025);
-        camera.lookAt(character.position.x, 1.05, character.position.z);
       } else {
-        if (activeAction?.getClip() !== idleClip && idleClip) playClip(idleClip, 0.25);
+        if (walkClip && elapsed >= 7.0) {
+          character.position.copy(walkEnd);
+          if (idleClip && activeAction?.getClip() !== idleClip) playClip(idleClip, 0.25, LoopRepeat);
+        }
         if (!completed) {
           completed = true;
           this.introReady = true;
@@ -300,10 +288,11 @@ export class PublisherIntroScene extends Phaser.Scene {
           if (this.skipHint) this.tweens.add({ targets: this.skipHint, alpha: 0.35, duration: 900, yoyo: true, repeat: -1 });
           this.time.delayedCall(700, () => this.revealBrand());
         }
-        const reveal = THREE.MathUtils.clamp((elapsed - 8.1) / 2.8, 0, 1);
+        mixer.update(dt);
+        const reveal = THREE.MathUtils.clamp((elapsed - 7.0) / 2.8, 0, 1);
         camera.position.x = THREE.MathUtils.lerp(1.8, 4.5, reveal);
-        camera.position.y = THREE.MathUtils.lerp(4.5, 5.3, reveal);
-        camera.position.z = THREE.MathUtils.lerp(12.5, 20, reveal);
+        camera.position.y = THREE.MathUtils.lerp(4.2, 5.3, reveal);
+        camera.position.z = THREE.MathUtils.lerp(12.8, 20, reveal);
         camera.lookAt(1, 1.5, -7);
       }
 
