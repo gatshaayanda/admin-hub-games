@@ -1,6 +1,6 @@
 # Khoi Khoi Hunt — 3D asset sources
 
-The following supplied Grab3D assets identify themselves in their GLB metadata as **CC0-1.0** and were provided by the project owner. They are loaded as external GLB assets; the game keeps procedural fallbacks for the bow and arrow and retains its existing scene if an environment model fails to load.
+The supplied Grab3D models below that were small enough to inspect identify themselves in their GLB metadata as **CC0-1.0**. All files were provided by the project owner. The large rigged porcupine, camel, bear and hamster files exceed Dropbox's 5 MB text-inspection limit, so their embedded licence and animation metadata could not be independently verified here. The porcupine is loaded only as an owner-supplied asset; confirm its source licence before public redistribution. Assets load externally; the game keeps procedural fallbacks for the bow and arrow and retains its existing scene if an environment model fails to load.
 
 | Asset | Use in game | Source / licence |
 |---|---|---|
@@ -14,7 +14,7 @@ The following supplied Grab3D assets identify themselves in their GLB metadata a
 | bow.glb | Hunter's bow | Grab3D, CC0-1.0; owner-supplied |
 | arrow.glb | Nocked and fired arrow | Grab3D, CC0-1.0; owner-supplied |
 | quiver.glb | Hunter's back equipment | Grab3D, CC0-1.0; owner-supplied |
-| crested-porcupine-rigged.glb | Defensive local wildlife; lazy-loaded near its habitat | Grab3D, CC0-1.0; owner-supplied |
+| crested-porcupine-rigged.glb | Defensive local wildlife; lazy-loaded near its habitat | Owner-supplied; source/embedded licence and clips not independently verified (>5 MB) |
 | African Lion (animated GLB, static fallback) | Predator encounter | [Mint African Lion](https://mint.gg/free-3d-models/african-lion), CC0-1.0 |
 
 ## Deliberately not placed as Botswana wild species
