@@ -282,6 +282,8 @@ export default function ImpalaHuntGame() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
     renderer.setSize(host.clientWidth || 900, host.clientHeight || 560);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.setAttribute("aria-label", "Three-dimensional Botswana bushveld with a third-person hunter camera");
@@ -299,6 +301,10 @@ export default function ImpalaHuntGame() {
     const camera = new THREE.PerspectiveCamera(62, (host.clientWidth || 900) / (host.clientHeight || 560), .1, 260);
     const hemisphere = new THREE.HemisphereLight("#e5f0ed", "#746044", 2.1);
     scene.add(hemisphere);
+    // Night remains visibly playable: a soft ambient fill prevents the ground,
+    // wildlife and hunter from disappearing when the day cycle begins at midnight.
+    const nightFill = new THREE.AmbientLight("#aebbd0", 0.48);
+    scene.add(nightFill);
     const sun = new THREE.DirectionalLight("#fff0cf", 2.6);
     sun.position.set(-35, 65, -24); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); scene.add(sun);
     // A compact day cycle and weather loop shift the whole scene's lighting,
@@ -907,6 +913,7 @@ export default function ImpalaHuntGame() {
       const elapsed = now / 1000;
       const sunPhase = (elapsed % dayCycleSeconds) / dayCycleSeconds * Math.PI * 2 - Math.PI / 2;
       const daylight = clamp((Math.sin(sunPhase) + .12) / 1.12, 0, 1);
+      const nightVisibility = .46 + daylight * .54;
       const duskFactor = clamp(1 - Math.abs(Math.sin(sunPhase)) * 2.4, 0, 1);
       const weatherPhase = (elapsed % weatherCycleSeconds) / weatherCycleSeconds;
       const cloudiness = weatherPhase > .36 && weatherPhase < .72 ? .72 : weatherPhase > .72 && weatherPhase < .9 ? .42 : .08;
@@ -914,10 +921,11 @@ export default function ImpalaHuntGame() {
       scene.background.copy(skyDay).lerp(skyDusk, duskFactor * .58).lerp(skyNight, 1 - daylight);
       worldFog.color.copy(fogDay).lerp(skyDusk, duskFactor * .32).lerp(fogNight, 1 - daylight);
       worldFog.near = 42 - cloudiness * 10;
-      worldFog.far = 190 - cloudiness * 72 - (1 - daylight) * 36;
-      hemisphere.intensity = .18 + daylight * 1.92 + cloudiness * .18;
+      worldFog.far = 190 - cloudiness * 48 - (1 - daylight) * 12;
+      hemisphere.intensity = .78 + daylight * 1.55 + cloudiness * .12;
+      nightFill.intensity = .42 + daylight * .12;
       hemisphere.color.setRGB(.28 + daylight * .62, .34 + daylight * .55, .5 + daylight * .42);
-      sun.intensity = .08 + daylight * 2.52 - cloudiness * .72;
+      sun.intensity = .42 + daylight * 2.18 - cloudiness * .42;
       sun.color.set("#fff0cf").lerp(new THREE.Color("#a9bfdc"), 1 - daylight);
       sun.position.set(Math.cos(sunPhase) * 78, Math.sin(sunPhase) * 82, -24);
       sun.position.y = Math.max(-18, sun.position.y);
@@ -1533,24 +1541,24 @@ export default function ImpalaHuntGame() {
       .impala-stage canvas{display:block;width:100%;height:100%;min-height:0}
       .impala-hud{position:absolute;inset:12px 12px auto;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
       .impala-hud span{padding:8px 11px;border-radius:6px;background:#18231ad9;border:1px solid #ffffff45;font-size:10px;font-weight:800;letter-spacing:.08em}.impala-hud button{padding:8px 11px;border-radius:6px;border:1px solid #ffffff70;background:#18231ad9;color:#fff;font-size:10px;font-weight:900;letter-spacing:.08em;pointer-events:auto}.impala-hud button.active{background:#c5ed7a;color:#17251b}.impala-message{position:absolute;top:56px;left:50%;transform:translateX(-50%);max-width:min(520px,calc(100% - 28px));padding:7px 11px;border-radius:6px;background:#18231ad9;border:1px solid #ffffff35;color:#f5f1df;font-size:10px;font-weight:700;text-align:center;pointer-events:none}
-      .impala-track-hint{position:absolute;top:91px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);padding:6px 10px;border-radius:5px;background:#18231ad9;color:#e7edcf;border:1px solid #ffffff35;font-size:9px;font-weight:900;letter-spacing:.08em;text-align:center;pointer-events:none}.impala-controls{position:absolute;left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:end;justify-content:space-between;gap:12px;pointer-events:none}
+      .impala-track-hint{position:absolute;top:91px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);padding:6px 10px;border-radius:5px;background:#18231ad9;color:#e7edcf;border:1px solid #ffffff35;font-size:9px;font-weight:900;letter-spacing:.08em;text-align:center;pointer-events:none}.impala-controls{position:absolute;left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(76px,1fr) minmax(150px,250px) minmax(76px,1fr);align-items:end;justify-items:center;gap:10px;pointer-events:none}
       .impala-stick{flex:0 0 104px;width:104px;height:104px;border:1px solid #ffffff80;border-radius:50%;background:#18231a88;position:relative;touch-action:none;pointer-events:auto;box-shadow:inset 0 0 0 8px #ffffff12}
       .impala-stick:after{content:"";position:absolute;width:48px;height:48px;left:50%;top:50%;transform:translate(calc(-50% + var(--sx,0px)),calc(-50% + var(--sy,0px)));border-radius:50%;background:#d2e7a5;border:2px solid #fff;box-shadow:0 3px 12px #0008}
       .impala-stick-label{position:absolute;inset:auto 0 10px;text-align:center;color:#fff;font-size:8px;font-weight:900;letter-spacing:.1em}
       .impala-aim-stick{flex:0 0 96px;width:96px;height:96px;border:1px solid #ffffff80;border-radius:50%;background:#18231a88;position:relative;touch-action:none;pointer-events:auto;box-shadow:inset 0 0 0 8px #ffffff12}
       .impala-aim-stick:after{content:"";position:absolute;width:44px;height:44px;left:50%;top:50%;transform:translate(calc(-50% + var(--ax,0px)),calc(-50% + var(--ay,0px)));border-radius:50%;background:#e8c17b;border:2px solid #fff;box-shadow:0 3px 12px #0008}
       .impala-aim-label{position:absolute;inset:auto 0 10px;text-align:center;color:#fff;font-size:8px;font-weight:900;letter-spacing:.1em}
-      .impala-actions{display:flex;flex:0 1 34%;max-width:150px;min-width:0;flex-direction:column;align-items:stretch;gap:7px;pointer-events:auto}
-      .impala-actions button{width:100%;min-width:0;min-height:42px;padding:9px 10px;line-height:1.2;white-space:normal;border:1px solid #ffffff90;border-radius:8px;background:#18231add;color:white;font-size:10px;font-weight:900;letter-spacing:.08em;touch-action:none}
+      .impala-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;max-width:250px;min-width:0;align-items:stretch;gap:6px;pointer-events:auto}
+      .impala-actions button{width:100%;min-width:0;min-height:38px;padding:7px 6px;line-height:1.15;white-space:normal;border:1px solid #ffffff90;border-radius:8px;background:#18231af2;color:white;font-size:9px;font-weight:900;letter-spacing:.045em;touch-action:none}
       .impala-actions button.active{background:#c5ed7a;color:#17251b}
-      .impala-flight{display:flex;gap:5px;width:100%}.impala-flight button{flex:1 1 0;min-width:0}
+      .impala-flight{display:contents}.impala-flight button{min-width:0}
       .impala-start{position:absolute;inset:0;display:grid;place-items:center;padding:20px;background:linear-gradient(180deg,#15251b38,#15251bdc)}
       .impala-start-card{width:min(440px,100%);padding:30px;border:1px solid #d4e2b655;border-radius:14px;background:#17251bf2;text-align:center;box-shadow:0 22px 70px #0006}
       .impala-kicker{font-size:10px;letter-spacing:.2em;color:#c2d99a;font-weight:900}
       .impala-start h1{font-size:clamp(32px,7vw,52px);line-height:1;margin:12px 0;letter-spacing:-.05em}
       .impala-start p{color:#e1e6d8;font-size:13px;line-height:1.65}
       .impala-start button{width:100%;min-height:54px;margin-top:14px;border:0;border-radius:8px;background:#c5ed7a;color:#17251b;font-weight:950;letter-spacing:.08em}
-      @media(max-width:600px){.impala-message{top:48px;font-size:9px}.impala-top{padding:9px 12px}.impala-stick{flex-basis:88px;width:88px;height:88px}.impala-aim-stick{flex-basis:88px;width:88px;height:88px}.impala-actions{flex-basis:34%;max-width:126px}.impala-actions button{font-size:9px;min-height:40px;padding:8px}.impala-hud{inset:9px 9px auto}.impala-hud span{font-size:9px;padding:7px 8px}}
+      @media(max-width:600px){.impala-message{top:48px;font-size:9px;max-width:calc(100% - 20px)}.impala-top{padding:9px 12px}.impala-stick{width:76px;height:76px;flex-basis:76px}.impala-aim-stick{width:76px;height:76px;flex-basis:76px}.impala-controls{left:8px;right:8px;grid-template-columns:minmax(70px,1fr) minmax(150px,220px) minmax(70px,1fr);gap:5px}.impala-actions{max-width:220px;gap:5px}.impala-actions button{font-size:8px;min-height:36px;padding:6px 4px}.impala-hud{inset:9px 9px auto}.impala-hud span{font-size:9px;padding:7px 8px}}
     `}</style>
     <header className="impala-top"><div className="impala-brand">KHOI KHOI <span>IMPALA HUNT · BOTSWANA BUSHVELD</span></div><div className="impala-stats">FIELD HUNT · THIRD-PERSON<br/>BOW · ARROW · SPRINT</div></header>
     <section className="impala-stage" aria-label="Three-dimensional Botswana bushveld environment">
