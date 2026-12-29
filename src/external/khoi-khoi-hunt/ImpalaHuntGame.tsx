@@ -506,6 +506,7 @@ export default function ImpalaHuntGame() {
     quiverHolder.rotation.z = Math.PI / 2;
     hunter.add(quiverHolder);
     loadGrab3D(ASSET_URLS.bow, (visual) => {
+      visual.rotation.z = Math.PI / 2;
       fitLongestSide(visual, 1.18);
       bowModelHolder.add(visual);
       bowModelHolder.visible = true;
