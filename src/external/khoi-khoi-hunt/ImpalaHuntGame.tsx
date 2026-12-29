@@ -210,6 +210,8 @@ export default function ImpalaHuntGame() {
     const sun = new THREE.DirectionalLight("#fff0cf", 2.6);
     sun.position.set(-35, 65, -24); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); scene.add(sun);
 
+    const collisionSpheres: Array<{ x: number; z: number; radius: number }> = [];
+    const addCollider = (x: number, z: number, radius: number) => collisionSpheres.push({ x, z, radius });
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshStandardMaterial({ color: "#a58a59", roughness: 1 }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -.08; ground.receiveShadow = true; scene.add(ground);
     const farHillMat = new THREE.MeshStandardMaterial({ color: "#87906a", roughness: 1 });
@@ -230,6 +232,7 @@ export default function ImpalaHuntGame() {
       const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 7), treeMat);
       crown.scale.set(2.8 + random() * 2.5, .8 + random() * .5, 1.8 + random() * 1.5); crown.position.y = 3.5; crown.castShadow = true; tree.add(crown);
       tree.position.set(x, 0, z); scene.add(tree);
+      addCollider(x, z, 1.12);
     }
     const grassMat = new THREE.MeshStandardMaterial({ color: "#77834c", roughness: 1 });
     const grassGeo = new THREE.ConeGeometry(.055, .6, 4);
@@ -292,17 +295,20 @@ export default function ImpalaHuntGame() {
         const tree = index === 0 ? source : source.clone(true);
         tree.position.set(x, 0, z);
         scene.add(tree);
+        addCollider(x, z, 2.05);
       });
     });
     loadGrab3D(ASSET_URLS.crater, (crater) => {
       fitModelHeight(crater, 1.65);
       crater.position.set(-27, 0, -102);
       scene.add(crater);
+      addCollider(-27, -102, 4.1);
     });
     loadGrab3D(ASSET_URLS.duckPond, (pond) => {
       fitModelHeight(pond, 1.55);
       pond.position.set(24, 0, -92);
       scene.add(pond);
+      addCollider(24, -92, 4.6);
     });
     loadGrab3D(ASSET_URLS.puddle, (source) => {
       fitLongestSide(source, 3.05);
@@ -310,6 +316,7 @@ export default function ImpalaHuntGame() {
         const puddle = index === 0 ? source : source.clone(true);
         puddle.position.set(x, 0.015, z);
         scene.add(puddle);
+        addCollider(x, z, 1.25);
       });
     });
     loadGrab3D(ASSET_URLS.clover, (source) => {
@@ -335,7 +342,38 @@ export default function ImpalaHuntGame() {
       fitModelHeight(arch, 5.2);
       arch.position.set(48, 0, -145);
       scene.add(arch);
+      // Keep the arch opening passable; only its two stone supports are solid.
+      addCollider(44.5, -145, 1.7);
+      addCollider(51.5, -145, 1.7);
     });
+    // Three readable exploration pockets beyond the opening grassland:
+    // a thornveld belt, a rocky eastern ridge and a baobab woodland.
+    const outcropMat = new THREE.MeshStandardMaterial({ color: "#77705b", roughness: 1 });
+    const outcropPositions: Array<[number, number, number]> = [
+      [70, -1.0, -52], [76, -1.3, -58], [83, -0.8, -51],
+      [82, -1.1, -166], [90, -1.4, -173], [97, -0.9, -164],
+      [-76, -1.0, -186], [-83, -1.2, -193], [-69, -0.8, -196],
+      [-58, -0.8, -72], [-64, -1.0, -78], [-51, -0.7, -81],
+    ];
+    outcropPositions.forEach(([x, scale, z], index) => {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), outcropMat);
+      rock.scale.set(1.25 + (index % 3) * .35, 1.1 + (index % 2) * .3, 1.15 + (index % 4) * .22);
+      rock.position.set(x, scale + .95, z);
+      rock.rotation.set(index * .13, index * .47, index * .09);
+      rock.castShadow = true; rock.receiveShadow = true; scene.add(rock);
+      addCollider(x, z, 1.65);
+    });
+    // Thorn trees and grassland clearings make the regions legible at a distance.
+    for (let i = 0; i < 26; i++) {
+      const x = 62 + (random() - .5) * 62, z = -34 - random() * 175;
+      const thorn = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.12, .22, 2.25, 6), trunkMat);
+      trunk.position.y = 1.12; trunk.castShadow = true; thorn.add(trunk);
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), treeMat);
+      crown.scale.set(1.7 + random() * .9, .55 + random() * .3, 1.4 + random() * .8);
+      crown.position.y = 2.45; crown.castShadow = true; thorn.add(crown);
+      thorn.position.set(x, 0, z); scene.add(thorn); addCollider(x, z, .92);
+    }
     const porcupine = new THREE.Group();
     porcupine.position.set(-12, 0, -52);
     scene.add(porcupine);
@@ -412,6 +450,7 @@ export default function ImpalaHuntGame() {
     });
     let hunterMixer: any = null;
     let hunterActions: Record<string, any> = {};
+    const archerBones: Array<{ bone: THREE.Bone; rest: THREE.Quaternion; side: "left" | "right"; forearm: boolean }> = [];
     let activeHunterAction = "";
     const loadStatus = { hunter: "loading", impala: "loading" };
     // The hunter is loaded from the owner's public Dropbox GLB link. Keep the
@@ -441,6 +480,14 @@ export default function ImpalaHuntGame() {
         });
         hunter.remove(hunterFallback);
         hunter.add(visual);
+        visual.traverse((object: THREE.Object3D) => {
+          const bone = object as THREE.Bone;
+          if (!bone.isBone) return;
+          const name = bone.name.toLowerCase().replace(/[^a-z]/g, "");
+          const side = /left|mixamorigleft|_l$/.test(name) ? "left" : /right|mixamorigright|_r$/.test(name) ? "right" : null;
+          if (!side || !/(arm|shoulder|forearm|hand)/.test(name)) return;
+          archerBones.push({ bone, rest: bone.quaternion.clone(), side, forearm: /forearm|lowerarm|hand/.test(name) });
+        });
         hunterMixer = new (THREE as any).AnimationMixer(visual);
         const idle = gltf.animations.find((clip: any) => /idle/i.test(clip.name));
         const walk = gltf.animations.find((clip: any) => /walk/i.test(clip.name));
@@ -541,7 +588,8 @@ export default function ImpalaHuntGame() {
       quiverHolder.add(visual);
     });
     hunter.add(bowRig);
-    let drawAmount=0, wasFiring=false;
+    let drawAmount=0, wasFiring=false, shotKick=0;
+    const archerPose = { leftShoulder: new THREE.Euler(-0.92, 0.12, -0.18), rightShoulder: new THREE.Euler(-1.12, -0.2, 0.22) };
     const dustPool: THREE.Mesh[] = [];
     const dustGeometry = new THREE.SphereGeometry(.18, 6, 5);
     for (let i = 0; i < 22; i++) { const puff = new THREE.Mesh(dustGeometry, new THREE.MeshBasicMaterial({ color: "#c6a879", transparent: true, opacity: .25, depthWrite: false })); puff.visible = false; scene.add(puff); dustPool.push(puff); }
@@ -641,7 +689,22 @@ export default function ImpalaHuntGame() {
         vx *= Math.exp(-dt * 7.5); vz *= Math.exp(-dt * 7.5);
         if (Math.hypot(vx, vz) < .035) { vx = 0; vz = 0; }
       }
-      hunter.position.x += vx * dt; hunter.position.z += vz * dt;
+      // Resolve horizontal movement against lightweight circular colliders.
+      // Axis-separated sliding keeps movement responsive instead of snagging on props.
+      const nextX = hunter.position.x + vx * dt;
+      const nextZ = hunter.position.z + vz * dt;
+      const clearAt = (x: number, z: number) => {
+        if (Math.abs(x) > 148 || z > 12 || z < -252) return false;
+        return collisionSpheres.every((obstacle) => {
+          const dx = x - obstacle.x, dz = z - obstacle.z;
+          const minimum = obstacle.radius + .58;
+          return dx * dx + dz * dz >= minimum * minimum;
+        });
+      };
+      if (clearAt(nextX, hunter.position.z)) hunter.position.x = nextX;
+      else vx = 0;
+      if (clearAt(hunter.position.x, nextZ)) hunter.position.z = nextZ;
+      else vz = 0;
       // Vertical flight uses Three.js Y (height); neutral input stabilises a hover.
       flightMotion = updateFlightMotion(flightMotion, input.lift, dt);
       hunter.position.y = flightMotion.height;
@@ -770,19 +833,51 @@ export default function ImpalaHuntGame() {
         if (activeHunterAction === "fly") hunterActions.fly?.setEffectiveTimeScale(1 + Math.sin(now * 0.002) * 0.05);
       }
       hunterMixer?.update(dt);
-      drawAmount=damp(drawAmount,input.fire?1:0,input.fire?13:18,dt); bowRig.rotation.z=aimActive?clamp(input.aimX*-.16,-.18,.18):0; nockedArrow.position.z=-.04+drawAmount*.34; nockedArrowModelHolder.position.z=-.04+drawAmount*.34;
-      bowStringPositions[3]=0; bowStringPositions[4]=0; bowStringPositions[5]=drawAmount*.34; (bowString.geometry.getAttribute('position') as any).needsUpdate=true;
+      drawAmount=damp(drawAmount,input.fire?1:0,input.fire?13:18,dt);
+      shotKick=damp(shotKick,0,11,dt);
+      const aimingWeight = Math.max(drawAmount, aimActive ? .72 : 0);
+      bowRig.rotation.z = aimActive ? clamp(input.aimX * -.16, -.18, .18) : 0;
+      bowRig.rotation.x = -drawAmount * .075 + shotKick * .12;
+      bowRig.position.y = 1.25 + Math.sin(now * .009) * (aimingWeight > .2 ? .008 : 0);
+      nockedArrow.position.z=-.04+drawAmount*.34;
+      nockedArrowModelHolder.position.z=-.04+drawAmount*.34;
+      bowStringPositions[3]=0; bowStringPositions[4]=0; bowStringPositions[5]=drawAmount*.34;
+      (bowString.geometry.getAttribute('position') as any).needsUpdate=true;
+      // Procedural archer animation layered over the locomotion/idle clips:
+      // raise, draw, hold, release recoil, then smoothly return to ready.
+      if (loadStatus.hunter !== "loaded") {
+        const aim = aimingWeight;
+        locomotion.arms[0].rotation.x = damp(locomotion.arms[0].rotation.x, -1.02 * aim, 15, dt);
+        locomotion.arms[1].rotation.x = damp(locomotion.arms[1].rotation.x, -1.18 * aim + shotKick * .3, 15, dt);
+        locomotion.arms[0].rotation.z = damp(locomotion.arms[0].rotation.z, -.22 * aim, 12, dt);
+        locomotion.arms[1].rotation.z = damp(locomotion.arms[1].rotation.z, .2 * aim, 12, dt);
+        locomotion.torso.rotation.x = damp(locomotion.torso.rotation.x, -.09 * aim + shotKick * .08, 10, dt);
+      } else if (archerBones.length) {
+        archerBones.forEach(({ bone, rest, side, forearm }) => {
+          const pose = side === "left" ? archerPose.leftShoulder : archerPose.rightShoulder;
+          const weight = aimingWeight * (forearm ? .62 : 1);
+          const targetPose = new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.x * weight + (side === "right" ? shotKick * .18 : 0), pose.y * weight, pose.z * weight));
+          bone.quaternion.copy(rest).multiply(targetPose);
+        });
+      }
       hunter.rotation.z = clamp(-smoothedSteer * .035, -.045, .045);
       if (boosting) sprintEnergy = Math.max(0, sprintEnergy - dt * 25);
       else sprintEnergy = Math.min(100, sprintEnergy + dt * 11);
-      if(!input.fire&&wasFiring&&now-lastShot>180){lastShot=now;const arrow=new THREE.Group();if(loadedArrowTemplate){arrow.add(loadedArrowTemplate.clone(true));}else{const shaft=new THREE.Mesh(arrowShaft,arrowWood);shaft.rotation.x=Math.PI/2;arrow.add(shaft);const tip=new THREE.Mesh(arrowHead,arrowStone);tip.rotation.x=-Math.PI/2;tip.position.z=-.62;arrow.add(tip);}const horizontal=aimDirection.clone().setY(0).normalize();const pitch=aimActive?clamp(-input.aimY*.34,-.32,.32):0;const shotDirection=horizontal.clone().multiplyScalar(Math.cos(pitch)).add(new THREE.Vector3(0,Math.sin(pitch),0)).normalize();bowRig.getWorldPosition(bowWorldOrigin);const origin=bowWorldOrigin.clone().addScaledVector(horizontal,.08);arrow.position.copy(origin);arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),shotDirection);scene.add(arrow);arrows.push({mesh:arrow,velocity:shotDirection.multiplyScalar(38).add(new THREE.Vector3(vx*.35,0,vz*.35)),age:0});} wasFiring=input.fire;
+      if(!input.fire&&wasFiring&&now-lastShot>180){lastShot=now;shotKick=.85;const arrow=new THREE.Group();if(loadedArrowTemplate){arrow.add(loadedArrowTemplate.clone(true));}else{const shaft=new THREE.Mesh(arrowShaft,arrowWood);shaft.rotation.x=Math.PI/2;arrow.add(shaft);const tip=new THREE.Mesh(arrowHead,arrowStone);tip.rotation.x=-Math.PI/2;tip.position.z=-.62;arrow.add(tip);}const horizontal=aimDirection.clone().setY(0).normalize();const pitch=aimActive?clamp(-input.aimY*.34,-.32,.32):0;const shotDirection=horizontal.clone().multiplyScalar(Math.cos(pitch)).add(new THREE.Vector3(0,Math.sin(pitch),0)).normalize();bowRig.getWorldPosition(bowWorldOrigin);const origin=bowWorldOrigin.clone().addScaledVector(horizontal,.08);arrow.position.copy(origin);arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),shotDirection);scene.add(arrow);arrows.push({mesh:arrow,velocity:shotDirection.multiplyScalar(38).add(new THREE.Vector3(vx*.35,0,vz*.35)),age:0});} wasFiring=input.fire;
       for (let i = arrows.length - 1; i >= 0; i--) {
         const arrow = arrows[i]; arrow.age += dt; arrow.velocity.y -= 8.5 * dt; arrow.mesh.position.addScaledVector(arrow.velocity, dt);
         arrow.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), arrow.velocity.clone().normalize());
         // Sweep the projectile segment against a body-sized impala hit sphere.
         // Segment testing prevents fast arrows tunnelling through the animal.
         const arrowPrevious = arrow.mesh.position.clone().sub(arrow.velocity.clone().multiplyScalar(dt));
-        const hit = herd.find(animal => {
+        const segment = arrow.mesh.position.clone().sub(arrowPrevious);
+        const segmentLengthSq = segment.lengthSq();
+        const segmentHitsSphere = (center: THREE.Vector3, radius: number) => {
+          const t = segmentLengthSq > 0 ? clamp(center.clone().sub(arrowPrevious).dot(segment) / segmentLengthSq, 0, 1) : 0;
+          return arrowPrevious.clone().addScaledVector(segment, t).distanceTo(center) < radius;
+        };
+        const worldBlock = collisionSpheres.some((obstacle) => segmentHitsSphere(new THREE.Vector3(obstacle.x, .9, obstacle.z), obstacle.radius));
+        const hit = worldBlock ? undefined : herd.find(animal => {
           if (animal.userData.hunted) return false;
           const center = animal.position.clone().add(new THREE.Vector3(0, 1.02, 0));
           const segment = arrow.mesh.position.clone().sub(arrowPrevious);
@@ -801,7 +896,9 @@ export default function ImpalaHuntGame() {
           spawnImpact((hit.userData.impactPoint as THREE.Vector3) || hit.position.clone().add(new THREE.Vector3(0, 1.02, 0)));
           scene.remove(arrow.mesh); arrows.splice(i, 1); continue;
         }
-        if (arrow.age > 3 || arrow.mesh.position.y < .08) { scene.remove(arrow.mesh); arrows.splice(i, 1); }
+        if (worldBlock || arrow.age > 3 || arrow.mesh.position.y < .08 || Math.abs(arrow.mesh.position.x) > 150 || arrow.mesh.position.z > 14 || arrow.mesh.position.z < -255) {
+          scene.remove(arrow.mesh); arrows.splice(i, 1);
+        }
       }
       impactParticles.forEach((spark) => {
         if (!spark.visible) return;
