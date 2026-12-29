@@ -6264,3 +6264,12 @@ This is one connected hunting interaction, but it must be implemented in small, 
 - For each Priority 2 stage, report code/build checks separately from owner gameplay QA. A collision test passing in code is not proof that the hit or collapse looks right in the real camera.
 - Protect Hall and unrelated games. Do not alter shared game routing or shell behaviour beyond a strictly necessary, reviewed layout correction.
 - The user-provided mobile screenshot remains the visual reference for the current game HUD and overlay problem.
+
+
+## Khoi Khoi Hunt — owner-approved bow-and-arrow direction (2026-12-29)
+
+The product owner has explicitly changed the weapon direction for the protagonist milestone: **use a bow and arrow, not the previously specified thrown spear**. This instruction supersedes the older Priority 2 spear-only language above for the current Khoi Khoi Hunt development direction. Do not reintroduce spear throwing unless the owner changes the decision again.
+
+The current milestone adds a bow presentation, draw-and-release firing, a right-hand touch aim joystick, and a closer third-person follow/aim camera. Movement heading and weapon aim must remain separate: the left control moves/steers the hunter while the right control determines horizontal aim and elevation. Projectiles must travel along the computed aim vector, not a fixed world direction or an unchanging character-forward vector. Keep the actual rigged Grab3D protagonist and existing gameplay integration; do not replace the character or rewrite the game.
+
+Status: implementation in progress on feat/khoi-khoi-bow-aim-camera-v2; awaiting TypeScript/build verification and owner gameplay QA. No Vercel project is currently linked to this repository, and no successful local build or live gameplay verification has been recorded. A source commit is not proof that the bow sits correctly in the character's hands, that a firing animation looks natural, or that analog aiming/camera behaviour works on a phone. Those visual/runtime checks remain open. Do not mark the milestone accepted until the owner tests it in the actual game.

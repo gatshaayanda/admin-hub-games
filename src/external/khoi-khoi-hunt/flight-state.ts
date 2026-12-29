@@ -10,16 +10,21 @@ export type FlightMotion = {
   height: number;
   verticalVelocity: number;
   state: FlightState;
+  /** Seconds spent in the current one-shot transition animation. */
+  transitionTime?: number;
 };
 
 export const MAX_FLIGHT_HEIGHT = 24;
+export const TAKEOFF_TRANSITION_SECONDS = 0.38;
+export const LANDING_TRANSITION_SECONDS = 0.82;
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
 
 /**
- * Advances the hunter's vertical flight mode. Neutral input damps vertical
- * speed into a stable hover; descending is deliberate and lands at y = 0.
+ * Advances the hunter's vertical flight mode. Takeoff and landing remain
+ * active long enough for their authored one-shot clips to play instead of
+ * disappearing after a single render frame. Neutral input stabilises a hover.
  */
 export function updateFlightMotion(
   current: FlightMotion,
@@ -30,8 +35,9 @@ export function updateFlightMotion(
   const lift = clamp(liftInput, -1, 1);
 
   if (current.state === "landing") {
-    return lift > 0
-      ? { height: 0, verticalVelocity: 18 * dt, state: "takeoff" }
+    const transitionTime = (current.transitionTime ?? 0) + dt;
+    return transitionTime < LANDING_TRANSITION_SECONDS
+      ? { height: 0, verticalVelocity: 0, state: "landing", transitionTime }
       : { height: 0, verticalVelocity: 0, state: "grounded" };
   }
 
@@ -51,7 +57,7 @@ export function updateFlightMotion(
   const previousHeight = Math.max(0, current.height);
   const height = clamp(previousHeight + verticalVelocity * dt, 0, MAX_FLIGHT_HEIGHT);
   if (height === 0 && lift < 0 && previousHeight > 0) {
-    return { height: 0, verticalVelocity: 0, state: "landing" };
+    return { height: 0, verticalVelocity: 0, state: "landing", transitionTime: 0 };
   }
   if (height === 0 && lift <= 0) {
     return { height: 0, verticalVelocity: 0, state: "grounded" };
@@ -60,11 +66,25 @@ export function updateFlightMotion(
     verticalVelocity = 0;
   }
 
-  const state: FlightState = lift > 0
-    ? previousHeight === 0 ? "takeoff" : "ascending"
-    : lift < 0
-      ? "descending"
-      : "hovering";
+  let state: FlightState;
+  if (lift > 0) {
+    const takeoffStillPlaying = current.state === "takeoff"
+      && (current.transitionTime ?? 0) + dt < TAKEOFF_TRANSITION_SECONDS;
+    state = previousHeight === 0 || takeoffStillPlaying ? "takeoff" : "ascending";
+  } else if (lift < 0) {
+    state = "descending";
+  } else {
+    state = "hovering";
+  }
 
-  return { height, verticalVelocity, state };
+  const transitionTime = state === current.state
+    ? (current.transitionTime ?? 0) + dt
+    : 0;
+
+  return {
+    height,
+    verticalVelocity,
+    state,
+    ...(state === "takeoff" ? { transitionTime } : {}),
+  };
 }

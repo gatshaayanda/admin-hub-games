@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { updateFlightMotion, type FlightMotion } from "./flight-state";
+import {
+  LANDING_TRANSITION_SECONDS,
+  TAKEOFF_TRANSITION_SECONDS,
+  updateFlightMotion,
+  type FlightMotion,
+} from "./flight-state";
 
 const grounded: FlightMotion = { height: 0, verticalVelocity: 0, state: "grounded" };
 
@@ -8,11 +13,20 @@ describe("updateFlightMotion", () => {
     expect(updateFlightMotion(grounded, 0, 1 / 60)).toEqual(grounded);
   });
 
-  it("enters takeoff and gains height when upward lift is held", () => {
-    const next = updateFlightMotion(grounded, 1, 1 / 30);
-    expect(next.state).toBe("takeoff");
-    expect(next.height).toBeGreaterThan(0);
-    expect(next.verticalVelocity).toBeGreaterThan(0);
+  it("holds the takeoff state long enough for its animation clip", () => {
+    let motion = updateFlightMotion(grounded, 1, 1 / 60);
+    expect(motion.state).toBe("takeoff");
+    expect(motion.height).toBeGreaterThan(0);
+    for (let frame = 0; frame < 8; frame += 1) {
+      motion = updateFlightMotion(motion, 1, 1 / 60);
+      expect(motion.state).toBe("takeoff");
+    }
+    for (let frame = 0; frame < 30 && motion.state === "takeoff"; frame += 1) {
+      motion = updateFlightMotion(motion, 1, 1 / 60);
+    }
+    expect(motion.state).toBe("ascending");
+    expect(motion.transitionTime ?? 0).toBe(0);
+    expect(TAKEOFF_TRANSITION_SECONDS).toBeGreaterThan(0.3);
   });
 
   it("transitions from ascent to a stable hover when lift is released", () => {
@@ -25,7 +39,7 @@ describe("updateFlightMotion", () => {
     expect(Math.abs(motion.verticalVelocity)).toBeLessThan(0.05);
   });
 
-  it("descends under downward input and lands without negative height", () => {
+  it("descends under downward input and enters a stable landing transition", () => {
     let motion: FlightMotion = { height: 1, verticalVelocity: 0, state: "hovering" };
     for (let frame = 0; frame < 120 && motion.state !== "landing"; frame += 1) {
       motion = updateFlightMotion(motion, -1, 1 / 30);
@@ -33,11 +47,20 @@ describe("updateFlightMotion", () => {
     expect(motion.state).toBe("landing");
     expect(motion.height).toBe(0);
     expect(motion.verticalVelocity).toBe(0);
+    for (let frame = 0; frame < 10; frame += 1) {
+      motion = updateFlightMotion(motion, 0, 1 / 60);
+      expect(motion.state).toBe("landing");
+      expect(motion.height).toBe(0);
+    }
   });
 
-  it("returns to grounded state after the landing transition", () => {
-    const landed: FlightMotion = { height: 0, verticalVelocity: 0, state: "landing" };
-    expect(updateFlightMotion(landed, 0, 1 / 60).state).toBe("grounded");
+  it("returns to grounded only after the landing animation window", () => {
+    let motion: FlightMotion = { height: 0, verticalVelocity: 0, state: "landing", transitionTime: 0 };
+    for (let frame = 0; frame < Math.ceil(LANDING_TRANSITION_SECONDS * 60); frame += 1) {
+      motion = updateFlightMotion(motion, 0, 1 / 60);
+    }
+    expect(motion.state).toBe("grounded");
+    expect(motion.height).toBe(0);
   });
 
   it("clamps the protagonist to the maximum flight height", () => {
