@@ -527,7 +527,7 @@ export default function ImpalaHuntGame() {
     // The rim is shallow and traversable rather than a solid collision wall.
     const waterSurface = new THREE.Mesh(new THREE.CircleGeometry(waterhole.radius, 48), new THREE.MeshStandardMaterial({ color: "#4d817b", roughness: .24, metalness: .08, transparent: true, opacity: .84 }));
     waterSurface.rotation.x = -Math.PI / 2; waterSurface.position.set(waterhole.x, .055, waterhole.z); scene.add(waterSurface);
-    const waterRim = new THREE.Mesh(new THREE.RingGeometry(waterhole.radius + .25, waterhole.shoreRadius, 48), new THREE.MeshStandardMaterial({ color: "#b29a68", roughness: 1, side: (THREE as any).DoubleSide }));
+    const waterRim = new THREE.Mesh(new (THREE as any).RingGeometry(waterhole.radius + .25, waterhole.shoreRadius, 48), new THREE.MeshStandardMaterial({ color: "#b29a68", roughness: 1, side: (THREE as any).DoubleSide }));
     waterRim.rotation.x = -Math.PI / 2; waterRim.position.set(waterhole.x, .012, waterhole.z); scene.add(waterRim);
     const reedMat = new THREE.MeshStandardMaterial({ color: "#7c8750", roughness: 1 });
     for (let i = 0; i < 30; i++) {
@@ -538,7 +538,7 @@ export default function ImpalaHuntGame() {
     }
     const waterRipples: THREE.Mesh[] = [];
     for (let i = 0; i < 3; i++) {
-      const ripple = new THREE.Mesh(new THREE.RingGeometry(.45, .52, 32), new THREE.MeshBasicMaterial({ color: "#c4e0d1", transparent: true, opacity: .42, side: (THREE as any).DoubleSide, depthWrite: false }));
+      const ripple = new THREE.Mesh(new (THREE as any).RingGeometry(.45, .52, 32), new THREE.MeshBasicMaterial({ color: "#c4e0d1", transparent: true, opacity: .42, side: (THREE as any).DoubleSide, depthWrite: false }));
       ripple.rotation.x = -Math.PI / 2; ripple.position.set(waterhole.x + (i - 1) * 1.7, .075 + i * .001, waterhole.z + (i % 2 ? .8 : -.8));
       scene.add(ripple); waterRipples.push(ripple);
     }
