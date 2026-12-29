@@ -159,6 +159,16 @@ export class PublisherIntroScene extends Phaser.Scene {
       object.position.z -= center.z;
       object.position.y -= fitted.min.y;
     };
+    const fitHeight = (object: THREE.Object3D, targetHeight: number) => {
+      const bounds = new THREE.Box3().setFromObject(object);
+      const size = bounds.getSize(new THREE.Vector3());
+      object.scale.multiplyScalar(targetHeight / (size.y || 1));
+      const fitted = new THREE.Box3().setFromObject(object);
+      const center = fitted.getCenter(new THREE.Vector3());
+      object.position.x -= center.x;
+      object.position.z -= center.z;
+      object.position.y -= fitted.min.y;
+    };
     const prepare = (root: THREE.Object3D) => root.traverse((node: any) => {
       const mesh = node as THREE.Mesh;
       if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
@@ -185,7 +195,7 @@ export class PublisherIntroScene extends Phaser.Scene {
 
     // This is the character model the owner explicitly supplied for the publisher intro.
     const character = personAsset.scene;
-    fit(character, 1.55);
+    fitHeight(character, 1.55);
     prepare(character);
     character.rotation.y = 0;
     character.position.set(-1.2, 0, 5.2);
