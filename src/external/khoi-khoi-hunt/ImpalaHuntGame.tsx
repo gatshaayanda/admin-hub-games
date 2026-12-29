@@ -1121,7 +1121,7 @@ export default function ImpalaHuntGame() {
       // Reactions are staggered by animal, while alarmed herd-mates cascade into flight.
       const shotNoise = now - lastShot < 900;
       const movingNoise = actualSpeed > 5.6;
-      const fleeingHerds = new Set(herd.filter((animal) => animal.userData.state === "flee").map((animal) => animal.userData.herdId));
+      const alarmedHerds = new Set(herd.filter((animal) => animal.userData.state === "alarm" || animal.userData.state === "flee").map((animal) => animal.userData.herdId));
       herd.forEach((animal, i) => {
         const data = animal.userData;
         if (data.hunted) {
@@ -1134,7 +1134,7 @@ export default function ImpalaHuntGame() {
         const speedBySpecies: Record<HerdSpecies, number> = { impala: 9.2, zebra: 8.2, wildebeest: 7.1, kudu: 7.8, elephant: 4.1 };
         const detectionBySpecies: Record<HerdSpecies, number> = { impala: 28, zebra: 31, wildebeest: 26, kudu: 24, elephant: 34 };
         const distance = animal.position.distanceTo(hunter.position);
-        const herdAlarm = fleeingHerds.has(data.herdId);
+        const herdAlarm = alarmedHerds.has(data.herdId);
         const noiseRadius = detectionBySpecies[species] + (movingNoise ? 12 : 0);
         const detected = distance < noiseRadius && (distance < detectionBySpecies[species] || movingNoise || shotNoise);
         if ((data.state === "graze" || data.state === "rest") && (detected || herdAlarm)) {
@@ -1147,6 +1147,12 @@ export default function ImpalaHuntGame() {
             const look = hunter.position.clone().sub(animal.position).setY(0);
             animal.rotation.y = damp(animal.rotation.y, Math.atan2(-look.x, -look.z), 5, dt);
           }
+          if (data.stateTimer <= 0) {
+            data.state = "alarm";
+            data.stateTimer = .42 + (i % 3) * .12;
+          }
+        } else if (data.state === "alarm") {
+          data.stateTimer -= dt;
           if (data.stateTimer <= 0) {
             data.state = "flee";
             data.stateTimer = 3.8 + (i % 4) * .55;
@@ -1208,7 +1214,7 @@ export default function ImpalaHuntGame() {
             leg.rotation.x = Math.sin(phase) * stride * .62;
           });
           const grazing = data.state === "graze" ? Math.max(0, Math.sin(now * .0018 + data.phase)) : 0;
-          parts.head.rotation.x = damp(parts.head.rotation.x, grazing * .34 + (data.state === "alert" ? -.12 : 0), 4, dt);
+          parts.head.rotation.x = damp(parts.head.rotation.x, grazing * .34 + (data.state === "alert" || data.state === "alarm" ? -.12 : 0), 4, dt);
           parts.body.position.y = damp(parts.body.position.y, (species === "elephant" ? 1.35 : .98) - (data.state === "rest" ? .08 : 0) + (moving ? Math.abs(Math.sin(now * .012 + data.phase)) * .08 : 0), 5, dt);
         }
         animal.position.y = moving && data.state === "flee" && species !== "elephant"
