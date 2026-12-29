@@ -356,7 +356,7 @@ export default function ImpalaHuntGame() {
       [-58, -0.8, -72], [-64, -1.0, -78], [-51, -0.7, -81],
     ];
     outcropPositions.forEach(([x, scale, z], index) => {
-      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), outcropMat);
+      const rock = new THREE.Mesh(new (THREE as any).DodecahedronGeometry(1, 0), outcropMat);
       rock.scale.set(1.25 + (index % 3) * .35, 1.1 + (index % 2) * .3, 1.15 + (index % 4) * .22);
       rock.position.set(x, scale + .95, z);
       rock.rotation.set(index * .13, index * .47, index * .09);
@@ -450,7 +450,7 @@ export default function ImpalaHuntGame() {
     });
     let hunterMixer: any = null;
     let hunterActions: Record<string, any> = {};
-    const archerBones: Array<{ bone: THREE.Bone; rest: THREE.Quaternion; side: "left" | "right"; forearm: boolean }> = [];
+    const archerBones: Array<{ bone: any; rest: any; side: "left" | "right"; forearm: boolean }> = [];
     let activeHunterAction = "";
     const loadStatus = { hunter: "loading", impala: "loading" };
     // The hunter is loaded from the owner's public Dropbox GLB link. Keep the
@@ -481,7 +481,7 @@ export default function ImpalaHuntGame() {
         hunter.remove(hunterFallback);
         hunter.add(visual);
         visual.traverse((object: THREE.Object3D) => {
-          const bone = object as THREE.Bone;
+          const bone = object as any;
           if (!bone.isBone) return;
           const name = bone.name.toLowerCase().replace(/[^a-z]/g, "");
           const side = /left|mixamorigleft|_l$/.test(name) ? "left" : /right|mixamorigright|_r$/.test(name) ? "right" : null;
@@ -589,7 +589,7 @@ export default function ImpalaHuntGame() {
     });
     hunter.add(bowRig);
     let drawAmount=0, wasFiring=false, shotKick=0;
-    const archerPose = { leftShoulder: new THREE.Euler(-0.92, 0.12, -0.18), rightShoulder: new THREE.Euler(-1.12, -0.2, 0.22) };
+    const archerPose = { leftShoulder: new (THREE as any).Euler(-0.92, 0.12, -0.18), rightShoulder: new (THREE as any).Euler(-1.12, -0.2, 0.22) };
     const dustPool: THREE.Mesh[] = [];
     const dustGeometry = new THREE.SphereGeometry(.18, 6, 5);
     for (let i = 0; i < 22; i++) { const puff = new THREE.Mesh(dustGeometry, new THREE.MeshBasicMaterial({ color: "#c6a879", transparent: true, opacity: .25, depthWrite: false })); puff.visible = false; scene.add(puff); dustPool.push(puff); }
@@ -868,7 +868,7 @@ export default function ImpalaHuntGame() {
         archerBones.forEach(({ bone, rest, side, forearm }) => {
           const pose = side === "left" ? archerPose.leftShoulder : archerPose.rightShoulder;
           const weight = aimingWeight * (forearm ? .62 : 1);
-          const targetPose = new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.x * weight + (side === "right" ? shotKick * .18 : 0), pose.y * weight, pose.z * weight));
+          const targetPose = new (THREE as any).Quaternion().setFromEuler(new (THREE as any).Euler(pose.x * weight + (side === "right" ? shotKick * .18 : 0), pose.y * weight, pose.z * weight));
           bone.quaternion.copy(rest).multiply(targetPose);
         });
       }
