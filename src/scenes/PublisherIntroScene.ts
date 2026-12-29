@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import * as THREE from 'three';
-import { LoopOnce, LoopRepeat } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { adminHubAudio } from '../audio';
 import { renderCatalog } from '../catalog';
@@ -207,15 +206,17 @@ export class PublisherIntroScene extends Phaser.Scene {
 
     const mixer = new THREE.AnimationMixer(character);
     const clips = personAsset.animations;
-    const findClip = (...patterns: RegExp[]) => clips.find((clip) => patterns.some((pattern) => pattern.test(clip.name)));
+    const LOOP_ONCE = 2200;
+    const LOOP_REPEAT = 2201;
+    const findClip = (...patterns: RegExp[]) => clips.find((clip: any) => patterns.some((pattern) => pattern.test(clip.name)));
     const walkClip = findClip(/walk|locomot/i);
     const idleClip = findClip(/idle|stand/i);
     let activeAction: ReturnType<THREE.AnimationMixer['clipAction']> | null = null;
-    const playClip = (clip: (typeof clips)[number] | undefined, fade = 0.22, loop = LoopRepeat) => {
+    const playClip = (clip: (typeof clips)[number] | undefined, fade = 0.22, loop = LOOP_REPEAT) => {
       if (!clip) return;
       const next = mixer.clipAction(clip);
       next.reset();
-      next.setLoop(loop, loop === LoopOnce ? 1 : Infinity);
+      next.setLoop(loop, loop === LOOP_ONCE ? 1 : Infinity);
       next.clampWhenFinished = loop === LoopOnce;
       next.fadeIn(fade).play();
       if (activeAction && activeAction !== next) activeAction.fadeOut(fade);
@@ -263,8 +264,8 @@ export class PublisherIntroScene extends Phaser.Scene {
           character.visible = true;
           character.position.copy(revealPosition);
           character.rotation.y = car.rotation.y + Math.PI;
-          if (walkClip) playClip(walkClip, 0.18, LoopRepeat);
-          else playClip(idleClip, 0.18, LoopRepeat);
+          if (walkClip) playClip(walkClip, 0.18, LOOP_REPEAT);
+          else playClip(idleClip, 0.18, LOOP_REPEAT);
         }
         const t = THREE.MathUtils.clamp((elapsed - 5.1) / 1.9, 0, 1);
         // Only advance the character if the supplied rig actually has a walk
@@ -278,7 +279,7 @@ export class PublisherIntroScene extends Phaser.Scene {
       } else {
         if (walkClip && elapsed >= 7.0) {
           character.position.copy(walkEnd);
-          if (idleClip && activeAction?.getClip() !== idleClip) playClip(idleClip, 0.25, LoopRepeat);
+          if (idleClip && activeAction?.getClip() !== idleClip) playClip(idleClip, 0.25, LOOP_REPEAT);
         }
         if (!completed) {
           completed = true;
