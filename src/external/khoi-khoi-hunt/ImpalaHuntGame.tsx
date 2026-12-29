@@ -1102,7 +1102,18 @@ export default function ImpalaHuntGame() {
       hunter.rotation.x = flightState === "takeoff" || flightState === "ascending" ? -0.13
         : flightState === "descending" ? 0.12 : flightState === "landing" ? 0.2 : 0;
       const actualSpeed = Math.hypot(vx, vz);
-      // Keep the hunter facing the exact heading used by the movement vector.\n      // Deriving yaw from velocity with the opposite sign made left/right look reversed.\n      hunter.rotation.y = yaw;
+      // Face the direction the hunter is actually travelling, not a stale input
+      // heading. This keeps the visible character aligned during turns and while
+      // momentum settles after the stick changes direction.
+      if (actualSpeed > 0.25) {
+        const travelYaw = Math.atan2(-vx, -vz);
+        const yawDelta = Math.atan2(Math.sin(travelYaw - hunter.rotation.y), Math.cos(travelYaw - hunter.rotation.y));
+        hunter.rotation.y += yawDelta * (1 - Math.exp(-dt * 12));
+        yaw = hunter.rotation.y;
+        forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+      } else {
+        hunter.rotation.y = yaw;
+      }
       const moving = actualSpeed > .12;
       const sprinting = boosting && moving;
       const locomotion = hunterFallback.userData.locomotion as { arms: THREE.Group[]; legs: THREE.Group[]; torso: THREE.Mesh };
