@@ -1,6 +1,9 @@
 declare module 'three' {
   export type Object3D = any; export const Object3D: any;
   export type Clock = any; export const Clock: any;
+  export type Box3 = any; export const Box3: any;
+  export type AnimationMixer = any; export const AnimationMixer: any;
+  export const MathUtils: any;
   export type Vector3 = any; export const Vector3: any;
   export type Group = any; export const Group: any;
   export type Mesh = any; export const Mesh: any;
@@ -26,5 +29,6 @@ declare module 'three' {
 declare module 'three/addons/loaders/GLTFLoader.js' {
   export class GLTFLoader {
     load(url: string, onLoad: (gltf: any) => void, onProgress?: (event: any) => void, onError?: (error: any) => void): void;
+    loadAsync(url: string): Promise<any>;
   }
 }
