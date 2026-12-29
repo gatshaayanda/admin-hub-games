@@ -210,13 +210,13 @@ export class PublisherIntroScene extends Phaser.Scene {
     const standClip = findClip(/stand|get.?up|rise|exit/i);
     const walkClip = findClip(/walk|locomot/i);
     const idleClip = findClip(/idle|stand/i);
-    let activeAction: THREE.AnimationAction | null = null;
-    const playClip = (clip: THREE.AnimationClip | undefined, fade = 0.22, loop = THREE.LoopRepeat) => {
+    let activeAction: any = null;
+    const playClip = (clip: any, fade = 0.22, loop = (THREE as any).LoopRepeat) => {
       if (!clip) return;
       const next = mixer.clipAction(clip);
       next.reset();
-      next.setLoop(loop, loop === THREE.LoopOnce ? 1 : Infinity);
-      next.clampWhenFinished = loop === THREE.LoopOnce;
+      next.setLoop(loop, loop === (THREE as any).LoopOnce ? 1 : Infinity);
+      next.clampWhenFinished = loop === (THREE as any).LoopOnce;
       next.fadeIn(fade).play();
       if (activeAction && activeAction !== next) activeAction.fadeOut(fade);
       activeAction = next;
@@ -228,7 +228,7 @@ export class PublisherIntroScene extends Phaser.Scene {
     // Open a real authored door node when the roadster exposes one. We do not
     // invent a replacement door mesh if the source model has none.
     const doors: THREE.Object3D[] = [];
-    car.traverse((node) => {
+    car.traverse((node: THREE.Object3D) => {
       if (/door/i.test(node.name)) doors.push(node);
     });
     const doorRotations = doors.map((door) => ({ door, y: door.rotation.y, z: door.rotation.z }));
@@ -256,7 +256,7 @@ export class PublisherIntroScene extends Phaser.Scene {
         // Brake, settle, and open the door before the character leaves.
         if (!exitStarted) {
           exitStarted = true;
-          playClip(standClip ?? idleClip, 0.18, standClip ? THREE.LoopOnce : THREE.LoopRepeat);
+          playClip(standClip ?? idleClip, 0.18, standClip ? (THREE as any).LoopOnce : (THREE as any).LoopRepeat);
           exitStart.set(car.position.x + 0.15, 0, car.position.z + 0.85);
         }
         const t = THREE.MathUtils.clamp((elapsed - 4.2) / 0.8, 0, 1);
@@ -362,7 +362,7 @@ export class PublisherIntroScene extends Phaser.Scene {
     if (this.leaving) return;
     const veil = this.add.rectangle(width / 2, height / 2, width, height, 0x101a13, 0.62).setDepth(80).setAlpha(0);
     const ruleWidth = Math.min(width * 0.38, 280);
-    const rule = this.add.rectangle(width / 2, height * 0.405, ruleWidth, 2, 0xc7d99a, 0.95).setDepth(81).setScaleX(0);
+    const rule = this.add.rectangle(width / 2, height * 0.405, ruleWidth, 2, 0xc7d99a, 0.95).setDepth(81).setScale(0, 1);
     const titleSize = Math.max(26, Math.min(54, Math.min(width, height) * 0.085));
     const eyebrow = this.add.text(width / 2, height * 0.435, 'AN ADMIN HUB ORIGINAL', {
       fontFamily: 'system-ui, sans-serif', fontSize: '10px', fontStyle: 'bold',

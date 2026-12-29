@@ -9,6 +9,21 @@ type InputState = { steer: number; throttle: number; sprint: boolean; fire: bool
 type TouchOrigin = { x: number; y: number; pointerId: number };
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const damp = (current: number, target: number, rate: number, dt: number) => current + (target - current) * (1 - Math.exp(-rate * dt));
+const ASSET_URLS = {
+  baobab: "https://dl.dropboxusercontent.com/scl/fi/742kq46rq8clx2l0f0f7b/baobab-tree.glb?rlkey=4rvet3ypl108i3g20kochw4ay&dl=0",
+  crater: "https://dl.dropboxusercontent.com/scl/fi/wwj1pzqh2ta0tg64k9pf9/crater.glb?rlkey=4nlpsdctdm3f16u3jo9nmcbyj&dl=0",
+  porcupine: "https://dl.dropboxusercontent.com/scl/fi/yxudb10sntuydbuie0f3u/crested-porcupine-rigged.glb?rlkey=3quzi74wh4gxnib5ok8x3kf8p&dl=0",
+  clover: "https://dl.dropboxusercontent.com/scl/fi/v0z05bg69djy3w44s83e0/clover-patch.glb?rlkey=u8n800vsrtvv1jvgslkk2xybd&dl=0",
+  tumbleweed: "https://dl.dropboxusercontent.com/scl/fi/ffsjzo016v05f42ssukti/tumbleweed.glb?rlkey=8eg7jps7r8rg7fkpa8fo09e77&dl=0",
+  puddle: "https://dl.dropboxusercontent.com/scl/fi/mxuhhrmur19770et9pzqa/puddle.glb?rlkey=a0th2a223xa80esqhfsvkb3wo&dl=0",
+  duckPond: "https://dl.dropboxusercontent.com/scl/fi/ow1lfss3eiwowe39781or/duck-pond.glb?rlkey=k8jtqkodyrpuvukucg8ajv4rf&dl=0",
+  bow: "https://dl.dropboxusercontent.com/scl/fi/orgj0avzoz2u2bu2tr0bg/bow.glb?rlkey=iujprn0ewk4lli5z1qn2ubf8j&dl=0",
+  arrow: "https://dl.dropboxusercontent.com/scl/fi/qfp2wkfr2mwn23geu0bff/arrow.glb?rlkey=zmwut1rpyrtasmqfisid665hv&dl=0",
+  quiver: "https://dl.dropboxusercontent.com/scl/fi/5jzquzz21ywxj97wt43rm/quiver.glb?rlkey=npie8y47r2ibofr5h93avffki&dl=0",
+  rockArch: "https://dl.dropboxusercontent.com/scl/fi/8ubfa70d1klyj0jsyce2l/desert-rock-arch.glb?rlkey=e09aa9hlmz828yvesj9de5xga&dl=0",
+  lionAnimated: "https://mint.gg/api/moving-packs/free/african-lion",
+  lionStatic: "https://mint.gg/free-3d-models/download/african-lion.glb",
+};
 
 function makeHunter() {
   const root = new THREE.Group();
@@ -167,6 +182,7 @@ export default function ImpalaHuntGame() {
   const [stick, setStick] = useState({ x: 0, y: 0 });
   const [aimStick, setAimStick] = useState({ x: 0, y: 0 });
   const [flightStatus, setFlightStatus] = useState("GROUNDED");
+  const [health, setHealth] = useState(100);
 
   useEffect(() => {
     const host = mountRef.current;
@@ -228,9 +244,172 @@ export default function ImpalaHuntGame() {
     hunter.add(hunterFallback);
     hunter.position.set(0, 0, 0);
     scene.add(hunter);
-    const herdFallbacks = [makeImpala(1), makeImpala(2), makeImpala(3), makeImpala(4)];
+    const herdFallbacks = Array.from({ length: 7 }, (_, index) => makeImpala(index + 1));
     const herd = herdFallbacks.map((fallback) => { const animal = new THREE.Group(); animal.add(fallback); return animal; });
     const modelLoader = new GLTFLoader();
+    const prepareGrab3D = (root: THREE.Object3D) => {
+      // The supplied Grab3D exports retain Blender's Z-up authoring orientation.
+      root.rotation.x = -Math.PI / 2;
+      root.updateMatrixWorld(true);
+      root.traverse((object: THREE.Object3D) => {
+        const mesh = object as THREE.Mesh;
+        if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
+      });
+    };
+    const fitModelHeight = (root: THREE.Object3D, height: number) => {
+      root.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(root);
+      const size = bounds.getSize(new THREE.Vector3());
+      root.scale.setScalar(height / (size.y || 1));
+      root.updateMatrixWorld(true);
+      const fitted = new THREE.Box3().setFromObject(root);
+      root.position.y -= fitted.min.y;
+      root.updateMatrixWorld(true);
+    };
+    const fitLongestSide = (root: THREE.Object3D, length: number) => {
+      root.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(root);
+      const size = bounds.getSize(new THREE.Vector3());
+      root.scale.setScalar(length / Math.max(size.x, size.y, size.z, 0.001));
+      root.updateMatrixWorld(true);
+      const fitted = new THREE.Box3().setFromObject(root);
+      root.position.y -= fitted.min.y;
+      root.updateMatrixWorld(true);
+    };
+    const loadGrab3D = (url: string, onReady: (root: THREE.Group, animations: any[]) => void) => {
+      modelLoader.load(url, (gltf) => {
+        const root = gltf.scene as THREE.Group;
+        prepareGrab3D(root);
+        onReady(root, gltf.animations || []);
+      }, undefined, () => {
+        // The locally rendered scene remains playable if a remote asset cannot load.
+      });
+    };
+    const tumbleweeds: THREE.Object3D[] = [];
+    loadGrab3D(ASSET_URLS.baobab, (source) => {
+      fitModelHeight(source, 6.1);
+      [[-20, -48], [31, -78], [-42, -132]].forEach(([x, z], index) => {
+        const tree = index === 0 ? source : source.clone(true);
+        tree.position.set(x, 0, z);
+        scene.add(tree);
+      });
+    });
+    loadGrab3D(ASSET_URLS.crater, (crater) => {
+      fitModelHeight(crater, 1.65);
+      crater.position.set(-27, 0, -102);
+      scene.add(crater);
+    });
+    loadGrab3D(ASSET_URLS.duckPond, (pond) => {
+      fitModelHeight(pond, 1.55);
+      pond.position.set(24, 0, -92);
+      scene.add(pond);
+    });
+    loadGrab3D(ASSET_URLS.puddle, (source) => {
+      fitLongestSide(source, 3.05);
+      [[4, -24], [-15, -58]].forEach(([x, z], index) => {
+        const puddle = index === 0 ? source : source.clone(true);
+        puddle.position.set(x, 0.015, z);
+        scene.add(puddle);
+      });
+    });
+    loadGrab3D(ASSET_URLS.clover, (source) => {
+      fitLongestSide(source, 0.42);
+      for (let i = 0; i < 12; i += 1) {
+        const patch = i === 0 ? source : source.clone(true);
+        patch.position.set((random() - 0.5) * 46, 0.015, -18 - random() * 88);
+        patch.rotation.y = random() * Math.PI * 2;
+        scene.add(patch);
+      }
+    });
+    loadGrab3D(ASSET_URLS.tumbleweed, (source) => {
+      fitModelHeight(source, 0.75);
+      for (let i = 0; i < 3; i += 1) {
+        const plant = i === 0 ? source : source.clone(true);
+        plant.position.set((random() - 0.5) * 70, 0.02, -28 - random() * 100);
+        plant.rotation.y = random() * Math.PI * 2;
+        scene.add(plant);
+        tumbleweeds.push(plant);
+      }
+    });
+    loadGrab3D(ASSET_URLS.rockArch, (arch) => {
+      fitModelHeight(arch, 5.2);
+      arch.position.set(48, 0, -145);
+      scene.add(arch);
+    });
+    const porcupine = new THREE.Group();
+    porcupine.position.set(-12, 0, -52);
+    scene.add(porcupine);
+    let porcupineMixer: any = null;
+    let porcupineActions: Record<string, any> = {};
+    let activePorcupineAction = "";
+    let porcupineLoaded = false;
+    const loadPorcupine = () => {
+      if (porcupineLoaded) return;
+      porcupineLoaded = true;
+      loadGrab3D(ASSET_URLS.porcupine, (visual, animations) => {
+        fitModelHeight(visual, 0.72);
+        porcupine.add(visual);
+        if (animations.length) {
+          porcupineMixer = new (THREE as any).AnimationMixer(visual);
+          const idle = animations.find((clip: any) => /idle|rest/i.test(clip.name));
+          const walk = animations.find((clip: any) => /walk|move/i.test(clip.name));
+          const run = animations.find((clip: any) => /run|retreat/i.test(clip.name));
+          const defend = animations.find((clip: any) => /defend|threat|alert|quill/i.test(clip.name));
+          if (idle) porcupineActions.idle = porcupineMixer.clipAction(idle);
+          if (walk) porcupineActions.walk = porcupineMixer.clipAction(walk);
+          if (run) porcupineActions.run = porcupineMixer.clipAction(run);
+          if (defend) porcupineActions.defend = porcupineMixer.clipAction(defend);
+          const action = porcupineActions.idle || porcupineActions.walk || porcupineMixer.clipAction(animations[0]);
+          if (action) { action.play(); activePorcupineAction = action === porcupineActions.idle ? "idle" : "walk"; }
+        }
+      });
+    };
+    const lion = new THREE.Group();
+    lion.position.set(-25, 0, -86);
+    scene.add(lion);
+    let lionMixer: any = null;
+    let lionActions: Record<string, any> = {};
+    let activeLionAction = "";
+    let lionAttackCooldown = 0;
+    let playerHealth = 100;
+    let lionMode: "patrol" | "chase" | "attack" | "watch" = "patrol";
+    let lionLoaded = false;
+    const mountLion = (gltf: any) => {
+      const visual = gltf.scene as THREE.Group;
+      const bounds = new (THREE as any).Box3().setFromObject(visual);
+      const dimensions = bounds.getSize(new THREE.Vector3());
+      const scale = 1.28 / (dimensions.y || 1.56);
+      visual.scale.setScalar(scale);
+      visual.position.y = -bounds.min.y * scale;
+      visual.traverse((object: THREE.Object3D) => {
+        const mesh = object as THREE.Mesh;
+        if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
+      });
+      lion.add(visual);
+      lionLoaded = true;
+      if (gltf.animations?.length) {
+        lionMixer = new (THREE as any).AnimationMixer(visual);
+        const find = (pattern: RegExp) => gltf.animations.find((clip: any) => pattern.test(clip.name));
+        const idle = find(/idle|rest/i);
+        const walk = find(/walk|stalk/i);
+        const run = find(/run|trot/i);
+        const attack = find(/attack|bite|pounce/i);
+        if (idle) lionActions.idle = lionMixer.clipAction(idle);
+        if (walk) lionActions.walk = lionMixer.clipAction(walk);
+        if (run) lionActions.run = lionMixer.clipAction(run);
+        if (attack) {
+          lionActions.attack = lionMixer.clipAction(attack);
+          lionActions.attack.setLoop((THREE as any).LoopOnce, 1);
+          lionActions.attack.clampWhenFinished = true;
+        }
+        if (lionActions.idle) { lionActions.idle.play(); activeLionAction = "idle"; }
+      }
+    };
+    modelLoader.load(ASSET_URLS.lionAnimated, mountLion, undefined, () => {
+      modelLoader.load(ASSET_URLS.lionStatic, mountLion, undefined, () => {
+        lionMode = "patrol";
+      });
+    });
     let hunterMixer: any = null;
     let hunterActions: Record<string, any> = {};
     let activeHunterAction = "";
@@ -312,7 +491,7 @@ export default function ImpalaHuntGame() {
       undefined,
       () => { loadStatus.impala = "fallback"; },
     );
-    herd.forEach((animal, i) => { animal.position.set(8 + (i % 2) * 4, 0, -38 - Math.floor(i / 2) * 7); animal.rotation.y = Math.PI + (i - 1) * .12; animal.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true; }); scene.add(animal); });
+    herd.forEach((animal, i) => { animal.position.set(8 + (i % 3) * 4.2, 0, -36 - Math.floor(i / 3) * 8.5); animal.rotation.y = Math.PI + (i - 1) * .12; animal.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true; }); scene.add(animal); });
 
     const arrows: Array<{ mesh: THREE.Group; velocity: THREE.Vector3; age: number }> = [];
     const arrowShaft = new THREE.CylinderGeometry(.012, .016, 1.05, 7);
@@ -320,18 +499,109 @@ export default function ImpalaHuntGame() {
     const arrowHead = new THREE.ConeGeometry(.045, .2, 6);
     const arrowStone = new THREE.MeshStandardMaterial({ color: "#c2c4b8", roughness: .95 });
     const bowRig = new THREE.Group(); bowRig.position.set(.38, 1.25, -.48);
+    const proceduralBow = new THREE.Group();
+    const bowModelHolder = new THREE.Group();
+    bowModelHolder.visible = false;
+    bowRig.add(bowModelHolder);
     const bowCurve = new (THREE as any).CatmullRomCurve3([new THREE.Vector3(0,-.48,0),new THREE.Vector3(.17,-.31,0),new THREE.Vector3(.22,0,0),new THREE.Vector3(.17,.31,0),new THREE.Vector3(0,.48,0)]);
-    const bow = new THREE.Mesh(new (THREE as any).TubeGeometry(bowCurve,24,.035,8,false),new THREE.MeshStandardMaterial({color:"#684326",roughness:.82})); bow.castShadow=true; bowRig.add(bow);
+    const bow = new THREE.Mesh(new (THREE as any).TubeGeometry(bowCurve,24,.035,8,false),new THREE.MeshStandardMaterial({color:"#684326",roughness:.82})); bow.castShadow=true; proceduralBow.add(bow);
     const bowStringPositions = new Float32Array([0,-.48,0, 0,0,0, 0,.48,0]);
     const bowStringGeometry = new (THREE as any).BufferGeometry();
     bowStringGeometry.setAttribute("position",new (THREE as any).BufferAttribute(bowStringPositions,3));
     const bowString = new (THREE as any).Line(bowStringGeometry,new (THREE as any).LineBasicMaterial({color:"#e3d8b9"})); bowRig.add(bowString);
     const nockedArrow = new THREE.Group(); const nockShaft = new THREE.Mesh(arrowShaft,arrowWood); nockShaft.rotation.x=Math.PI/2; nockedArrow.add(nockShaft);
-    const nockTip = new THREE.Mesh(arrowHead,arrowStone); nockTip.rotation.x=-Math.PI/2; nockTip.position.z=-.62; nockedArrow.add(nockTip); bowRig.add(nockedArrow); hunter.add(bowRig);
+    const nockTip = new THREE.Mesh(arrowHead,arrowStone); nockTip.rotation.x=-Math.PI/2; nockTip.position.z=-.62; nockedArrow.add(nockTip); proceduralBow.add(nockedArrow);
+    bowRig.add(proceduralBow);
+    const nockedArrowModelHolder = new THREE.Group();
+    nockedArrowModelHolder.visible = false;
+    bowRig.add(nockedArrowModelHolder);
+    let loadedArrowTemplate: THREE.Object3D | null = null;
+    const quiverHolder = new THREE.Group();
+    quiverHolder.position.set(-.24, 1.02, .26);
+    quiverHolder.rotation.z = Math.PI / 2;
+    hunter.add(quiverHolder);
+    loadGrab3D(ASSET_URLS.bow, (visual) => {
+      visual.rotation.z = Math.PI / 2;
+      fitLongestSide(visual, 1.18);
+      visual.position.y -= 0.59;
+      bowModelHolder.add(visual);
+      bowModelHolder.visible = true;
+      proceduralBow.visible = false;
+    });
+    loadGrab3D(ASSET_URLS.arrow, (visual) => {
+      fitLongestSide(visual, 0.78);
+      visual.rotation.y = Math.PI / 2;
+      loadedArrowTemplate = visual;
+      nockedArrowModelHolder.add(visual.clone(true));
+      nockedArrowModelHolder.visible = true;
+      nockedArrow.visible = false;
+    });
+    loadGrab3D(ASSET_URLS.quiver, (visual) => {
+      fitLongestSide(visual, 0.72);
+      quiverHolder.add(visual);
+    });
+    hunter.add(bowRig);
     let drawAmount=0, wasFiring=false;
     const dustPool: THREE.Mesh[] = [];
     const dustGeometry = new THREE.SphereGeometry(.18, 6, 5);
     for (let i = 0; i < 22; i++) { const puff = new THREE.Mesh(dustGeometry, new THREE.MeshBasicMaterial({ color: "#c6a879", transparent: true, opacity: .25, depthWrite: false })); puff.visible = false; scene.add(puff); dustPool.push(puff); }
+    const impactParticles: THREE.Mesh[] = [];
+    const impactGeometry = new (THREE as any).OctahedronGeometry(0.055, 0);
+    for (let i = 0; i < 18; i += 1) {
+      const spark = new THREE.Mesh(impactGeometry, new THREE.MeshBasicMaterial({ color: i % 2 ? "#f0d18b" : "#d9e8c5", transparent: true, opacity: 0.9, depthWrite: false, blending: (THREE as any).AdditiveBlending }));
+      spark.visible = false;
+      spark.userData.life = 0;
+      scene.add(spark);
+      impactParticles.push(spark);
+    }
+    const spawnImpact = (point: THREE.Vector3) => {
+      for (let i = 0; i < 9; i += 1) {
+        const spark = impactParticles.find((particle) => !particle.visible);
+        if (!spark) break;
+        spark.visible = true;
+        spark.position.copy(point);
+        spark.userData.life = 0.34 + Math.random() * 0.16;
+        spark.userData.velocity = new THREE.Vector3((Math.random() - 0.5) * 4, 1.2 + Math.random() * 2.5, (Math.random() - 0.5) * 4);
+        spark.scale.setScalar(0.7 + Math.random() * 0.8);
+      }
+    };
+    const aura = new THREE.Group();
+    hunter.add(aura);
+    const auraRings = [0.62, 1.12, 1.62].map((height, index) => {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(index === 1 ? 0.78 : 0.58, 0.025, 6, 40),
+        new THREE.MeshBasicMaterial({ color: index === 1 ? "#d7f4dc" : "#83e5d0", transparent: true, opacity: 0, depthWrite: false, blending: (THREE as any).AdditiveBlending }),
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = height;
+      aura.add(ring);
+      return ring;
+    });
+    const auraShell = new THREE.Mesh(
+      new THREE.SphereGeometry(0.72, 12, 16),
+      new THREE.MeshBasicMaterial({ color: "#9beed7", transparent: true, opacity: 0, wireframe: true, depthWrite: false, blending: (THREE as any).AdditiveBlending }),
+    );
+    auraShell.scale.set(0.78, 1.5, 0.78);
+    aura.add(auraShell);
+    const auraParticles: THREE.Mesh[] = [];
+    const auraParticleGeometry = new (THREE as any).OctahedronGeometry(0.055, 0);
+    for (let i = 0; i < 28; i += 1) {
+      const mote = new THREE.Mesh(auraParticleGeometry, new THREE.MeshBasicMaterial({ color: "#b7f7e8", transparent: true, opacity: 0, depthWrite: false, blending: (THREE as any).AdditiveBlending }));
+      mote.visible = false;
+      mote.userData.life = 0;
+      aura.add(mote);
+      auraParticles.push(mote);
+    }
+    const flightBurst = new THREE.Mesh(
+      new THREE.TorusGeometry(0.72, 0.055, 7, 42),
+      new THREE.MeshBasicMaterial({ color: "#e9f2d4", transparent: true, opacity: 0, depthWrite: false, blending: (THREE as any).AdditiveBlending }),
+    );
+    flightBurst.rotation.x = Math.PI / 2;
+    flightBurst.visible = false;
+    scene.add(flightBurst);
+    let burstLife = 0;
+    let auraClock = 0;
+    let previousFlightState = "grounded";
     let dustClock = 0, lastShot = -10;
     let gaitPhase = 0;
     let yaw = 0, moveYaw = 0, throttle = 0, vx = 0, vz = 0, sprintEnergy = 100, last = performance.now(), raf = 0, uiTimer = 0;
@@ -375,6 +645,73 @@ export default function ImpalaHuntGame() {
       // Vertical flight uses Three.js Y (height); neutral input stabilises a hover.
       flightMotion = updateFlightMotion(flightMotion, input.lift, dt);
       hunter.position.y = flightMotion.height;
+      const flightState = flightMotion.state;
+      if (flightState !== previousFlightState) {
+        if (flightState === "takeoff" || flightState === "landing") {
+          flightBurst.position.set(hunter.position.x, 0.09, hunter.position.z);
+          flightBurst.visible = true;
+          flightBurst.scale.setScalar(0.38);
+          burstLife = 0.52;
+          dustClock = 0;
+          for (let i = 0; i < 9; i += 1) {
+            const puff = dustPool.find((particle) => !particle.visible);
+            if (!puff) break;
+            const angle = (i / 9) * Math.PI * 2;
+            puff.visible = true;
+            puff.position.set(hunter.position.x + Math.cos(angle) * 0.8, 0.1, hunter.position.z + Math.sin(angle) * 0.8);
+            puff.userData.life = 0.58;
+            puff.scale.setScalar(0.65 + Math.random() * 0.35);
+          }
+        }
+        previousFlightState = flightState;
+      }
+      const auraIntensity = flightState === "takeoff" ? 0.95
+        : flightState === "ascending" ? 0.82
+        : flightState === "hovering" ? 0.56
+        : flightState === "descending" ? 0.72
+        : flightState === "landing" ? 0.22 : 0;
+      aura.visible = auraIntensity > 0.01;
+      auraShell.material.opacity = auraIntensity * 0.16;
+      auraShell.rotation.y += dt * 0.38;
+      auraRings.forEach((ring, index) => {
+        ring.rotation.y += dt * (index % 2 ? -1.9 : 1.45);
+        ring.material.opacity = auraIntensity * (index === 1 ? 0.62 : 0.4);
+        const pulse = 1 + Math.sin(now * 0.006 + index * 1.7) * 0.07;
+        ring.scale.setScalar(pulse * (flightState === "takeoff" ? 1.12 : 1));
+      });
+      if (auraIntensity > 0.05) {
+        auraClock += dt;
+        if (auraClock > 0.045) {
+          auraClock = 0;
+          const mote = auraParticles.find((particle) => !particle.visible);
+          if (mote) {
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 0.35 + Math.random() * 0.62;
+            mote.visible = true;
+            mote.position.set(Math.cos(angle) * radius, 0.22 + Math.random() * 1.55, Math.sin(angle) * radius);
+            mote.userData.life = 0.5 + Math.random() * 0.4;
+            mote.userData.velocity = new THREE.Vector3(Math.cos(angle) * 0.18, 1.0 + Math.random() * 1.4, Math.sin(angle) * 0.18);
+          }
+        }
+      }
+      auraParticles.forEach((mote) => {
+        if (!mote.visible) return;
+        const life = (mote.userData.life as number) - dt;
+        mote.userData.life = life;
+        mote.position.addScaledVector(mote.userData.velocity as THREE.Vector3, dt);
+        mote.scale.multiplyScalar(1 + dt * 0.6);
+        (mote.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / 0.9) * auraIntensity * 0.75;
+        if (life <= 0 || auraIntensity <= 0.01) mote.visible = false;
+      });
+      if (burstLife > 0) {
+        burstLife = Math.max(0, burstLife - dt);
+        const progress = 1 - burstLife / 0.52;
+        flightBurst.scale.setScalar(0.38 + progress * 2.1);
+        (flightBurst.material as THREE.MeshBasicMaterial).opacity = (burstLife / 0.52) * 0.7;
+        if (burstLife <= 0) flightBurst.visible = false;
+      }
+      hunter.rotation.x = flightState === "takeoff" || flightState === "ascending" ? -0.13
+        : flightState === "descending" ? 0.12 : flightState === "landing" ? 0.2 : 0;
       const actualSpeed = Math.hypot(vx, vz);
       // Keep the hunter facing the exact heading used by the movement vector.\n      // Deriving yaw from velocity with the opposite sign made left/right look reversed.\n      hunter.rotation.y = yaw;
       const moving = actualSpeed > .12;
@@ -384,11 +721,13 @@ export default function ImpalaHuntGame() {
       if (loadStatus.hunter !== "loaded") {
         const airborne = flightMotion.state === "ascending" || flightMotion.state === "hovering" || flightMotion.state === "descending" || flightMotion.state === "takeoff";
         if (airborne) {
-          locomotion.arms[0].rotation.x = -.62;
-          locomotion.arms[1].rotation.x = -.62;
-          locomotion.legs[0].rotation.x = .22;
-          locomotion.legs[1].rotation.x = -.22;
-          locomotion.torso.rotation.x = -.12;
+          const hoverSway = Math.sin(now * 0.0035) * 0.045;
+          locomotion.arms[0].rotation.x = flightMotion.state === "descending" ? -0.38 : -0.72 + hoverSway;
+          locomotion.arms[1].rotation.x = flightMotion.state === "descending" ? -0.38 : -0.72 - hoverSway;
+          locomotion.legs[0].rotation.x = flightMotion.state === "descending" ? 0.5 : 0.22 + hoverSway;
+          locomotion.legs[1].rotation.x = flightMotion.state === "descending" ? 0.5 : -0.22 - hoverSway;
+          locomotion.torso.position.y = 1.13 + Math.sin(now * 0.004) * 0.025;
+          locomotion.torso.rotation.x = flightMotion.state === "ascending" ? -0.2 : flightMotion.state === "descending" ? 0.12 : -0.08;
         } else if (flightMotion.state === "landing") {
           // Absorb the landing with a brief forward brace and bent-leg pose.
           locomotion.arms[0].rotation.x = -.28;
@@ -428,14 +767,15 @@ export default function ImpalaHuntGame() {
         // walk/run clip kept stepping after deceleration and looked like skating.
         if (activeHunterAction === "run") hunterActions.run?.setEffectiveTimeScale(clamp(actualSpeed / 6.8, .68, 1.28));
         if (activeHunterAction === "walk") hunterActions.walk?.setEffectiveTimeScale(clamp(actualSpeed / 4.6, .55, 1.3));
+        if (activeHunterAction === "fly") hunterActions.fly?.setEffectiveTimeScale(1 + Math.sin(now * 0.002) * 0.05);
       }
       hunterMixer?.update(dt);
-      drawAmount=damp(drawAmount,input.fire?1:0,input.fire?13:18,dt); bowRig.rotation.z=aimActive?clamp(input.aimX*-.16,-.18,.18):0; nockedArrow.position.z=-.04+drawAmount*.34;
+      drawAmount=damp(drawAmount,input.fire?1:0,input.fire?13:18,dt); bowRig.rotation.z=aimActive?clamp(input.aimX*-.16,-.18,.18):0; nockedArrow.position.z=-.04+drawAmount*.34; nockedArrowModelHolder.position.z=-.04+drawAmount*.34;
       bowStringPositions[3]=0; bowStringPositions[4]=0; bowStringPositions[5]=drawAmount*.34; (bowString.geometry.getAttribute('position') as any).needsUpdate=true;
       hunter.rotation.z = clamp(-smoothedSteer * .035, -.045, .045);
       if (boosting) sprintEnergy = Math.max(0, sprintEnergy - dt * 25);
       else sprintEnergy = Math.min(100, sprintEnergy + dt * 11);
-      if(!input.fire&&wasFiring&&now-lastShot>180){lastShot=now;const arrow=new THREE.Group();const shaft=new THREE.Mesh(arrowShaft,arrowWood);shaft.rotation.x=Math.PI/2;arrow.add(shaft);const tip=new THREE.Mesh(arrowHead,arrowStone);tip.rotation.x=-Math.PI/2;tip.position.z=-.62;arrow.add(tip);const horizontal=aimDirection.clone().setY(0).normalize();const pitch=aimActive?clamp(-input.aimY*.34,-.32,.32):0;const shotDirection=horizontal.clone().multiplyScalar(Math.cos(pitch)).add(new THREE.Vector3(0,Math.sin(pitch),0)).normalize();bowRig.getWorldPosition(bowWorldOrigin);const origin=bowWorldOrigin.clone().addScaledVector(horizontal,.08);arrow.position.copy(origin);arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),shotDirection);scene.add(arrow);arrows.push({mesh:arrow,velocity:shotDirection.multiplyScalar(38).add(new THREE.Vector3(vx*.35,0,vz*.35)),age:0});} wasFiring=input.fire;
+      if(!input.fire&&wasFiring&&now-lastShot>180){lastShot=now;const arrow=new THREE.Group();if(loadedArrowTemplate){arrow.add(loadedArrowTemplate.clone(true));}else{const shaft=new THREE.Mesh(arrowShaft,arrowWood);shaft.rotation.x=Math.PI/2;arrow.add(shaft);const tip=new THREE.Mesh(arrowHead,arrowStone);tip.rotation.x=-Math.PI/2;tip.position.z=-.62;arrow.add(tip);}const horizontal=aimDirection.clone().setY(0).normalize();const pitch=aimActive?clamp(-input.aimY*.34,-.32,.32):0;const shotDirection=horizontal.clone().multiplyScalar(Math.cos(pitch)).add(new THREE.Vector3(0,Math.sin(pitch),0)).normalize();bowRig.getWorldPosition(bowWorldOrigin);const origin=bowWorldOrigin.clone().addScaledVector(horizontal,.08);arrow.position.copy(origin);arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),shotDirection);scene.add(arrow);arrows.push({mesh:arrow,velocity:shotDirection.multiplyScalar(38).add(new THREE.Vector3(vx*.35,0,vz*.35)),age:0});} wasFiring=input.fire;
       for (let i = arrows.length - 1; i >= 0; i--) {
         const arrow = arrows[i]; arrow.age += dt; arrow.velocity.y -= 8.5 * dt; arrow.mesh.position.addScaledVector(arrow.velocity, dt);
         arrow.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), arrow.velocity.clone().normalize());
@@ -449,17 +789,93 @@ export default function ImpalaHuntGame() {
           const lengthSq = segment.lengthSq();
           const t = lengthSq > 0 ? clamp(center.clone().sub(arrowPrevious).dot(segment) / lengthSq, 0, 1) : 0;
           const closest = arrowPrevious.clone().addScaledVector(segment, t);
-          return closest.distanceTo(center) < 0.82;
+          const intersects = closest.distanceTo(center) < 0.82;
+          if (intersects) (animal.userData as any).impactPoint = closest;
+          return intersects;
         });
         if (hit) {
           hit.userData.hunted = true;
           hit.userData.fallStart = now;
           hit.userData.fallRotation = hit.rotation.z;
           hit.userData.fallPosition = hit.position.y;
+          spawnImpact((hit.userData.impactPoint as THREE.Vector3) || hit.position.clone().add(new THREE.Vector3(0, 1.02, 0)));
           scene.remove(arrow.mesh); arrows.splice(i, 1); continue;
         }
         if (arrow.age > 3 || arrow.mesh.position.y < .08) { scene.remove(arrow.mesh); arrows.splice(i, 1); }
       }
+      impactParticles.forEach((spark) => {
+        if (!spark.visible) return;
+        const life = (spark.userData.life as number) - dt;
+        spark.userData.life = life;
+        spark.position.addScaledVector(spark.userData.velocity as THREE.Vector3, dt);
+        (spark.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / 0.5);
+        if (life <= 0) spark.visible = false;
+      });
+      tumbleweeds.forEach((plant, index) => {
+        plant.rotation.z += dt * (0.42 + index * 0.08);
+        plant.position.x += Math.sin(now * 0.00045 + index) * dt * 0.18;
+      });
+      porcupineMixer?.update(dt);
+      const porcupineDistance = porcupine.position.distanceTo(hunter.position);
+      if (porcupineDistance < 42) loadPorcupine();
+      const porcupineThreatened = porcupineDistance < 5.5 && flightMotion.height < 1.2;
+      if (porcupineThreatened) {
+        const retreat = porcupine.position.clone().sub(hunter.position).setY(0).normalize();
+        porcupine.position.addScaledVector(retreat, dt * 2.2);
+        porcupine.rotation.y = Math.atan2(-retreat.x, -retreat.z);
+      }
+      const desiredPorcupineAction = porcupineThreatened
+        ? porcupineActions.defend ? "defend" : porcupineActions.run ? "run" : porcupineActions.walk ? "walk" : "idle"
+        : "idle";
+      if (desiredPorcupineAction !== activePorcupineAction && porcupineActions[desiredPorcupineAction]) {
+        porcupineActions[desiredPorcupineAction].reset().fadeIn(0.2).play();
+        porcupineActions[activePorcupineAction]?.fadeOut(0.2);
+        activePorcupineAction = desiredPorcupineAction;
+      }
+      lionAttackCooldown = Math.max(0, lionAttackCooldown - dt);
+      const lionToHunter = hunter.position.clone().sub(lion.position).setY(0);
+      const lionDistance = lionToHunter.length();
+      const playerEscapedVertically = flightMotion.height > 3.1;
+      let desiredLionAction = "idle";
+      if (lionLoaded && lionDistance < 24 && !playerEscapedVertically) {
+        lionMode = lionDistance < 1.85 ? "attack" : "chase";
+        const direction = lionToHunter.normalize();
+        lion.rotation.y = Math.atan2(-direction.x, -direction.z);
+        if (lionMode === "chase") {
+          lion.position.addScaledVector(direction, dt * (lionDistance < 8 ? 4.2 : 3.0));
+          desiredLionAction = lionActions.run ? "run" : lionActions.walk ? "walk" : "idle";
+        } else if (lionAttackCooldown <= 0) {
+          playerHealth = Math.max(0, playerHealth - 14);
+          lionAttackCooldown = 1.25;
+          desiredLionAction = lionActions.attack ? "attack" : "idle";
+          setMessage("A lion is attacking — take to the air or escape!");
+          if (playerHealth <= 0) {
+            playerHealth = 100;
+            hunter.position.set(0, 0, 0);
+            vx = 0; vz = 0;
+            flightMotion = { height: 0, verticalVelocity: 0, state: "grounded" };
+            lion.position.set(-25, 0, -86);
+            setMessage("You were driven back to the trail. Keep your distance from predators.");
+          }
+        } else {
+          desiredLionAction = lionActions.attack?.isRunning() ? "attack" : "idle";
+        }
+      } else {
+        lionMode = playerEscapedVertically && lionDistance < 24 ? "watch" : "patrol";
+        desiredLionAction = lionActions.idle ? "idle" : "walk";
+        if (lionDistance > 30) {
+          lion.position.x = damp(lion.position.x, -25 + Math.sin(now * 0.00022) * 2.5, 0.18, dt);
+          lion.position.z = damp(lion.position.z, -86 + Math.cos(now * 0.00022) * 3.5, 0.18, dt);
+        }
+      }
+      if (desiredLionAction !== activeLionAction && lionActions[desiredLionAction]) {
+        const next = lionActions[desiredLionAction];
+        const current = lionActions[activeLionAction];
+        next.reset().fadeIn(0.18).play();
+        current?.fadeOut(0.18);
+        activeLionAction = desiredLionAction;
+      }
+      lionMixer?.update(dt);
       if (boosting) {
         dustClock += dt;
         if (dustClock > .045) {
@@ -488,6 +904,7 @@ export default function ImpalaHuntGame() {
         animal.position.y = Math.sin(now * .0015 + i) * .025;
         if (animal.userData.flee) { animal.userData.flee = Math.max(0, (animal.userData.flee as number) - dt); const flee = animal.position.clone().sub(hunter.position).setY(0).normalize(); animal.position.addScaledVector(flee, dt * 9); animal.rotation.y = Math.atan2(-flee.x, -flee.z); }
         const distance = animal.position.distanceTo(hunter.position);
+        if (distance < 20) animal.userData.flee = Math.max((animal.userData.flee as number) || 0, 1.5 + i * 0.08);
         if (distance < 15) {
           const away = animal.position.clone().sub(hunter.position).setY(0).normalize();
           animal.position.addScaledVector(away, dt * (15 - distance) * .7);
@@ -495,7 +912,7 @@ export default function ImpalaHuntGame() {
         }
       });
       uiTimer += dt;
-      if (uiTimer > .2) { setSpeed(Math.round(actualSpeed * 3.6)); setFlightStatus(flightMotion.state.toUpperCase()); uiTimer = 0; }
+      if (uiTimer > .2) { setSpeed(Math.round(actualSpeed * 3.6)); setFlightStatus(flightMotion.state.toUpperCase()); setHealth(Math.round(playerHealth)); uiTimer = 0; }
       renderer.render(scene, camera);
       raf = requestAnimationFrame(render);
     };
@@ -554,7 +971,7 @@ export default function ImpalaHuntGame() {
       .impala-stage{position:relative;flex:1 1 0;min-height:0;overflow:hidden;background:#a9b5a0}
       .impala-stage canvas{display:block;width:100%;height:100%;min-height:0}
       .impala-hud{position:absolute;inset:12px 12px auto;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
-      .impala-hud span{padding:8px 11px;border-radius:6px;background:#18231ad9;border:1px solid #ffffff45;font-size:10px;font-weight:800;letter-spacing:.08em}
+      .impala-hud span{padding:8px 11px;border-radius:6px;background:#18231ad9;border:1px solid #ffffff45;font-size:10px;font-weight:800;letter-spacing:.08em}.impala-message{position:absolute;top:56px;left:50%;transform:translateX(-50%);max-width:min(520px,calc(100% - 28px));padding:7px 11px;border-radius:6px;background:#18231ad9;border:1px solid #ffffff35;color:#f5f1df;font-size:10px;font-weight:700;text-align:center;pointer-events:none}
       .impala-controls{position:absolute;left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:end;justify-content:space-between;gap:12px;pointer-events:none}
       .impala-stick{flex:0 0 104px;width:104px;height:104px;border:1px solid #ffffff80;border-radius:50%;background:#18231a88;position:relative;touch-action:none;pointer-events:auto;box-shadow:inset 0 0 0 8px #ffffff12}
       .impala-stick:after{content:"";position:absolute;width:48px;height:48px;left:50%;top:50%;transform:translate(calc(-50% + var(--sx,0px)),calc(-50% + var(--sy,0px)));border-radius:50%;background:#d2e7a5;border:2px solid #fff;box-shadow:0 3px 12px #0008}
@@ -572,12 +989,12 @@ export default function ImpalaHuntGame() {
       .impala-start h1{font-size:clamp(32px,7vw,52px);line-height:1;margin:12px 0;letter-spacing:-.05em}
       .impala-start p{color:#e1e6d8;font-size:13px;line-height:1.65}
       .impala-start button{width:100%;min-height:54px;margin-top:14px;border:0;border-radius:8px;background:#c5ed7a;color:#17251b;font-weight:950;letter-spacing:.08em}
-      @media(max-width:600px){.impala-top{padding:9px 12px}.impala-stick{flex-basis:88px;width:88px;height:88px}.impala-aim-stick{flex-basis:88px;width:88px;height:88px}.impala-actions{flex-basis:34%;max-width:126px}.impala-actions button{font-size:9px;min-height:40px;padding:8px}.impala-hud{inset:9px 9px auto}.impala-hud span{font-size:9px;padding:7px 8px}}
+      @media(max-width:600px){.impala-message{top:48px;font-size:9px}.impala-top{padding:9px 12px}.impala-stick{flex-basis:88px;width:88px;height:88px}.impala-aim-stick{flex-basis:88px;width:88px;height:88px}.impala-actions{flex-basis:34%;max-width:126px}.impala-actions button{font-size:9px;min-height:40px;padding:8px}.impala-hud{inset:9px 9px auto}.impala-hud span{font-size:9px;padding:7px 8px}}
     `}</style>
     <header className="impala-top"><div className="impala-brand">KHOI KHOI <span>IMPALA HUNT · BOTSWANA BUSHVELD</span></div><div className="impala-stats">FIELD HUNT · THIRD-PERSON<br/>BOW · ARROW · SPRINT</div></header>
     <section className="impala-stage" aria-label="Three-dimensional Botswana bushveld environment">
       <div ref={mountRef} style={{ position: "absolute", inset: 0 }} />
-      {started && <><div className="impala-hud"><span>MOVE / SPRINT · {speed} KM/H</span><span>{flightStatus} · RANGE · DAYLIGHT</span></div><div className="impala-controls">
+      {started && <><div className="impala-hud"><span>MOVE / SPRINT · {speed} KM/H</span><span>{flightStatus} · VITALS {health}%</span></div><div className="impala-message" aria-live="polite">{message}</div><div className="impala-controls">
         <div className="impala-stick" style={{ ["--sx" as string]: `${stick.x * 40}px`, ["--sy" as string]: `${stick.y * 40}px` } as React.CSSProperties} onPointerDown={beginStick} onPointerMove={updateStick} onPointerUp={endStick} onPointerCancel={endStick} aria-label="Movement joystick"><div className="impala-stick-label">MOVE / TURN</div></div>
         <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onPointerDown={() => { inputRef.current.fire = true; }} onPointerUp={() => { inputRef.current.fire = false; }} onPointerCancel={() => { inputRef.current.fire = false; }} onPointerLeave={() => { inputRef.current.fire = false; }}>HOLD TO DRAW · RELEASE TO FIRE</button><div className="impala-flight" aria-label="Flight controls"><button type="button" onPointerDown={() => { inputRef.current.lift = 1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↑ ASCEND</button><button type="button" onPointerDown={() => { inputRef.current.lift = -1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↓ DESCEND</button></div></div><div className="impala-aim-stick" style={{ ["--ax" as string]: `${aimStick.x*40}px`, ["--ay" as string]: `${aimStick.y*40}px` } as React.CSSProperties} onPointerDown={beginAimStick} onPointerMove={updateAimStick} onPointerUp={endAimStick} onPointerCancel={endAimStick} aria-label="Aim joystick"><div className="impala-aim-label">AIM</div></div>
       </div></>}
