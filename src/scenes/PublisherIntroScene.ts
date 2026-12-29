@@ -42,9 +42,11 @@ export class PublisherIntroScene extends Phaser.Scene {
 
     const skip = () => this.skipIntro();
     this.input.keyboard?.on('keydown', skip);
+    this.input.on('pointerdown', skip);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize, this);
       this.input.keyboard?.off('keydown', skip);
+      this.input.off('pointerdown', skip);
       this.destroy3d();
     });
 
