@@ -1264,11 +1264,11 @@ export default function ImpalaHuntGame() {
           const dx = animal.position.x - (data.trackLastX as number);
           const dz = animal.position.z - (data.trackLastZ as number);
           data.trackDistance = (data.trackDistance as number) + Math.hypot(dx, dz);
+          data.trackLastX = animal.position.x;
+          data.trackLastZ = animal.position.z;
           if ((data.trackDistance as number) >= (species === "elephant" ? 2.8 : 1.75)) {
             addTrackStamp(animal, animal.position.x, animal.position.z, Math.atan2(-dx, -dz));
             data.trackDistance = 0;
-            data.trackLastX = animal.position.x;
-            data.trackLastZ = animal.position.z;
           }
         }
         (data.trackStamps as THREE.Group[] | undefined)?.forEach((stamp) => { stamp.visible = trackingModeRef.current; });
@@ -1282,7 +1282,7 @@ export default function ImpalaHuntGame() {
           const nearest = herd.filter((animal) => !animal.userData.hunted)
             .map((animal) => ({ species: animal.userData.species as HerdSpecies, distance: animal.position.distanceTo(hunter.position) }))
             .sort((a, b) => a.distance - b.distance)[0];
-          setTrackingHint(nearest ? `FRESH ${nearest.species.toUpperCase()} TRACKS · HERD ${Math.round(nearest.distance)}M AWAY` : "NO FRESH TRACKS · KEEP EXPLORING");
+          setTrackingHint(nearest ? `NEAREST HERD · ${nearest.species.toUpperCase()} · ${Math.round(nearest.distance)}M AWAY` : "NO FRESH TRACKS · KEEP EXPLORING");
         }
         uiTimer = 0;
       }
