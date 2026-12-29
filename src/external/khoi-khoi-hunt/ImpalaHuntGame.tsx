@@ -279,12 +279,37 @@ export default function ImpalaHuntGame() {
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#b9d0d0");
-    scene.fog = new THREE.Fog("#c5c5a1", 42, 190);
+    const skyDay = new THREE.Color("#b9d0d0");
+    const skyDusk = new THREE.Color("#d58b68");
+    const skyNight = new THREE.Color("#101a30");
+    const fogDay = new THREE.Color("#c5c5a1");
+    const fogNight = new THREE.Color("#18243a");
+    scene.background = skyDay.clone();
+    const worldFog = new THREE.Fog(fogDay.clone(), 42, 190);
+    scene.fog = worldFog;
     const camera = new THREE.PerspectiveCamera(62, (host.clientWidth || 900) / (host.clientHeight || 560), .1, 260);
-    scene.add(new THREE.HemisphereLight("#e5f0ed", "#746044", 2.1));
+    const hemisphere = new THREE.HemisphereLight("#e5f0ed", "#746044", 2.1);
+    scene.add(hemisphere);
     const sun = new THREE.DirectionalLight("#fff0cf", 2.6);
     sun.position.set(-35, 65, -24); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); scene.add(sun);
+    // A compact day cycle and weather loop shift the whole scene's lighting,
+    // sky, fog, and rainfall together. Day lasts about two minutes per cycle.
+    const dayCycleSeconds = 240;
+    const weatherCycleSeconds = 300;
+    const rainCount = 260;
+    const rainPositions = new Float32Array(rainCount * 6);
+    for (let i = 0; i < rainCount; i++) {
+      const x = (Math.random() - .5) * 70, y = Math.random() * 24, z = (Math.random() - .5) * 70;
+      rainPositions.set([x, y, z, x - .12, y - .75, z + .08], i * 6);
+    }
+    const rainGeometry = new THREE.BufferGeometry();
+    rainGeometry.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3));
+    const rainMaterial = new THREE.LineBasicMaterial({ color: "#b8d5e8", transparent: true, opacity: .48, depthWrite: false });
+    const rain = new THREE.LineSegments(rainGeometry, rainMaterial);
+    rain.visible = false; scene.add(rain);
+    let stormFlash = 0;
+    let nextLightning = 18 + Math.random() * 24;
+    let weatherClock = 0;
 
     const collisionSpheres: Array<{ x: number; z: number; radius: number }> = [];
     const addCollider = (x: number, z: number, radius: number) => collisionSpheres.push({ x, z, radius });
@@ -818,6 +843,46 @@ export default function ImpalaHuntGame() {
     camera.lookAt(forward.x * 14, 1.6, forward.z * 14);
     const render = (now: number) => {
       const dt = Math.min(.04, Math.max(.001, (now - last) / 1000)); last = now;
+      const elapsed = now / 1000;
+      const sunPhase = (elapsed % dayCycleSeconds) / dayCycleSeconds * Math.PI * 2 - Math.PI / 2;
+      const daylight = clamp((Math.sin(sunPhase) + .12) / 1.12, 0, 1);
+      const duskFactor = clamp(1 - Math.abs(Math.sin(sunPhase)) * 2.4, 0, 1);
+      const weatherPhase = (elapsed % weatherCycleSeconds) / weatherCycleSeconds;
+      const cloudiness = weatherPhase > .36 && weatherPhase < .72 ? .72 : weatherPhase > .72 && weatherPhase < .9 ? .42 : .08;
+      const rainStrength = weatherPhase > .58 && weatherPhase < .82 ? (weatherPhase < .62 ? (weatherPhase - .58) / .04 : weatherPhase > .78 ? (.82 - weatherPhase) / .04 : 1) : 0;
+      scene.background.copy(skyDay).lerp(skyDusk, duskFactor * .58).lerp(skyNight, 1 - daylight);
+      worldFog.color.copy(fogDay).lerp(skyDusk, duskFactor * .32).lerp(fogNight, 1 - daylight);
+      worldFog.near = 42 - cloudiness * 10;
+      worldFog.far = 190 - cloudiness * 72 - (1 - daylight) * 36;
+      hemisphere.intensity = .18 + daylight * 1.92 + cloudiness * .18;
+      hemisphere.color.setRGB(.28 + daylight * .62, .34 + daylight * .55, .5 + daylight * .42);
+      sun.intensity = .08 + daylight * 2.52 - cloudiness * .72;
+      sun.color.set("#fff0cf").lerp(new THREE.Color("#a9bfdc"), 1 - daylight);
+      sun.position.set(Math.cos(sunPhase) * 78, Math.sin(sunPhase) * 82, -24);
+      sun.position.y = Math.max(-18, sun.position.y);
+      rain.visible = rainStrength > .015;
+      rainMaterial.opacity = .18 + rainStrength * .48;
+      rain.position.set(hunter.position.x, 0, hunter.position.z);
+      const rainAttribute = rainGeometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < rainCount; i++) {
+        let y = rainPositions[i * 6 + 1] - dt * (13 + rainStrength * 24);
+        if (y < 0) y = 18 + Math.random() * 8;
+        rainPositions[i * 6 + 1] = y;
+        rainPositions[i * 6 + 4] = y - .75;
+        rainPositions[i * 6] += dt * (2.2 + cloudiness * 3.5);
+        rainPositions[i * 6 + 3] = rainPositions[i * 6] - .12;
+      }
+      rainAttribute.needsUpdate = true;
+      weatherClock += dt;
+      if (rainStrength > .65 && weatherClock > nextLightning) {
+        stormFlash = .16;
+        nextLightning = weatherClock + 22 + Math.random() * 35;
+      }
+      stormFlash = Math.max(0, stormFlash - dt);
+      if (stormFlash > 0) {
+        sun.intensity += stormFlash * 18;
+        hemisphere.intensity += stormFlash * 8;
+      }
       const input = inputRef.current;
       const steer = input.steer;
       const steerEase = 1 - Math.exp(-dt * (Math.abs(steer) > Math.abs((hunter.userData.steering as number) || 0) ? 16 : 10));
