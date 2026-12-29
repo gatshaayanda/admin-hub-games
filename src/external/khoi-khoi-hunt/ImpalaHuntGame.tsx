@@ -498,7 +498,7 @@ export default function ImpalaHuntGame() {
     const bowStringPositions = new Float32Array([0,-.48,0, 0,0,0, 0,.48,0]);
     const bowStringGeometry = new (THREE as any).BufferGeometry();
     bowStringGeometry.setAttribute("position",new (THREE as any).BufferAttribute(bowStringPositions,3));
-    const bowString = new (THREE as any).Line(bowStringGeometry,new (THREE as any).LineBasicMaterial({color:"#e3d8b9"})); proceduralBow.add(bowString);
+    const bowString = new (THREE as any).Line(bowStringGeometry,new (THREE as any).LineBasicMaterial({color:"#e3d8b9"})); bowRig.add(bowString);
     const nockedArrow = new THREE.Group(); const nockShaft = new THREE.Mesh(arrowShaft,arrowWood); nockShaft.rotation.x=Math.PI/2; nockedArrow.add(nockShaft);
     const nockTip = new THREE.Mesh(arrowHead,arrowStone); nockTip.rotation.x=-Math.PI/2; nockTip.position.z=-.62; nockedArrow.add(nockTip); proceduralBow.add(nockedArrow);
     bowRig.add(proceduralBow);
@@ -513,6 +513,7 @@ export default function ImpalaHuntGame() {
     loadGrab3D(ASSET_URLS.bow, (visual) => {
       visual.rotation.z = Math.PI / 2;
       fitLongestSide(visual, 1.18);
+      visual.position.y -= 0.59;
       bowModelHolder.add(visual);
       bowModelHolder.visible = true;
       proceduralBow.visible = false;
