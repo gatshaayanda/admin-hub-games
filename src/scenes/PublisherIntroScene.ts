@@ -159,7 +159,7 @@ export class PublisherIntroScene extends Phaser.Scene {
       object.position.z -= center.z;
       object.position.y -= fitted.min.y;
     };
-    const prepare = (root: THREE.Object3D) => root.traverse((node) => {
+    const prepare = (root: THREE.Object3D) => root.traverse((node: any) => {
       const mesh = node as THREE.Mesh;
       if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
     });
