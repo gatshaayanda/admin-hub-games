@@ -389,6 +389,14 @@ export default function ImpalaHuntGame() {
           locomotion.legs[0].rotation.x = .22;
           locomotion.legs[1].rotation.x = -.22;
           locomotion.torso.rotation.x = -.12;
+        } else if (flightMotion.state === "landing") {
+          // Absorb the landing with a brief forward brace and bent-leg pose.
+          locomotion.arms[0].rotation.x = -.28;
+          locomotion.arms[1].rotation.x = -.28;
+          locomotion.legs[0].rotation.x = -.42;
+          locomotion.legs[1].rotation.x = -.42;
+          locomotion.torso.position.y = 1.08;
+          locomotion.torso.rotation.x = -.2;
         } else {
           const stride = Math.min(1, actualSpeed / 5.5);
           // Advance the gait by distance travelled, not wall-clock time.
