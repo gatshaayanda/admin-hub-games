@@ -145,30 +145,103 @@ function makeHunter() {
   root.scale.setScalar(.78);
   return root;
 }
-function makeImpala(seed: number) {
+type HerdSpecies = "impala" | "zebra" | "wildebeest" | "kudu" | "elephant";
+
+function makeHerdAnimal(species: HerdSpecies, seed: number) {
   const root = new THREE.Group();
-  const coat = new THREE.MeshStandardMaterial({ color: seed % 2 ? "#a9784c" : "#bd8958", roughness: 1 });
+  const coatColors: Record<HerdSpecies, string> = {
+    impala: seed % 2 ? "#a9784c" : "#bd8958",
+    zebra: "#eee8d8",
+    wildebeest: "#65503a",
+    kudu: "#a98761",
+    elephant: "#77776d",
+  };
+  const coat = new THREE.MeshStandardMaterial({ color: coatColors[species], roughness: 1 });
+  const dark = new THREE.MeshStandardMaterial({ color: species === "zebra" ? "#282723" : "#44362a", roughness: 1 });
   const cream = new THREE.MeshStandardMaterial({ color: "#e8d8b9", roughness: 1 });
-  const dark = new THREE.MeshStandardMaterial({ color: "#44362a", roughness: 1 });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(.34, .82, 5, 8), coat);
-  body.rotation.z = Math.PI / 2; body.position.y = .94; root.add(body);
-  const chest = new THREE.Mesh(new THREE.SphereGeometry(.29, 10, 8), coat);
-  chest.position.set(0, 1.05, -.43); root.add(chest);
-  const neck = new THREE.Mesh(new THREE.CapsuleGeometry(.12, .48, 4, 7), coat);
-  neck.position.set(0, 1.32, -.61); neck.rotation.x = -.32; root.add(neck);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), coat);
-  head.position.set(0, 1.57, -.76); root.add(head);
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(.25, 10, 8), cream);
-  belly.scale.set(1, .38, 1.45); belly.position.set(0, .75, -.02); root.add(belly);
-  for (const x of [-.2, .2]) for (const z of [-.43, .37]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, .66, 6), dark);
-    leg.position.set(x, .38, z); root.add(leg);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(species === "elephant" ? .58 : .34, species === "elephant" ? .72 : .72, 5, 10), coat);
+  body.rotation.x = Math.PI / 2;
+  body.position.set(0, species === "elephant" ? 1.35 : .98, 0);
+  body.scale.set(1, 1, species === "elephant" ? 1.1 : 1);
+  body.castShadow = true; root.add(body);
+
+  const head = new THREE.Group();
+  head.position.set(0, species === "elephant" ? 1.8 : 1.28, -.55);
+  root.add(head);
+  const headMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(species === "elephant" ? .36 : .17, 12, 9),
+    coat,
+  );
+  headMesh.scale.set(species === "elephant" ? 1.05 : .82, 1, species === "elephant" ? 1.12 : 1.3);
+  headMesh.position.z = -.17; headMesh.castShadow = true; head.add(headMesh);
+
+  if (species === "zebra") {
+    // Readable dark flank bands make this herd distinct even at gameplay distance.
+    for (let i = 0; i < 7; i++) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(.035, .57, .78), dark);
+      stripe.position.set(-.31 + i * .105, 1.0, .02);
+      stripe.rotation.z = (i - 3) * .035;
+      root.add(stripe);
+    }
+    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(.105, 10, 8), dark);
+    muzzle.position.set(0, 1.32, -.86); root.add(muzzle);
+  } else if (species === "wildebeest") {
+    const hump = new THREE.Mesh(new THREE.SphereGeometry(.39, 12, 9), coat);
+    hump.scale.set(1, 1.05, .75); hump.position.set(0, 1.18, -.35); root.add(hump);
+    for (const side of [-1, 1]) {
+      const horn = new THREE.Mesh(new THREE.TorusGeometry(.17, .035, 6, 12, Math.PI * 1.2), dark);
+      horn.position.set(side * .14, 1.55, -.7); horn.rotation.x = Math.PI / 2; horn.rotation.z = side * .32; head.add(horn);
+    }
+    const beard = new THREE.Mesh(new THREE.ConeGeometry(.13, .28, 7), dark);
+    beard.position.set(0, 1.05, -.8); root.add(beard);
+  } else if (species === "kudu") {
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(.09, .42, 7), coat);
+      ear.position.set(side * .23, 1.47, -.58); ear.rotation.z = side * .85; head.add(ear);
+      const hornCurve = new (THREE as any).CatmullRomCurve3([
+        new THREE.Vector3(side * .1, .12, 0), new THREE.Vector3(side * .18, .38, .02),
+        new THREE.Vector3(side * .12, .56, -.02), new THREE.Vector3(side * .28, .73, -.04),
+      ]);
+      const horn = new THREE.Mesh(new (THREE as any).TubeGeometry(hornCurve, 18, .025, 6, false), dark);
+      head.add(horn);
+    }
+  } else if (species === "elephant") {
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(.38, 12, 9), coat);
+      ear.scale.set(.18, 1, .8); ear.position.set(side * .34, 1.78, -.12); head.add(ear);
+      const tusk = new THREE.Mesh(new THREE.ConeGeometry(.055, .36, 7), cream);
+      tusk.position.set(side * .22, 1.55, -.52); tusk.rotation.x = -Math.PI * .35; head.add(tusk);
+    }
+    const trunk = new THREE.Mesh(new THREE.CapsuleGeometry(.105, .52, 5, 8), coat);
+    trunk.position.set(0, 1.35, -.56); trunk.rotation.x = -.22; head.add(trunk);
+  } else {
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(.25, 10, 8), cream);
+    belly.scale.set(1, .38, 1.35); belly.position.set(0, .76, 0); root.add(belly);
+    for (const side of [-1, 1]) {
+      const horn = new THREE.Mesh(new THREE.TorusGeometry(.18, .025, 5, 12, Math.PI * .85), dark);
+      horn.position.set(side * .1, 1.58, -.72); horn.rotation.x = Math.PI / 2; horn.rotation.z = side * .25; head.add(horn);
+    }
   }
-  for (const side of [-1, 1]) {
-    const horn = new THREE.Mesh(new THREE.TorusGeometry(.18, .025, 5, 12, Math.PI * .85), dark);
-    horn.position.set(side * .1, 1.77, -.75); horn.rotation.x = Math.PI / 2; horn.rotation.z = side * .25; root.add(horn);
+
+  const legs: THREE.Group[] = [];
+  const legMaterial = species === "zebra" ? dark : coat;
+  const legScale = species === "elephant" ? 1.35 : 1;
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x * (species === "elephant" ? .38 : .2), species === "elephant" ? 1.0 : .7, z * .34);
+    const leg = new THREE.Mesh(
+      new THREE.CylinderGeometry(species === "elephant" ? .14 : .045, species === "elephant" ? .17 : .055, .68 * legScale, 7),
+      legMaterial,
+    );
+    leg.position.y = -.32 * legScale; leg.castShadow = true; pivot.add(leg);
+    root.add(pivot); legs.push(pivot);
   }
+  root.userData.parts = { legs, head, body };
   return root;
+}
+
+function makeImpala(seed: number) {
+  return makeHerdAnimal("impala", seed);
 }
 
 export default function ImpalaHuntGame() {
@@ -247,8 +320,47 @@ export default function ImpalaHuntGame() {
     hunter.add(hunterFallback);
     hunter.position.set(0, 0, 0);
     scene.add(hunter);
-    const herdFallbacks = Array.from({ length: 7 }, (_, index) => makeImpala(index + 1));
-    const herd = herdFallbacks.map((fallback) => { const animal = new THREE.Group(); animal.add(fallback); return animal; });
+    // Five distinct Botswana wildlife populations share one lightweight herd AI.
+    // Only the impala use the downloaded model; the other native species have
+    // deliberately simple, recognisable procedural silhouettes as fallbacks.
+    const herdPlans: Array<{ species: HerdSpecies; count: number; center: [number, number]; radius: number }> = [
+      { species: "impala", count: 7, center: [22, -42], radius: 8 },
+      { species: "zebra", count: 6, center: [-38, -88], radius: 10 },
+      { species: "wildebeest", count: 5, center: [66, -118], radius: 9 },
+      { species: "kudu", count: 4, center: [-72, -148], radius: 8 },
+      { species: "elephant", count: 3, center: [36, -190], radius: 7 },
+    ];
+    const herd: THREE.Group[] = [];
+    const herdFallbacks: THREE.Group[] = [];
+    herdPlans.forEach((plan, herdIndex) => {
+      for (let index = 0; index < plan.count; index++) {
+        const fallback = makeHerdAnimal(plan.species, index + herdIndex * 11);
+        const animal = new THREE.Group();
+        animal.add(fallback);
+        const angle = index * 2.399 + herdIndex * .8;
+        const radius = plan.radius * Math.sqrt((index + .5) / plan.count);
+        const x = plan.center[0] + Math.cos(angle) * radius;
+        const z = plan.center[1] + Math.sin(angle) * radius;
+        animal.position.set(x, 0, z);
+        animal.rotation.y = Math.atan2(-(plan.center[0] - x), -(plan.center[1] - z));
+        animal.userData = {
+          ...animal.userData,
+          species: plan.species,
+          herdId: plan.species,
+          homeX: x,
+          homeZ: z,
+          state: "graze",
+          stateTimer: 1.5 + index * .73 + herdIndex * .41,
+          phase: index * 1.7 + herdIndex,
+          alertDelay: index * .22 + (herdIndex % 2) * .3,
+          fleeX: 0,
+          fleeZ: 0,
+        };
+        herd.push(animal);
+        herdFallbacks.push(fallback);
+        scene.add(animal);
+      }
+    });
     const modelLoader = new GLTFLoader();
     const prepareGrab3D = (root: THREE.Object3D) => {
       // The supplied Grab3D exports retain Blender's Z-up authoring orientation.
@@ -522,6 +634,7 @@ export default function ImpalaHuntGame() {
         const dimensions = bounds.getSize(new THREE.Vector3());
         const uniformScale = dimensions.y > 0 ? 1.12 / dimensions.y : 1;
         herd.forEach((animal, index) => {
+          if (animal.userData.species !== "impala") return;
           const fallback = herdFallbacks[index];
           animal.remove(fallback);
           const visual = source.clone(true);
@@ -532,13 +645,14 @@ export default function ImpalaHuntGame() {
             if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
           });
           animal.add(visual);
+          animal.userData.modelLoaded = true;
         });
         loadStatus.impala = "loaded";
       },
       undefined,
       () => { loadStatus.impala = "fallback"; },
     );
-    herd.forEach((animal, i) => { animal.position.set(8 + (i % 3) * 4.2, 0, -36 - Math.floor(i / 3) * 8.5); animal.rotation.y = Math.PI + (i - 1) * .12; animal.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true; }); scene.add(animal); });
+    herd.forEach((animal) => animal.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true; }));
 
     const arrows: Array<{ mesh: THREE.Group; velocity: THREE.Vector3; age: number }> = [];
     const arrowShaft = new THREE.CylinderGeometry(.012, .016, 1.05, 7);
@@ -1003,22 +1117,109 @@ export default function ImpalaHuntGame() {
       desiredCamera.set(hunter.position.x-forward.x*cameraDistance,hunter.position.y+(aimActive?3.7:4.8),hunter.position.z-forward.z*cameraDistance);
       camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * 4.5));
       camera.lookAt(target);
+      // Wildlife state machine: graze/rest -> alert -> alarm/flee -> regroup.
+      // Reactions are staggered by animal, while alarmed herd-mates cascade into flight.
+      const shotNoise = now - lastShot < 900;
+      const movingNoise = actualSpeed > 5.6;
+      const alarmedHerds = new Set(herd.filter((animal) => animal.userData.state === "alarm" || animal.userData.state === "flee").map((animal) => animal.userData.herdId));
       herd.forEach((animal, i) => {
-        if (animal.userData.hunted) {
-          const fallProgress = clamp((now - (animal.userData.fallStart as number)) / 650, 0, 1);
+        const data = animal.userData;
+        if (data.hunted) {
+          const fallProgress = clamp((now - (data.fallStart as number)) / 650, 0, 1);
           animal.rotation.z = damp(animal.rotation.z, Math.PI / 2, 8, dt);
           animal.position.y = Math.max(0, 0.12 * (1 - fallProgress));
           return;
         }
-        animal.position.y = Math.sin(now * .0015 + i) * .025;
-        if (animal.userData.flee) { animal.userData.flee = Math.max(0, (animal.userData.flee as number) - dt); const flee = animal.position.clone().sub(hunter.position).setY(0).normalize(); animal.position.addScaledVector(flee, dt * 9); animal.rotation.y = Math.atan2(-flee.x, -flee.z); }
+        const species = data.species as HerdSpecies;
+        const speedBySpecies: Record<HerdSpecies, number> = { impala: 9.2, zebra: 8.2, wildebeest: 7.1, kudu: 7.8, elephant: 4.1 };
+        const detectionBySpecies: Record<HerdSpecies, number> = { impala: 28, zebra: 31, wildebeest: 26, kudu: 24, elephant: 34 };
         const distance = animal.position.distanceTo(hunter.position);
-        if (distance < 20) animal.userData.flee = Math.max((animal.userData.flee as number) || 0, 1.5 + i * 0.08);
-        if (distance < 15) {
-          const away = animal.position.clone().sub(hunter.position).setY(0).normalize();
-          animal.position.addScaledVector(away, dt * (15 - distance) * .7);
-          animal.rotation.y = Math.atan2(-away.x, -away.z);
+        const herdAlarm = alarmedHerds.has(data.herdId);
+        const noiseRadius = detectionBySpecies[species] + (movingNoise ? 12 : 0);
+        const detected = distance < noiseRadius && (distance < detectionBySpecies[species] || movingNoise || shotNoise);
+        if ((data.state === "graze" || data.state === "rest") && (detected || herdAlarm)) {
+          data.state = "alert";
+          data.stateTimer = Math.max(.55, 1.35 + data.alertDelay);
+          data.alertDelay = 0;
+        } else if (data.state === "alert") {
+          data.stateTimer -= dt;
+          if (detected || herdAlarm) {
+            const look = hunter.position.clone().sub(animal.position).setY(0);
+            animal.rotation.y = damp(animal.rotation.y, Math.atan2(-look.x, -look.z), 5, dt);
+          }
+          if (data.stateTimer <= 0) {
+            data.state = "alarm";
+            data.stateTimer = .42 + (i % 3) * .12;
+          }
+        } else if (data.state === "alarm") {
+          data.stateTimer -= dt;
+          if (data.stateTimer <= 0) {
+            data.state = "flee";
+            data.stateTimer = 3.8 + (i % 4) * .55;
+            const away = animal.position.clone().sub(hunter.position).setY(0);
+            if (away.lengthSq() < .01) away.set(Math.cos(data.phase), 0, Math.sin(data.phase));
+            away.normalize();
+            // A slight herd-centre bias keeps the group moving together without stacking.
+            const cohesion = new THREE.Vector3(data.homeX - animal.position.x, 0, data.homeZ - animal.position.z).normalize();
+            away.addScaledVector(cohesion, .18).normalize();
+            data.fleeX = away.x;
+            data.fleeZ = away.z;
+          }
+        } else if (data.state === "flee") {
+          data.stateTimer -= dt;
+          const direction = new THREE.Vector3(data.fleeX, 0, data.fleeZ);
+          const speed = speedBySpecies[species] * (species === "elephant" ? 1 : 1 + Math.sin(now * .012 + data.phase) * .08);
+          animal.position.addScaledVector(direction, speed * dt);
+          animal.rotation.y = damp(animal.rotation.y, Math.atan2(-direction.x, -direction.z), 8, dt);
+          if (data.stateTimer <= 0 && distance > detectionBySpecies[species] + 18) {
+            data.state = "recover";
+            data.stateTimer = 2.5 + (i % 3) * .5;
+          } else if (distance < 7) {
+            data.stateTimer = Math.max(data.stateTimer, 2.5);
+          }
+        } else if (data.state === "recover") {
+          data.stateTimer -= dt;
+          const home = new THREE.Vector3(data.homeX, 0, data.homeZ);
+          const toHome = home.sub(animal.position).setY(0);
+          if (toHome.length() > 1.2) {
+            toHome.normalize();
+            animal.position.addScaledVector(toHome, dt * speedBySpecies[species] * .38);
+            animal.rotation.y = damp(animal.rotation.y, Math.atan2(-toHome.x, -toHome.z), 3, dt);
+          }
+          if (data.stateTimer <= 0 || animal.position.distanceTo(new THREE.Vector3(data.homeX, 0, data.homeZ)) < 1.5) {
+            data.state = "graze";
+            data.stateTimer = 4 + (i % 5) * 1.1;
+          }
+        } else {
+          data.stateTimer -= dt;
+          if (data.stateTimer <= 0) {
+            data.state = data.state === "graze" ? "rest" : "graze";
+            data.stateTimer = data.state === "rest" ? 2.2 + (i % 3) * .8 : 5 + (i % 4) * 1.2;
+          }
+          // Quiet, small local wandering makes each animal feel independently alive.
+          if (data.state === "graze" && i % 3 === 0) {
+            const wanderX = Math.sin(now * .00017 + data.phase) * .18;
+            const wanderZ = Math.cos(now * .00015 + data.phase) * .14;
+            animal.position.x += wanderX * dt;
+            animal.position.z += wanderZ * dt;
+          }
         }
+
+        const parts = herdFallbacks[i]?.userData.parts as { legs: THREE.Group[]; head: THREE.Group; body: THREE.Mesh } | undefined;
+        const moving = data.state === "flee" || data.state === "recover";
+        const stride = moving ? (data.state === "flee" ? 1 : .42) : 0;
+        if (!data.modelLoaded && parts) {
+          parts.legs.forEach((leg, legIndex) => {
+            const phase = now * (moving ? .012 : .002) + data.phase + (legIndex % 2) * Math.PI;
+            leg.rotation.x = Math.sin(phase) * stride * .62;
+          });
+          const grazing = data.state === "graze" ? Math.max(0, Math.sin(now * .0018 + data.phase)) : 0;
+          parts.head.rotation.x = damp(parts.head.rotation.x, grazing * .34 + (data.state === "alert" || data.state === "alarm" ? -.12 : 0), 4, dt);
+          parts.body.position.y = damp(parts.body.position.y, (species === "elephant" ? 1.35 : .98) - (data.state === "rest" ? .08 : 0) + (moving ? Math.abs(Math.sin(now * .012 + data.phase)) * .08 : 0), 5, dt);
+        }
+        animal.position.y = moving && data.state === "flee" && species !== "elephant"
+          ? Math.abs(Math.sin(now * .014 + data.phase)) * .16
+          : damp(animal.position.y, 0, 5, dt);
       });
       uiTimer += dt;
       if (uiTimer > .2) { setSpeed(Math.round(actualSpeed * 3.6)); setFlightStatus(flightMotion.state.toUpperCase()); setHealth(Math.round(playerHealth)); uiTimer = 0; }
