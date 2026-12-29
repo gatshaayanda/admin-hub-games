@@ -506,7 +506,7 @@ export default function ImpalaHuntGame() {
       inputRef.current = { ...inputRef.current, steer: Number(Boolean(held?.has("a") || held?.has("arrowleft"))) * -1 + Number(Boolean(held?.has("d") || held?.has("arrowright"))), throttle: Number(Boolean(held?.has("w") || held?.has("arrowup"))) - Number(Boolean(held?.has("s") || held?.has("arrowdown"))), sprint: Boolean(held?.has("shift")), fire: Boolean(held?.has("f") || held?.has("enter") || held?.has(" ")), lift: Number(Boolean(held?.has("e"))) - Number(Boolean(held?.has("q"))) };
     };
     window.addEventListener("keydown", down); window.addEventListener("keyup", up);
-    const clear = () => { inputRef.current = { steer: 0, throttle: 0, sprint: false, fire: false, lift: 0 }; (window as Window & { __impalaKeys?: Set<string> }).__impalaKeys?.clear(); };
+    const clear = () => { inputRef.current = { steer: 0, throttle: 0, sprint: false, fire: false, lift: 0, aimX: 0, aimY: 0 }; setAimStick({ x: 0, y: 0 }); (window as Window & { __impalaKeys?: Set<string> }).__impalaKeys?.clear(); };
     window.addEventListener("blur", clear);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", clear); clear(); };
   }, []);
