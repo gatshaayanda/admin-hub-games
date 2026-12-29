@@ -340,6 +340,8 @@ export default function ImpalaHuntGame() {
     porcupine.position.set(-12, 0, -52);
     scene.add(porcupine);
     let porcupineMixer: any = null;
+    let porcupineActions: Record<string, any> = {};
+    let activePorcupineAction = "";
     let porcupineLoaded = false;
     const loadPorcupine = () => {
       if (porcupineLoaded) return;
@@ -350,9 +352,15 @@ export default function ImpalaHuntGame() {
         if (animations.length) {
           porcupineMixer = new (THREE as any).AnimationMixer(visual);
           const idle = animations.find((clip: any) => /idle|rest/i.test(clip.name));
-          const walk = animations.find((clip: any) => /walk|run/i.test(clip.name));
-          const action = idle || walk || animations[0];
-          if (action) porcupineMixer.clipAction(action).play();
+          const walk = animations.find((clip: any) => /walk|move/i.test(clip.name));
+          const run = animations.find((clip: any) => /run|retreat/i.test(clip.name));
+          const defend = animations.find((clip: any) => /defend|threat|alert|quill/i.test(clip.name));
+          if (idle) porcupineActions.idle = porcupineMixer.clipAction(idle);
+          if (walk) porcupineActions.walk = porcupineMixer.clipAction(walk);
+          if (run) porcupineActions.run = porcupineMixer.clipAction(run);
+          if (defend) porcupineActions.defend = porcupineMixer.clipAction(defend);
+          const action = porcupineActions.idle || porcupineActions.walk || porcupineMixer.clipAction(animations[0]);
+          if (action) { action.play(); activePorcupineAction = action === porcupineActions.idle ? "idle" : "walk"; }
         }
       });
     };
@@ -810,10 +818,19 @@ export default function ImpalaHuntGame() {
       porcupineMixer?.update(dt);
       const porcupineDistance = porcupine.position.distanceTo(hunter.position);
       if (porcupineDistance < 42) loadPorcupine();
-      if (porcupineDistance < 5.5 && flightMotion.height < 1.2) {
+      const porcupineThreatened = porcupineDistance < 5.5 && flightMotion.height < 1.2;
+      if (porcupineThreatened) {
         const retreat = porcupine.position.clone().sub(hunter.position).setY(0).normalize();
         porcupine.position.addScaledVector(retreat, dt * 2.2);
         porcupine.rotation.y = Math.atan2(-retreat.x, -retreat.z);
+      }
+      const desiredPorcupineAction = porcupineThreatened
+        ? porcupineActions.defend ? "defend" : porcupineActions.run ? "run" : porcupineActions.walk ? "walk" : "idle"
+        : "idle";
+      if (desiredPorcupineAction !== activePorcupineAction && porcupineActions[desiredPorcupineAction]) {
+        porcupineActions[desiredPorcupineAction].reset().fadeIn(0.2).play();
+        porcupineActions[activePorcupineAction]?.fadeOut(0.2);
+        activePorcupineAction = desiredPorcupineAction;
       }
       lionAttackCooldown = Math.max(0, lionAttackCooldown - dt);
       const lionToHunter = hunter.position.clone().sub(lion.position).setY(0);
@@ -840,6 +857,8 @@ export default function ImpalaHuntGame() {
             lion.position.set(-25, 0, -86);
             setMessage("You were driven back to the trail. Keep your distance from predators.");
           }
+        } else {
+          desiredLionAction = lionActions.attack?.isRunning() ? "attack" : "idle";
         }
       } else {
         lionMode = playerEscapedVertically && lionDistance < 24 ? "watch" : "patrol";
