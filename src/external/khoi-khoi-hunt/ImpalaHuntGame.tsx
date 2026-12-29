@@ -266,15 +266,21 @@ export default function ImpalaHuntGame() {
         const idle = gltf.animations.find((clip: any) => /idle/i.test(clip.name));
         const walk = gltf.animations.find((clip: any) => /walk/i.test(clip.name));
         const run = gltf.animations.find((clip: any) => /run/i.test(clip.name));
-        const fly = gltf.animations.find((clip: any) => /fly|flight|hover|airborne/i.test(clip.name));
-        const takeoff = gltf.animations.find((clip: any) => /take.?off/i.test(clip.name));
-        const land = gltf.animations.find((clip: any) => /land(ing)?/i.test(clip.name));
+        const fly = gltf.animations.find((clip: any) => /fly|flight|hover|airborne|glide/i.test(clip.name));
+        const takeoff = gltf.animations.find((clip: any) => /take.?off|jump.?start|launch/i.test(clip.name));
+        const land = gltf.animations.find((clip: any) => /land(ing)?|touch.?down|fall.?to.?ground/i.test(clip.name));
         if (idle) hunterActions.idle = hunterMixer.clipAction(idle);
         if (walk) hunterActions.walk = hunterMixer.clipAction(walk);
         if (run) hunterActions.run = hunterMixer.clipAction(run);
         if (fly) hunterActions.fly = hunterMixer.clipAction(fly);
         if (takeoff) hunterActions.takeoff = hunterMixer.clipAction(takeoff);
         if (land) hunterActions.land = hunterMixer.clipAction(land);
+        // Flight transitions are authored one-shots; airborne flight loops continuously.
+        hunterActions.takeoff?.setLoop((THREE as any).LoopOnce, 1);
+        if (hunterActions.takeoff) hunterActions.takeoff.clampWhenFinished = true;
+        hunterActions.fly?.setLoop((THREE as any).LoopRepeat, Infinity);
+        hunterActions.land?.setLoop((THREE as any).LoopOnce, 1);
+        if (hunterActions.land) hunterActions.land.clampWhenFinished = true;
         const first = hunterActions.idle || hunterActions.walk || hunterActions.run;
         if (first) { first.play(); activeHunterAction = first === hunterActions.idle ? "idle" : first === hunterActions.walk ? "walk" : "run"; }
         loadStatus.hunter = "loaded";
@@ -314,12 +320,12 @@ export default function ImpalaHuntGame() {
     const arrowHead = new THREE.ConeGeometry(.045, .2, 6);
     const arrowStone = new THREE.MeshStandardMaterial({ color: "#c2c4b8", roughness: .95 });
     const bowRig = new THREE.Group(); bowRig.position.set(.38, 1.25, -.48);
-    const bowCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0,-.48,0),new THREE.Vector3(.17,-.31,0),new THREE.Vector3(.22,0,0),new THREE.Vector3(.17,.31,0),new THREE.Vector3(0,.48,0)]);
-    const bow = new THREE.Mesh(new THREE.TubeGeometry(bowCurve,24,.035,8,false),new THREE.MeshStandardMaterial({color:"#684326",roughness:.82})); bow.castShadow=true; bowRig.add(bow);
+    const bowCurve = new (THREE as any).CatmullRomCurve3([new THREE.Vector3(0,-.48,0),new THREE.Vector3(.17,-.31,0),new THREE.Vector3(.22,0,0),new THREE.Vector3(.17,.31,0),new THREE.Vector3(0,.48,0)]);
+    const bow = new THREE.Mesh(new (THREE as any).TubeGeometry(bowCurve,24,.035,8,false),new THREE.MeshStandardMaterial({color:"#684326",roughness:.82})); bow.castShadow=true; bowRig.add(bow);
     const bowStringPositions = new Float32Array([0,-.48,0, 0,0,0, 0,.48,0]);
-    const bowStringGeometry = new THREE.BufferGeometry();
+    const bowStringGeometry = new (THREE as any).BufferGeometry();
     bowStringGeometry.setAttribute("position",new THREE.BufferAttribute(bowStringPositions,3));
-    const bowString = new THREE.Line(bowStringGeometry,new THREE.LineBasicMaterial({color:"#e3d8b9"})); bowRig.add(bowString);
+    const bowString = new (THREE as any).Line(bowStringGeometry,new (THREE as any).LineBasicMaterial({color:"#e3d8b9"})); bowRig.add(bowString);
     const nockedArrow = new THREE.Group(); const nockShaft = new THREE.Mesh(arrowShaft,arrowWood); nockShaft.rotation.x=Math.PI/2; nockedArrow.add(nockShaft);
     const nockTip = new THREE.Mesh(arrowHead,arrowStone); nockTip.rotation.x=-Math.PI/2; nockTip.position.z=-.62; nockedArrow.add(nockTip); bowRig.add(nockedArrow); hunter.add(bowRig);
     let drawAmount=0, wasFiring=false;
