@@ -913,7 +913,6 @@ export default function ImpalaHuntGame() {
       const elapsed = now / 1000;
       const sunPhase = (elapsed % dayCycleSeconds) / dayCycleSeconds * Math.PI * 2 - Math.PI / 2;
       const daylight = clamp((Math.sin(sunPhase) + .12) / 1.12, 0, 1);
-      const nightVisibility = .46 + daylight * .54;
       const duskFactor = clamp(1 - Math.abs(Math.sin(sunPhase)) * 2.4, 0, 1);
       const weatherPhase = (elapsed % weatherCycleSeconds) / weatherCycleSeconds;
       const cloudiness = weatherPhase > .36 && weatherPhase < .72 ? .72 : weatherPhase > .72 && weatherPhase < .9 ? .42 : .08;
