@@ -256,16 +256,13 @@ export default function ImpalaHuntGame() {
   const [aimStick, setAimStick] = useState({ x: 0, y: 0 });
   const [flightStatus, setFlightStatus] = useState("GROUNDED");
   const [health, setHealth] = useState(100);
-  const [hunts, setHunts] = useState(0);
-  const [deaths, setDeaths] = useState(0);
+  const [hunts, setHunts] = useState(() => { try { if (typeof window !== "undefined") { const record = JSON.parse(window.localStorage.getItem("khoi-hunt-camp-progress") || "{}"); return Number.isFinite(record.hunts) ? Math.max(0, Math.floor(record.hunts)) : 0; } } catch { /* start fresh */ } return 0; });
+  const [deaths, setDeaths] = useState(() => { try { if (typeof window !== "undefined") { const record = JSON.parse(window.localStorage.getItem("khoi-hunt-camp-progress") || "{}"); return Number.isFinite(record.deaths) ? Math.max(0, Math.floor(record.deaths)) : 0; } } catch { /* start fresh */ } return 0; });
   const [trackingMode, setTrackingMode] = useState(false);
   const campTier = Math.min(3, Math.floor(hunts / 3));
   const [trackingHint, setTrackingHint] = useState("TRACKS HIDDEN · SCAN THE BUSHVELD");
   const trackingModeRef = useRef(false);
 
-  useEffect(() => {
-    try { const saved = JSON.parse(window.localStorage.getItem("khoi-hunt-camp-progress") || "{}"); if (Number.isFinite(saved.hunts)) setHunts(Math.max(0, Math.floor(saved.hunts))); if (Number.isFinite(saved.deaths)) setDeaths(Math.max(0, Math.floor(saved.deaths))); } catch { /* use a fresh field record */ }
-  }, []);
   useEffect(() => {
     try { window.localStorage.setItem("khoi-hunt-camp-progress", JSON.stringify({ hunts, deaths })); } catch { /* session progress still works */ }
   }, [hunts, deaths]);
