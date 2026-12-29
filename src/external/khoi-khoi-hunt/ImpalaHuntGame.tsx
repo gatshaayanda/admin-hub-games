@@ -324,7 +324,7 @@ export default function ImpalaHuntGame() {
     const bow = new THREE.Mesh(new (THREE as any).TubeGeometry(bowCurve,24,.035,8,false),new THREE.MeshStandardMaterial({color:"#684326",roughness:.82})); bow.castShadow=true; bowRig.add(bow);
     const bowStringPositions = new Float32Array([0,-.48,0, 0,0,0, 0,.48,0]);
     const bowStringGeometry = new (THREE as any).BufferGeometry();
-    bowStringGeometry.setAttribute("position",new THREE.BufferAttribute(bowStringPositions,3));
+    bowStringGeometry.setAttribute("position",new (THREE as any).BufferAttribute(bowStringPositions,3));
     const bowString = new (THREE as any).Line(bowStringGeometry,new (THREE as any).LineBasicMaterial({color:"#e3d8b9"})); bowRig.add(bowString);
     const nockedArrow = new THREE.Group(); const nockShaft = new THREE.Mesh(arrowShaft,arrowWood); nockShaft.rotation.x=Math.PI/2; nockedArrow.add(nockShaft);
     const nockTip = new THREE.Mesh(arrowHead,arrowStone); nockTip.rotation.x=-Math.PI/2; nockTip.position.z=-.62; nockedArrow.add(nockTip); bowRig.add(nockedArrow); hunter.add(bowRig);
@@ -431,7 +431,7 @@ export default function ImpalaHuntGame() {
       }
       hunterMixer?.update(dt);
       drawAmount=damp(drawAmount,input.fire?1:0,input.fire?13:18,dt); bowRig.rotation.z=aimActive?clamp(input.aimX*-.16,-.18,.18):0; nockedArrow.position.z=-.04+drawAmount*.34;
-      bowStringPositions[3]=0; bowStringPositions[4]=0; bowStringPositions[5]=drawAmount*.34; (bowString.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate=true;
+      bowStringPositions[3]=0; bowStringPositions[4]=0; bowStringPositions[5]=drawAmount*.34; (bowString.geometry.getAttribute('position') as any).needsUpdate=true;
       hunter.rotation.z = clamp(-smoothedSteer * .035, -.045, .045);
       if (boosting) sprintEnergy = Math.max(0, sprintEnergy - dt * 25);
       else sprintEnergy = Math.min(100, sprintEnergy + dt * 11);
