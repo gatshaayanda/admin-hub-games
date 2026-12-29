@@ -695,10 +695,22 @@ export default function ImpalaHuntGame() {
       const nextZ = hunter.position.z + vz * dt;
       const clearAt = (x: number, z: number) => {
         if (Math.abs(x) > 148 || z > 12 || z < -252) return false;
-        return collisionSpheres.every((obstacle) => {
+        const blockedByStatic = collisionSpheres.some((obstacle) => {
           const dx = x - obstacle.x, dz = z - obstacle.z;
           const minimum = obstacle.radius + .58;
-          return dx * dx + dz * dz >= minimum * minimum;
+          return dx * dx + dz * dz < minimum * minimum;
+        });
+        if (blockedByStatic) return false;
+        // Wildlife are solid actors too: the hunter cannot walk through the herd,
+        // the porcupine or the lion while they move around the world.
+        const actors = [
+          ...herd.filter((animal) => !animal.userData.hunted).map((animal) => ({ position: animal.position, radius: .78 })),
+          { position: porcupine.position, radius: .62 },
+          { position: lion.position, radius: .95 },
+        ];
+        return actors.every(({ position, radius }) => {
+          const dx = x - position.x, dz = z - position.z;
+          return dx * dx + dz * dz >= (radius + .58) * (radius + .58);
         });
       };
       if (clearAt(nextX, hunter.position.z)) hunter.position.x = nextX;
