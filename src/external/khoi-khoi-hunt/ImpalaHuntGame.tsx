@@ -356,12 +356,16 @@ export default function ImpalaHuntGame() {
           locomotion.torso.rotation.x = -.12;
         } else {
           const stride = Math.min(1, actualSpeed / 5.5);
-          const swing = Math.sin(now * (sprinting ? 12 : 9) / 1000) * stride * .68;
+          // Advance the gait by distance travelled, not wall-clock time.
+          // This keeps the fallback feet from cycling rapidly while the
+          // hunter slows down, a common source of visible foot skating.
+          gaitPhase += actualSpeed * 1.72 * dt;
+          const swing = Math.sin(gaitPhase) * stride * .68;
           locomotion.legs[0].rotation.x = swing;
           locomotion.legs[1].rotation.x = -swing;
           locomotion.arms[0].rotation.x = -swing * .65;
           locomotion.arms[1].rotation.x = swing * .65;
-          locomotion.torso.position.y = 1.13 + (moving ? Math.abs(Math.sin(now * (sprinting ? 24 : 18) / 1000)) * (sprinting ? .018 : .009) : Math.sin(now * .0018) * .006);
+          locomotion.torso.position.y = 1.13 + (moving ? Math.abs(Math.sin(gaitPhase * 2)) * (sprinting ? .018 : .009) : Math.sin(now * .0018) * .006);
           locomotion.torso.rotation.x = moving ? -(sprinting ? .075 : .025) * stride : 0;
         }
       } else {
@@ -377,8 +381,10 @@ export default function ImpalaHuntGame() {
           current?.fadeOut(.18);
           activeHunterAction = desiredAction;
         }
-        if (activeHunterAction === "run") hunterActions.run?.setEffectiveTimeScale(sprinting ? 1.12 : .95);
-        if (activeHunterAction === "walk") hunterActions.walk?.setEffectiveTimeScale(1);
+        // Scale authored clips to the controller's real speed. A fixed-rate
+        // walk/run clip kept stepping after deceleration and looked like skating.
+        if (activeHunterAction === "run") hunterActions.run?.setEffectiveTimeScale(clamp(actualSpeed / 6.8, .68, 1.28));
+        if (activeHunterAction === "walk") hunterActions.walk?.setEffectiveTimeScale(clamp(actualSpeed / 4.6, .55, 1.3));
       }
       hunterMixer?.update(dt);
       hunter.rotation.z = clamp(-smoothedSteer * .035, -.045, .045);
