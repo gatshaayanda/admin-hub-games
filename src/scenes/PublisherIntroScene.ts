@@ -217,7 +217,7 @@ export class PublisherIntroScene extends Phaser.Scene {
       const next = mixer.clipAction(clip);
       next.reset();
       next.setLoop(loop, loop === LOOP_ONCE ? 1 : Infinity);
-      next.clampWhenFinished = loop === LoopOnce;
+      next.clampWhenFinished = loop === LOOP_ONCE;
       next.fadeIn(fade).play();
       if (activeAction && activeAction !== next) activeAction.fadeOut(fade);
       activeAction = next;
