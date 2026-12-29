@@ -348,7 +348,7 @@ export default function ImpalaHuntGame() {
       const boosting = input.sprint && sprintEnergy > 0 && throttle > .05;
       forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
       const aimActive = Math.hypot(input.aimX,input.aimY)>.12;
-      if(aimActive){camera.getWorldDirection(cameraForward);cameraForward.y=0;cameraForward.normalize();cameraRight.setFromMatrixColumn(camera.matrixWorld,0);cameraRight.y=0;cameraRight.normalize();aimDirection.copy(cameraForward).multiplyScalar(-input.aimY).addScaledVector(cameraRight,input.aimX).normalize();yaw=Math.atan2(-aimDirection.x,-aimDirection.z);forward.set(-Math.sin(yaw),0,-Math.cos(yaw));}else aimDirection.copy(forward);
+      if(aimActive){camera.getWorldDirection(cameraForward);cameraForward.y=0;cameraForward.normalize();cameraRight.setFromMatrixColumn(camera.matrixWorld,0);cameraRight.y=0;cameraRight.normalize();aimDirection.copy(cameraForward).addScaledVector(cameraRight,input.aimX*.85).normalize();yaw=Math.atan2(-aimDirection.x,-aimDirection.z);forward.set(-Math.sin(yaw),0,-Math.cos(yaw));}else aimDirection.copy(forward);
       const maxSpeed = boosting ? 8.2 : 5.1;
       const targetSpeed = throttle * maxSpeed;
       const targetVx = forward.x * targetSpeed;
