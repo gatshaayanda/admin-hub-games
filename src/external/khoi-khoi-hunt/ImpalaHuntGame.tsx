@@ -419,6 +419,8 @@ export default function ImpalaHuntGame() {
           alertDelay: index * .22 + (herdIndex % 2) * .3,
           fleeX: 0,
           fleeZ: 0,
+          waterNeed: .42 + random() * .34,
+          waterTargetAngle: angle + (random() - .5) * .7,
         };
         herd.push(animal);
         herdFallbacks.push(fallback);
@@ -517,11 +519,28 @@ export default function ImpalaHuntGame() {
       scene.add(crater);
       addCollider(-27, -102, 4.1);
     });
+    // A permanent waterhole gives wildlife a shared resource and creates a natural meeting point.
+    // The rim is shallow and traversable rather than a solid collision wall.
+    const waterhole = { x: 24, z: -92, radius: 7.4, shoreRadius: 10.2 };
+    const waterSurface = new THREE.Mesh(new THREE.CircleGeometry(waterhole.radius, 48), new THREE.MeshStandardMaterial({ color: "#4d817b", roughness: .24, metalness: .08, transparent: true, opacity: .84 }));
+    waterSurface.rotation.x = -Math.PI / 2; waterSurface.position.set(waterhole.x, .055, waterhole.z); scene.add(waterSurface);
+    const waterRim = new THREE.Mesh(new THREE.RingGeometry(waterhole.radius + .25, waterhole.shoreRadius, 48), new THREE.MeshStandardMaterial({ color: "#b29a68", roughness: 1, side: (THREE as any).DoubleSide }));
+    waterRim.rotation.x = -Math.PI / 2; waterRim.position.set(waterhole.x, .012, waterhole.z); scene.add(waterRim);
+    const reedMat = new THREE.MeshStandardMaterial({ color: "#7c8750", roughness: 1 });
+    for (let i = 0; i < 30; i++) {
+      const angle = i / 30 * Math.PI * 2;
+      const reed = new THREE.Mesh(new THREE.ConeGeometry(.09, .72 + (i % 3) * .12, 4), reedMat);
+      reed.position.set(waterhole.x + Math.cos(angle) * (waterhole.radius + .65), .36, waterhole.z + Math.sin(angle) * (waterhole.radius + .65));
+      reed.rotation.z = Math.cos(angle) * .12; scene.add(reed);
+    }
+    const waterRipples: THREE.Mesh[] = [];
+    for (let i = 0; i < 3; i++) {
+      const ripple = new THREE.Mesh(new THREE.RingGeometry(.45, .52, 32), new THREE.MeshBasicMaterial({ color: "#c4e0d1", transparent: true, opacity: .42, side: (THREE as any).DoubleSide, depthWrite: false }));
+      ripple.rotation.x = -Math.PI / 2; ripple.position.set(waterhole.x + (i - 1) * 1.7, .075 + i * .001, waterhole.z + (i % 2 ? .8 : -.8));
+      scene.add(ripple); waterRipples.push(ripple);
+    }
     loadGrab3D(ASSET_URLS.duckPond, (pond) => {
-      fitModelHeight(pond, 1.55);
-      pond.position.set(24, 0, -92);
-      scene.add(pond);
-      addCollider(24, -92, 4.6);
+      fitModelHeight(pond, 1.55); pond.position.set(waterhole.x, .02, waterhole.z); scene.add(pond);
     });
     loadGrab3D(ASSET_URLS.puddle, (source) => {
       fitLongestSide(source, 3.05);
@@ -626,7 +645,7 @@ export default function ImpalaHuntGame() {
     let activeLionAction = "";
     let lionAttackCooldown = 0;
     let playerHealth = 100;
-    let lionMode: "patrol" | "chase" | "attack" | "watch" = "patrol";
+    let lionMode: "patrol" | "stalk" | "chase" | "attack" | "watch" = "patrol";
     let lionLoaded = false;
     const mountLion = (gltf: any) => {
       const visual = gltf.scene as THREE.Group;
@@ -971,7 +990,8 @@ export default function ImpalaHuntGame() {
       forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
       const aimActive = Math.hypot(input.aimX,input.aimY)>.12;
       if(aimActive){camera.getWorldDirection(cameraForward);cameraForward.y=0;cameraForward.normalize();cameraRight.setFromMatrixColumn(camera.matrixWorld,0);cameraRight.y=0;cameraRight.normalize();aimDirection.copy(cameraForward).addScaledVector(cameraRight,input.aimX*.85).normalize();yaw=Math.atan2(-aimDirection.x,-aimDirection.z);forward.set(-Math.sin(yaw),0,-Math.cos(yaw));}else { yaw=moveYaw; forward.copy(movementForward); aimDirection.copy(forward); }
-      const maxSpeed = boosting ? 8.2 : 5.1;
+      const inShallows = flightMotion.height < 1.2 && Math.hypot(hunter.position.x - waterhole.x, hunter.position.z - waterhole.z) < waterhole.radius + 2.4;
+      const maxSpeed = (boosting ? 8.2 : 5.1) * (inShallows ? .58 : 1);
       const targetSpeed = throttle * maxSpeed;
       const targetVx = movementForward.x * targetSpeed;
       const targetVz = movementForward.z * targetSpeed;
@@ -1232,6 +1252,11 @@ export default function ImpalaHuntGame() {
         (spark.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / 0.5);
         if (life <= 0) spark.visible = false;
       });
+      waterRipples.forEach((ripple, index) => {
+        const pulse = (now * .00022 + index / 3) % 1;
+        ripple.scale.setScalar(.65 + pulse * 1.45);
+        (ripple.material as THREE.MeshBasicMaterial).opacity = (1 - pulse) * .34;
+      });
       tumbleweeds.forEach((plant, index) => {
         plant.rotation.z += dt * (0.42 + index * 0.08);
         plant.position.x += Math.sin(now * 0.00045 + index) * dt * 0.18;
@@ -1259,10 +1284,14 @@ export default function ImpalaHuntGame() {
       const playerEscapedVertically = flightMotion.height > 3.1;
       let desiredLionAction = "idle";
       if (lionLoaded && lionDistance < 24 && !playerEscapedVertically) {
-        lionMode = lionDistance < 1.85 ? "attack" : "chase";
+        const hunterIsQuiet = actualSpeed < 3.5 && now - lastShot >= 900;
+        lionMode = lionDistance < 1.85 ? "attack" : hunterIsQuiet && lionDistance > 10 ? "stalk" : "chase";
         const direction = lionToHunter.normalize();
         lion.rotation.y = Math.atan2(-direction.x, -direction.z);
-        if (lionMode === "chase") {
+        if (lionMode === "stalk") {
+          lion.position.addScaledVector(direction, dt * 1.35);
+          desiredLionAction = lionActions.walk ? "walk" : "idle";
+        } else if (lionMode === "chase") {
           lion.position.addScaledVector(direction, dt * (lionDistance < 8 ? 4.2 : 3.0));
           desiredLionAction = lionActions.run ? "run" : lionActions.walk ? "walk" : "idle";
         } else if (lionAttackCooldown <= 0) {
@@ -1289,8 +1318,13 @@ export default function ImpalaHuntGame() {
         lionMode = playerEscapedVertically && lionDistance < 24 ? "watch" : "patrol";
         desiredLionAction = lionActions.idle ? "idle" : "walk";
         if (lionDistance > 30) {
-          lion.position.x = damp(lion.position.x, -25 + Math.sin(now * 0.00022) * 2.5, 0.18, dt);
-          lion.position.z = damp(lion.position.z, -86 + Math.cos(now * 0.00022) * 3.5, 0.18, dt);
+          // Between encounters the lion patrols the waterhole perimeter, where
+          // its scent and movement can disturb animals gathering to drink.
+          const patrolAngle = now * .00013;
+          const patrolX = waterhole.x + Math.cos(patrolAngle) * 15;
+          const patrolZ = waterhole.z + Math.sin(patrolAngle) * 12;
+          lion.position.x = damp(lion.position.x, patrolX, .08, dt);
+          lion.position.z = damp(lion.position.z, patrolZ, .08, dt);
         }
       }
       if (desiredLionAction !== activeLionAction && lionActions[desiredLionAction]) {
@@ -1368,13 +1402,43 @@ export default function ImpalaHuntGame() {
         const speedBySpecies: Record<HerdSpecies, number> = { impala: 9.2, zebra: 8.2, wildebeest: 7.1, kudu: 7.8, elephant: 4.1 };
         const detectionBySpecies: Record<HerdSpecies, number> = { impala: 28, zebra: 31, wildebeest: 26, kudu: 24, elephant: 34 };
         const distance = animal.position.distanceTo(hunter.position);
+        data.waterNeed = Math.min(1, (data.waterNeed as number) + dt * .008);
         const herdAlarm = alarmedHerds.has(data.herdId);
         const noiseRadius = detectionBySpecies[species] + (movingNoise ? 12 : 0);
-        const detected = distance < noiseRadius && (distance < detectionBySpecies[species] || movingNoise || shotNoise);
-        if ((data.state === "graze" || data.state === "rest") && (detected || herdAlarm)) {
+        const lionThreat = lionLoaded && animal.position.distanceTo(lion.position) < 25;
+        const detected = (distance < noiseRadius && (distance < detectionBySpecies[species] || movingNoise || shotNoise)) || lionThreat;
+        if ((data.state === "graze" || data.state === "rest") && data.waterNeed > .76 && !detected && !herdAlarm) {
+          data.state = "waterApproach";
+          data.stateTimer = 0;
+        } else if ((data.state === "graze" || data.state === "rest") && (detected || herdAlarm)) {
           data.state = "alert";
           data.stateTimer = Math.max(.55, 1.35 + data.alertDelay);
           data.alertDelay = 0;
+        } else if (data.state === "waterApproach") {
+          if (detected || herdAlarm) {
+            data.state = "alert"; data.stateTimer = .7 + data.alertDelay;
+          } else {
+            const targetX = waterhole.x + Math.cos(data.waterTargetAngle as number) * (waterhole.radius + 1.1);
+            const targetZ = waterhole.z + Math.sin(data.waterTargetAngle as number) * (waterhole.radius + 1.1);
+            const toWater = new THREE.Vector3(targetX - animal.position.x, 0, targetZ - animal.position.z);
+            const remaining = toWater.length();
+            if (remaining < .85) {
+              data.state = "drink"; data.stateTimer = 4.5 + (i % 4) * 1.25;
+              animal.rotation.y = Math.atan2(-Math.cos(data.waterTargetAngle as number), Math.sin(data.waterTargetAngle as number));
+            } else {
+              toWater.normalize(); animal.position.addScaledVector(toWater, dt * speedBySpecies[species] * .32);
+              animal.rotation.y = damp(animal.rotation.y, Math.atan2(-toWater.x, -toWater.z), 4, dt);
+            }
+          }
+        } else if (data.state === "drink") {
+          if (detected || herdAlarm) { data.state = "alert"; data.stateTimer = .55 + data.alertDelay; }
+          else {
+            data.stateTimer -= dt;
+            if (data.stateTimer <= 0) {
+              data.waterNeed = .08; data.state = "graze"; data.stateTimer = 5 + (i % 4) * 1.1;
+              data.waterTargetAngle = (data.waterTargetAngle as number) + Math.PI * (.72 + random() * .55);
+            }
+          }
         } else if (data.state === "alert") {
           data.stateTimer -= dt;
           if (detected || herdAlarm) {
@@ -1447,7 +1511,7 @@ export default function ImpalaHuntGame() {
             const phase = now * (moving ? .012 : .002) + data.phase + (legIndex % 2) * Math.PI;
             leg.rotation.x = Math.sin(phase) * stride * .62;
           });
-          const grazing = data.state === "graze" ? Math.max(0, Math.sin(now * .0018 + data.phase)) : 0;
+          const grazing = data.state === "graze" ? Math.max(0, Math.sin(now * .0018 + data.phase)) : data.state === "drink" ? .72 : 0;
           parts.head.rotation.x = damp(parts.head.rotation.x, grazing * .34 + (data.state === "alert" || data.state === "alarm" ? -.12 : 0), 4, dt);
           parts.body.position.y = damp(parts.body.position.y, (species === "elephant" ? 1.35 : .98) - (data.state === "rest" ? .08 : 0) + (moving ? Math.abs(Math.sin(now * .012 + data.phase)) * .08 : 0), 5, dt);
         }
