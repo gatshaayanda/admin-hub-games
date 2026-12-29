@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { updateFlightMotion, type FlightMotion } from "./flight-state";
 
-type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean; lift: number; aimX: number; aimY: number };
+type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean; lift: number; aimX: number; aimY: number; rest?: boolean };
 type TouchOrigin = { x: number; y: number; pointerId: number };
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const damp = (current: number, target: number, rate: number, dt: number) => current + (target - current) * (1 - Math.exp(-rate * dt));
@@ -246,7 +246,7 @@ function makeImpala(seed: number) {
 
 export default function ImpalaHuntGame() {
   const mountRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<InputState>({ steer: 0, throttle: 0, sprint: false, fire: false, lift: 0, aimX: 0, aimY: 0 });
+  const inputRef = useRef<InputState>({ steer: 0, throttle: 0, sprint: false, fire: false, lift: 0, aimX: 0, aimY: 0, rest: false });
   const touchOriginRef = useRef<TouchOrigin | null>(null);
   const aimTouchOriginRef = useRef<TouchOrigin | null>(null);
   const [started, setStarted] = useState(false);
@@ -372,7 +372,9 @@ export default function ImpalaHuntGame() {
     const roof = new THREE.Mesh(new THREE.BoxGeometry(3.2, .12, 2.1), campCloth); roof.position.set(2.85, 2.35, -2.6); shelterTier.add(roof); camp.add(shelterTier);
     const supplyTier = new THREE.Group(); supplyTier.visible = false; const crate = new THREE.Mesh(new THREE.BoxGeometry(.9, .72, .8), campWood); crate.position.set(3.1, .42, -1); supplyTier.add(crate); camp.add(supplyTier);
     const beaconTier = new THREE.Group(); beaconTier.visible = false; const post = new THREE.Mesh(new THREE.CylinderGeometry(.09, .12, 3.4, 6), campWood); post.position.set(-.2, 1.7, 3.1); beaconTier.add(post); const lamp = new THREE.Mesh(new THREE.SphereGeometry(.32, 8, 6), new THREE.MeshBasicMaterial({ color: "#f2c66d" })); lamp.position.set(-.2, 3.45, 3.1); beaconTier.add(lamp); camp.add(beaconTier);
-    let displayedCampTier = 0, totalHunted = 0, campRestClock = 0;
+    let savedFieldHunts = 0; try { const record = JSON.parse(window.localStorage.getItem("khoi-hunt-camp-progress") || "{}"); if (Number.isFinite(record.hunts)) savedFieldHunts = Math.max(0, Math.floor(record.hunts)); } catch { /* no saved record */ }
+    let displayedCampTier = Math.min(3, Math.floor(savedFieldHunts / 3)), totalHunted = savedFieldHunts, campRestClock = 0;
+    shelterTier.visible = displayedCampTier >= 1; supplyTier.visible = displayedCampTier >= 2; beaconTier.visible = displayedCampTier >= 3;
     // Five distinct Botswana wildlife populations share one lightweight herd AI.
     // Only the impala use the downloaded model; the other native species have
     // deliberately simple, recognisable procedural silhouettes as fallbacks.
