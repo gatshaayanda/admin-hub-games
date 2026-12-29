@@ -240,7 +240,7 @@ export default function ImpalaHuntGame() {
       (gltf) => {
         const visual = gltf.scene;
         visual.rotation.y = Math.PI; // Grab3D face details point +Z; gameplay forward is -Z.
-        const bounds = new THREE.Box3().setFromObject(visual);
+        const bounds = new (THREE as any).Box3().setFromObject(visual);
         const dimensions = bounds.getSize(new THREE.Vector3());
         const modelScale = dimensions.y > 0 ? 1.55 / dimensions.y : 1;
         visual.scale.setScalar(modelScale);
@@ -251,7 +251,7 @@ export default function ImpalaHuntGame() {
             const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
             // The exported preset carries a rod and potion in its hand slots.
             // Hide those accessory materials while retaining the skinned hands.
-            materials.forEach((material) => {
+            materials.forEach((material: THREE.Material) => {
               if (/^hand[RL]_/.test(material.name)) material.visible = false;
             });
             mesh.castShadow = true;
