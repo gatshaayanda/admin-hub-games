@@ -4,18 +4,19 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { adminHubAudio } from '../audio';
 import { renderCatalog } from '../catalog';
 
+// The intro uses the same hunter model and bushveld palette as Khoi Khoi Impala Hunt.
+// These are the owner's supplied GLB assets; no geometric character/vehicle substitutes.
 const MODEL_URLS = {
-  car: 'https://www.dropbox.com/scl/fi/3kz29kzafb8qw6zdy30z1/1950s-roadster.glb?rlkey=pypdjpgxkmcs0z5okhfy9lrhi&raw=1',
-  character: 'https://www.dropbox.com/scl/fi/pmo4alm6x4q26xyni6tqg/guitarist.glb?rlkey=hvc3t0rnd483v7xioqkml7pkg&raw=1',
-  house: 'https://www.dropbox.com/scl/fi/mnuujtb4c358d5je6wj7z/modern-house.glb?rlkey=psqvq40kh3c73ukmwjz6q20rq&raw=1',
-  tree: 'https://www.dropbox.com/scl/fi/742kq46rq8clx2l0f0f7b/baobab-tree.glb?rlkey=4rvet3ypl108i3g20kochw4ay&raw=1',
+  car: 'https://dl.dropboxusercontent.com/scl/fi/3kz29kzafb8qw6zdy30z1/1950s-roadster.glb?rlkey=pypdjpgxkmcs0z5okhfy9lrhi&dl=0',
+  character: 'https://dl.dropboxusercontent.com/scl/fi/g907cxahxczpus21o4qfo/grab3d-cozy-character.glb?rlkey=nyjyvw9kkcrgv8jkjgl0137ys&dl=0',
+  house: 'https://dl.dropboxusercontent.com/scl/fi/mnuujtb4c358d5je6wj7z/modern-house.glb?rlkey=psqvq40kh3c73ukmwjz6q20rq&dl=0',
+  tree: 'https://dl.dropboxusercontent.com/scl/fi/742kq46rq8clx2l0f0f7b/baobab-tree.glb?rlkey=4rvet3ypl108i3g20kochw4ay&dl=0',
 };
 
 export class PublisherIntroScene extends Phaser.Scene {
   private leaving = false;
   private introReady = false;
   private webglRenderer?: THREE.WebGLRenderer;
-  private world?: THREE.Scene;
   private camera?: THREE.PerspectiveCamera;
   private frameId = 0;
   private cleanup3d?: () => void;
@@ -23,40 +24,34 @@ export class PublisherIntroScene extends Phaser.Scene {
   private ambientBrand?: Phaser.GameObjects.Text;
   private skipOverlay?: HTMLDivElement;
 
-  constructor() {
-    super('PublisherIntroScene');
-  }
+  constructor() { super('PublisherIntroScene'); }
 
   create() {
     adminHubAudio.start();
-    this.cameras.main.setBackgroundColor('#101711');
     const { width, height } = this.scale;
+    this.cameras.main.setBackgroundColor('#b9d0d0');
     this.scale.on(Phaser.Scale.Events.RESIZE, this.handleResize, this);
-
     this.ambientBrand = this.add.text(width * 0.055, height * 0.07, 'ADMIN HUB GAMES', {
-      fontFamily: 'monospace', fontSize: '12px', fontStyle: 'bold',
-      color: '#f3e8ce', letterSpacing: 2.5,
+      fontFamily: 'system-ui, sans-serif', fontSize: '12px', fontStyle: 'bold',
+      color: '#f5f1df', letterSpacing: 2.5,
     }).setDepth(30).setAlpha(0);
-
     this.skipHint = this.add.text(width * 0.95, height * 0.92, 'TAP TO ENTER', {
-      fontFamily: 'monospace', fontSize: '10px', fontStyle: 'bold',
-      color: '#f3e8ce', letterSpacing: 1.5,
+      fontFamily: 'system-ui, sans-serif', fontSize: '10px', fontStyle: 'bold',
+      color: '#f5f1df', letterSpacing: 1.5,
     }).setOrigin(1, 0.5).setDepth(90).setAlpha(0);
 
     const skip = () => this.skipIntro();
     this.input.keyboard?.on('keydown', skip);
-    this.input.on('pointerdown', skip);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize, this);
       this.input.keyboard?.off('keydown', skip);
-      this.input.off('pointerdown', skip);
       this.destroy3d();
     });
 
     this.startCinematic(width, height).catch((error) => {
-      console.error('[PublisherIntro] 3D intro failed; using fallback scene.', error);
+      console.error('[PublisherIntro] Supplied GLB intro could not load; restoring the previous intro.', error);
       this.destroy3d();
-      this.showFallback(width, height);
+      this.startLegacyIntro(this.scale.width, this.scale.height);
     });
   }
 
@@ -64,311 +59,224 @@ export class PublisherIntroScene extends Phaser.Scene {
     const parent = this.game.canvas.parentElement;
     if (!parent) throw new Error('Phaser canvas parent is unavailable');
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    const loader = new GLTFLoader();
+    // Load every authored model before replacing the working intro. If a source
+    // URL fails, the old intro remains the safe fallback rather than fake meshes.
+    const [carAsset, personAsset, houseAsset, treeAsset] = await Promise.all([
+      loader.loadAsync(MODEL_URLS.car),
+      loader.loadAsync(MODEL_URLS.character),
+      loader.loadAsync(MODEL_URLS.house),
+      loader.loadAsync(MODEL_URLS.tree),
+    ]);
+    if (this.leaving || !this.game.canvas.parentElement) return;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.05;
     renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:5;display:block;opacity:1;transition:opacity 900ms ease;';
     parent.style.position = 'relative';
     parent.appendChild(renderer.domElement);
+    this.game.canvas.style.visibility = 'hidden';
+    this.webglRenderer = renderer;
+
     const skipOverlay = document.createElement('div');
     skipOverlay.textContent = 'TAP TO ENTER';
-    skipOverlay.style.cssText = 'position:absolute;right:5%;bottom:7%;z-index:7;color:#f3e8ce;font:700 10px monospace;letter-spacing:1.5px;opacity:0;pointer-events:none;transition:opacity 300ms ease;text-shadow:0 1px 5px #222;';
+    skipOverlay.style.cssText = 'position:absolute;right:5%;bottom:7%;z-index:7;color:#f5f1df;font:700 10px system-ui,sans-serif;letter-spacing:1.5px;opacity:0;pointer-events:none;text-shadow:0 1px 5px #222;';
     parent.appendChild(skipOverlay);
     this.skipOverlay = skipOverlay;
     const pointerSkip = () => this.skipIntro();
     renderer.domElement.addEventListener('pointerdown', pointerSkip);
-    this.game.canvas.style.visibility = 'hidden';
-    this.webglRenderer = renderer;
 
-    const world = new THREE.Scene();
-    world.background = new THREE.Color('#d4a36e');
-    world.fog = new THREE.Fog('#d4a36e', 24, 95);
-    this.world = world;
-
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 180);
-    camera.position.set(-10, 6.2, 13);
-    camera.lookAt(0, 1.2, 0);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#b9d0d0');
+    scene.fog = new THREE.Fog('#c5c5a1', 42, 190);
+    const camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 260);
+    camera.position.set(-4, 6.5, 17);
+    camera.lookAt(0, 1.5, -5);
     this.camera = camera;
 
-    world.add(new THREE.HemisphereLight(0xffe7c5, 0x33412d, 2.0));
-    const sun = new THREE.DirectionalLight(0xffd29a, 3.2);
-    sun.position.set(-8, 13, 7);
+    scene.add(new THREE.HemisphereLight('#e5f0ed', '#746044', 2.1));
+    const sun = new THREE.DirectionalLight('#fff0cf', 2.6);
+    sun.position.set(-35, 65, -24);
     sun.castShadow = true;
-    world.add(sun);
+    sun.shadow.mapSize.set(1024, 1024);
+    scene.add(sun);
 
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(180, 180),
-      new THREE.MeshStandardMaterial({ color: '#77734b', roughness: 1 }),
+      new THREE.PlaneGeometry(700, 700),
+      new THREE.MeshStandardMaterial({ color: '#a58a59', roughness: 1 }),
     );
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.04;
+    ground.position.y = -0.08;
     ground.receiveShadow = true;
-    world.add(ground);
+    scene.add(ground);
 
-    const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(100, 12),
-      new THREE.MeshStandardMaterial({ color: '#393a34', roughness: 0.95 }),
+    // A dusty bushveld track, not an asphalt road: same warm earth palette as
+    // the actual Impala Hunt environment.
+    const track = new THREE.Mesh(
+      new THREE.PlaneGeometry(100, 10),
+      new THREE.MeshStandardMaterial({ color: '#92784f', roughness: 1 }),
     );
-    road.rotation.x = -Math.PI / 2;
-    road.position.set(0, 0.005, 2.5);
-    world.add(road);
-    const roadLine = new THREE.Mesh(
-      new THREE.PlaneGeometry(100, 0.12),
-      new THREE.MeshBasicMaterial({ color: '#d6bd83' }),
-    );
-    roadLine.rotation.x = -Math.PI / 2;
-    roadLine.position.set(0, 0.012, 2.5);
-    world.add(roadLine);
+    track.rotation.x = -Math.PI / 2;
+    track.position.set(0, -0.055, 3.4);
+    scene.add(track);
 
-    // Warm Botswana-inspired open landscape: low horizon, distant ridges and a
-    // single destination house. The provided GLBs replace these simple fallbacks
-    // as soon as Dropbox serves the model files to the browser.
-    const ridgeMaterial = new THREE.MeshStandardMaterial({ color: '#77704e', roughness: 1 });
-    for (let i = 0; i < 7; i += 1) {
-      const ridge = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), ridgeMaterial);
-      ridge.scale.set(9 + (i % 3) * 3, 1.7 + (i % 2), 3.5);
-      ridge.position.set(-27 + i * 9, -0.2, -31 - (i % 3) * 5);
-      world.add(ridge);
+    const hillMaterial = new THREE.MeshStandardMaterial({ color: '#87906a', roughness: 1 });
+    for (let i = 0; i < 9; i += 1) {
+      const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), hillMaterial);
+      hill.scale.set(22 + (i % 3) * 8, 5 + (i % 2) * 2, 10);
+      hill.position.set(-110 + i * 28, 2, -95 - (i % 3) * 13);
+      scene.add(hill);
     }
 
-    const car = this.makeCarFallback();
-    car.position.set(-18, 0, 2.5);
-    world.add(car);
+    // Bushveld grass uses the same restrained low-poly treatment as the game.
+    const grassMaterial = new THREE.MeshStandardMaterial({ color: '#77834c', roughness: 1 });
+    const grassGeometry = new THREE.ConeGeometry(0.055, 0.6, 4);
+    let seed = 19;
+    const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 650; i += 1) {
+      const tuft = new THREE.Mesh(grassGeometry, grassMaterial);
+      tuft.position.set((random() - 0.5) * 220, 0.28, -18 - random() * 180);
+      tuft.rotation.z = (random() - 0.5) * 0.4;
+      scene.add(tuft);
+    }
 
-    const house = this.makeHouseFallback();
-    house.position.set(10, 0, -12);
-    world.add(house);
-
-    const tree = this.makeBaobabFallback();
-    tree.position.set(-9, 0, -10);
-    world.add(tree);
-
-    const character = this.makeCharacterFallback();
-    character.visible = false;
-    world.add(character);
-
-    const loader = new GLTFLoader();
-    const loadModel = async (url: string) => {
-      const gltf = await loader.loadAsync(url);
-      const model = gltf.scene;
-      model.traverse((node: any) => {
-        if ((node as THREE.Mesh).isMesh) {
-          const mesh = node as THREE.Mesh;
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-        }
-      });
-      return { model, animations: gltf.animations };
-    };
-    const fit = (object: THREE.Object3D, maxSize: number) => {
-      const box = new THREE.Box3().setFromObject(object);
-      const size = box.getSize(new THREE.Vector3());
+    const fit = (object: THREE.Object3D, targetSize: number) => {
+      const bounds = new THREE.Box3().setFromObject(object);
+      const size = bounds.getSize(new THREE.Vector3());
       const largest = Math.max(size.x, size.y, size.z) || 1;
-      object.scale.multiplyScalar(maxSize / largest);
+      object.scale.multiplyScalar(targetSize / largest);
       const fitted = new THREE.Box3().setFromObject(object);
+      const center = fitted.getCenter(new THREE.Vector3());
+      object.position.x -= center.x;
+      object.position.z -= center.z;
       object.position.y -= fitted.min.y;
     };
+    const prepare = (root: THREE.Object3D) => root.traverse((node) => {
+      const mesh = node as THREE.Mesh;
+      if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
+    });
 
-    // Keep cinematic startup resilient: each supplied model is independent.
-    const [carAsset, houseAsset, treeAsset] = await Promise.all([
-      loadModel(MODEL_URLS.car).catch((e) => { console.warn('Roadster GLB unavailable', e); return null; }),
-      loadModel(MODEL_URLS.house).catch((e) => { console.warn('House GLB unavailable', e); return null; }),
-      loadModel(MODEL_URLS.tree).catch((e) => { console.warn('Baobab GLB unavailable', e); return null; }),
-    ]);
+    const car = carAsset.scene;
+    fit(car, 5.1);
+    prepare(car);
+    car.position.set(-22, 0, 3.4);
+    car.rotation.y = Math.PI / 2;
+    scene.add(car);
 
-    if (this.leaving || !this.webglRenderer) return;
-    if (carAsset) {
-      world.remove(car);
-      fit(carAsset.model, 4.8);
-      carAsset.model.rotation.y = Math.PI / 2;
-      carAsset.model.position.set(0, 0, 2.5);
-      world.add(carAsset.model);
-      car.position.copy(carAsset.model.position);
-      car.visible = false;
-    }
-    if (houseAsset) {
-      world.remove(house);
-      fit(houseAsset.model, 9);
-      houseAsset.model.position.set(10, 0, -12);
-      world.add(houseAsset.model);
-    }
-    if (treeAsset) {
-      world.remove(tree);
-      fit(treeAsset.model, 7);
-      treeAsset.model.position.set(-9, 0, -10);
-      world.add(treeAsset.model);
-    }
+    const house = houseAsset.scene;
+    fit(house, 9);
+    prepare(house);
+    house.position.set(12, 0, -20);
+    scene.add(house);
 
-    let personMixer: THREE.AnimationMixer | null = null;
-    loadModel(MODEL_URLS.character).then((personAsset) => {
-      if (this.leaving || !this.webglRenderer) return;
-      fit(personAsset.model, 1.8);
-      personAsset.model.rotation.y = Math.PI;
-      character.clear();
-      character.add(personAsset.model);
-      if (personAsset.animations.length) {
-        personMixer = new THREE.AnimationMixer(personAsset.model);
-        if (character.visible) personMixer.clipAction(personAsset.animations[0]).play();
-      }
-    }).catch((error) => console.warn('Guitarist GLB unavailable; using the lightweight character fallback.', error));
+    const baobab = treeAsset.scene;
+    fit(baobab, 8);
+    prepare(baobab);
+    baobab.position.set(-11, 0, -17);
+    scene.add(baobab);
 
-    const carRoot = carAsset?.model ?? car;
+    // This is the exact Grab3D character already used by Khoi Khoi Impala Hunt.
+    const character = personAsset.scene;
+    fit(character, 1.55);
+    prepare(character);
+    character.rotation.y = 0;
+    character.position.set(-1.2, 0, 5.2);
+    character.visible = false;
+    scene.add(character);
+
+    const mixer = new THREE.AnimationMixer(character);
+    const idleClip = personAsset.animations.find((clip: any) => /idle/i.test(clip.name));
+    const walkClip = personAsset.animations.find((clip: any) => /walk/i.test(clip.name));
+    const idle = idleClip ? mixer.clipAction(idleClip) : null;
+    const walk = walkClip ? mixer.clipAction(walkClip) : null;
+    if (idle) idle.play();
+    else if (personAsset.animations[0]) mixer.clipAction(personAsset.animations[0]).play();
+
     const clock = new THREE.Clock();
     const start = performance.now();
-    let finished = false;
+    let walking = false;
+    let completed = false;
     const animate = () => {
-      if (!this.webglRenderer || !this.world || !this.camera) return;
+      if (!this.webglRenderer || this.leaving) return;
       const elapsed = (performance.now() - start) / 1000;
-      const dt = Math.min(clock.getDelta(), 0.05);
-      if (personMixer) personMixer.update(dt);
+      const dt = Math.min(clock.getDelta(), 0.04);
+      mixer.update(dt);
 
-      if (elapsed < 4.3) {
-        const t = Math.min(1, elapsed / 4.3);
-        carRoot.position.x = THREE.MathUtils.lerp(-18, 0, t * t * (3 - 2 * t));
-        carRoot.position.z = 2.5;
-        carRoot.rotation.y = Math.PI / 2;
-      } else if (elapsed < 5.5) {
+      if (elapsed < 4.2) {
+        const t = THREE.MathUtils.clamp(elapsed / 4.2, 0, 1);
+        car.position.x = THREE.MathUtils.lerp(-22, -1.5, t * t * (3 - 2 * t));
+        car.position.y = Math.abs(Math.sin(elapsed * 7)) * 0.018;
+      } else if (elapsed < 5.1) {
         if (!character.visible) {
           character.visible = true;
-          character.position.set(0.4, 0, 3.5);
-          // The supplied character may still be loading; it joins the scene as soon as ready.
+          walking = true;
+          if (idle) idle.fadeOut(0.15);
+          if (walk) { walk.reset().fadeIn(0.15).play(); }
         }
-        const exitProgress = THREE.MathUtils.clamp((elapsed - 4.3) / 1.2, 0, 1);
-        character.position.x = 0.4 + Math.sin(exitProgress * Math.PI) * 0.25;
-        character.position.z = THREE.MathUtils.lerp(3.5, 4.8, exitProgress);
+        const t = THREE.MathUtils.clamp((elapsed - 4.2) / 0.9, 0, 1);
+        character.position.x = -1.2 + t * 0.45;
+        character.position.z = 5.2 + t * 1.15;
       } else {
-        character.position.z = 4.8;
-        if (!finished) {
-          finished = true;
+        if (walking) {
+          walking = false;
+          if (walk) walk.fadeOut(0.2);
+          if (idle) idle.reset().fadeIn(0.2).play();
+        }
+        if (!completed) {
+          completed = true;
           this.introReady = true;
-          if (this.skipOverlay) this.skipOverlay.style.opacity = '0.9';
+          skipOverlay.style.opacity = '0.9';
           this.skipHint?.setAlpha(0.85);
           if (this.skipHint) this.tweens.add({ targets: this.skipHint, alpha: 0.35, duration: 900, yoyo: true, repeat: -1 });
-          this.time.delayedCall(1000, () => this.revealBrand());
+          this.time.delayedCall(700, () => this.revealBrand());
         }
-        const reveal = THREE.MathUtils.clamp((elapsed - 5.5) / 3.6, 0, 1);
-        camera.position.x = THREE.MathUtils.lerp(-10, 4.5, reveal);
-        camera.position.y = THREE.MathUtils.lerp(6.2, 4.8, reveal);
-        camera.position.z = THREE.MathUtils.lerp(13, 18, reveal);
-        camera.lookAt(1, 1.2, -5);
+        const reveal = THREE.MathUtils.clamp((elapsed - 5.1) / 3.2, 0, 1);
+        camera.position.x = THREE.MathUtils.lerp(-4, 4.5, reveal);
+        camera.position.y = THREE.MathUtils.lerp(6.5, 5.3, reveal);
+        camera.position.z = THREE.MathUtils.lerp(17, 20, reveal);
+        camera.lookAt(1, 1.5, -7);
       }
-      // Subtle wheel/arrival suspension movement without turning the intro into gameplay.
-      if (elapsed < 4.3) carRoot.position.y = Math.abs(Math.sin(elapsed * 8)) * 0.025;
-      renderer.render(world, camera);
+
+      renderer.render(scene, camera);
       this.frameId = requestAnimationFrame(animate);
     };
     animate();
 
     this.cleanup3d = () => {
       cancelAnimationFrame(this.frameId);
-      personMixer?.stopAllAction();
+      mixer.stopAllAction();
       renderer.domElement.removeEventListener('pointerdown', pointerSkip);
       renderer.dispose();
       renderer.domElement.remove();
       skipOverlay.remove();
       this.skipOverlay = undefined;
       this.webglRenderer = undefined;
-      this.world = undefined;
       this.camera = undefined;
       this.game.canvas.style.visibility = 'visible';
     };
   }
 
-  private makeCarFallback() {
-    const group = new THREE.Group();
-    const paint = new THREE.MeshStandardMaterial({ color: '#b44e2d', metalness: 0.55, roughness: 0.3 });
-    const dark = new THREE.MeshStandardMaterial({ color: '#202426', roughness: 0.7 });
-    const glass = new THREE.MeshStandardMaterial({ color: '#b9d0d0', metalness: 0.3, roughness: 0.18 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.72, 1.9), paint);
-    body.position.y = 0.78;
-    group.add(body);
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.38, 1.82), paint);
-    hood.position.set(1.45, 1.16, 0);
-    group.add(hood);
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.8, 1.55), paint);
-    cabin.position.set(-0.45, 1.42, 0);
-    group.add(cabin);
-    const windscreen = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.54, 1.48), glass);
-    windscreen.position.set(0.05, 1.43, 0);
-    group.add(windscreen);
-    for (const x of [-1.45, 1.45]) for (const z of [-0.98, 0.98]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.22, 20), dark);
-      wheel.rotation.x = Math.PI / 2;
-      wheel.position.set(x, 0.5, z);
-      group.add(wheel);
-    }
-    return group;
-  }
-
-  private makeHouseFallback() {
-    const group = new THREE.Group();
-    const walls = new THREE.MeshStandardMaterial({ color: '#d8c8a5', roughness: 0.9 });
-    const roof = new THREE.MeshStandardMaterial({ color: '#51483c', roughness: 0.95 });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(7, 3.2, 5), walls);
-    base.position.y = 1.6;
-    group.add(base);
-    const top = new THREE.Mesh(new THREE.ConeGeometry(5.2, 2.3, 4), roof);
-    top.rotation.y = Math.PI / 4;
-    top.position.y = 4.25;
-    group.add(top);
-    return group;
-  }
-
-  private makeBaobabFallback() {
-    const group = new THREE.Group();
-    const bark = new THREE.MeshStandardMaterial({ color: '#64523b', roughness: 1 });
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.25, 5.8, 12), bark);
-    trunk.position.y = 2.9;
-    group.add(trunk);
-    for (let i = 0; i < 6; i += 1) {
-      const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, 2.2, 8), bark);
-      branch.position.set(Math.cos(i) * 1.1, 5.1, Math.sin(i) * 0.8);
-      branch.rotation.z = Math.cos(i) * 0.65;
-      branch.rotation.x = Math.sin(i) * 0.45;
-      group.add(branch);
-    }
-    const crown = new THREE.Mesh(
-      new THREE.SphereGeometry(2.1, 14, 10),
-      new THREE.MeshStandardMaterial({ color: '#66714a', roughness: 1 }),
-    );
-    crown.scale.set(1.5, 0.55, 1.2);
-    crown.position.y = 6.2;
-    group.add(crown);
-    return group;
-  }
-
-  private makeCharacterFallback() {
-    const group = new THREE.Group();
-    const skin = new THREE.MeshStandardMaterial({ color: '#9b694c', roughness: 0.85 });
-    const clothes = new THREE.MeshStandardMaterial({ color: '#283c35', roughness: 0.9 });
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), skin);
-    head.position.y = 1.55;
-    group.add(head);
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 0.65, 5, 10), clothes);
-    torso.position.y = 0.95;
-    group.add(torso);
-    for (const x of [-0.13, 0.13]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.7, 8), clothes);
-      leg.position.set(x, 0.35, 0);
-      group.add(leg);
-    }
-    return group;
-  }
-
-  private showFallback(width: number, height: number) {
+  private startLegacyIntro(width: number, height: number) {
     this.game.canvas.style.visibility = 'visible';
-    this.drawWorld(width, height);
-    const car = this.add.rectangle(-80, height * 0.72, 150, 48, 0xa94d2d).setDepth(20);
-    const roof = this.add.rectangle(-80, height * 0.685, 70, 30, 0x283b3c).setDepth(21);
+    this.cameras.main.setBackgroundColor('#070b1d');
+    this.drawLegacyWorld(width, height);
+    const player = this.createLegacyPlayer(-48, height * 0.72).setDepth(20);
+    const shadow = this.add.ellipse(-48, height * 0.75, 28, 9, 0x000000, 0.35).setDepth(19);
+    const ambient = this.add.text(width * 0.075, height * 0.085, 'ADMIN HUB GAMES', {
+      fontFamily: 'monospace', fontSize: '12px', fontStyle: 'bold', color: '#a9b8d6', letterSpacing: 2.5,
+    }).setDepth(30);
     this.tweens.add({
-      targets: [car, roof], x: width * 0.48, duration: 2800, ease: 'Sine.easeInOut',
+      targets: [player, shadow], x: '+=' + width * 0.5, duration: 3000, ease: 'Sine.easeInOut',
+      onUpdate: () => { player.y = height * 0.72 + Math.sin(this.time.now / 110) * 1.8; shadow.x = player.x; },
       onComplete: () => {
         this.introReady = true;
-        this.skipHint?.setAlpha(0.85);
-        this.time.delayedCall(700, () => this.revealBrand());
+        this.showPublisherCard(ambient, width, height);
       },
     });
   }
@@ -388,23 +296,23 @@ export class PublisherIntroScene extends Phaser.Scene {
 
   private showPublisherCard(ambientBrand: Phaser.GameObjects.Text, width: number, height: number) {
     if (this.leaving) return;
-    const veil = this.add.rectangle(width / 2, height / 2, width, height, 0x101711, 0.48).setDepth(80).setAlpha(0);
+    const veil = this.add.rectangle(width / 2, height / 2, width, height, 0x17251b, 0.46).setDepth(80).setAlpha(0);
     const panelWidth = Math.min(width * 0.84, 760);
     const panelHeight = Math.min(height * 0.38, 220);
-    const panel = this.add.rectangle(width / 2, height * 0.49, panelWidth, panelHeight, 0x17231b, 0.94)
-      .setStrokeStyle(Math.max(2, Math.min(width, height) * 0.004), 0xc5a36a, 0.95)
+    const panel = this.add.rectangle(width / 2, height * 0.49, panelWidth, panelHeight, 0x17251b, 0.94)
+      .setStrokeStyle(Math.max(2, Math.min(width, height) * 0.004), 0xc5ed7a, 0.95)
       .setDepth(81).setAlpha(0).setScale(0.94);
     const titleSize = Math.max(30, Math.min(62, Math.min(width, height) * 0.10));
     const title = this.add.text(width / 2, height * 0.455, 'ADMIN HUB GAMES', {
-      fontFamily: 'monospace', fontSize: `${titleSize}px`, fontStyle: 'bold',
-      color: '#f7f1e5', letterSpacing: Math.max(2, Math.round(titleSize * 0.06)), align: 'center',
-    }).setOrigin(0.5).setDepth(82).setAlpha(0).setScale(0.96);
+      fontFamily: 'system-ui, sans-serif', fontSize: titleSize + 'px', fontStyle: 'bold',
+      color: '#f5f1df', letterSpacing: Math.max(2, Math.round(titleSize * 0.06)), align: 'center',
+    }).setOrigin(0.5).setDepth(82).setAlpha(0);
     const presents = this.add.text(width / 2, height * 0.575, 'presents', {
-      fontFamily: 'sans-serif', fontSize: `${Math.max(15, Math.min(25, Math.min(width, height) * 0.04))}px`,
-      color: '#e6c58b', fontStyle: 'italic', align: 'center',
+      fontFamily: 'system-ui, sans-serif', fontSize: Math.max(15, Math.min(25, Math.min(width, height) * 0.04)) + 'px',
+      color: '#c2d99a', fontStyle: 'italic', align: 'center',
     }).setOrigin(0.5).setDepth(82).setAlpha(0);
     const descriptor = this.add.text(width / 2, height * 0.635, 'BUILD  ·  PLAY  ·  RETURN', {
-      fontFamily: 'monospace', fontSize: '11px', color: '#d4c9ae', letterSpacing: 2, align: 'center',
+      fontFamily: 'system-ui, sans-serif', fontSize: '11px', color: '#e1e6d8', letterSpacing: 2, align: 'center',
     }).setOrigin(0.5).setDepth(82).setAlpha(0);
     this.tweens.add({ targets: [veil, panel, title, presents, descriptor], alpha: 1, duration: 850, ease: 'Sine.easeOut' });
     this.tweens.add({ targets: [panel, title], scale: 1, duration: 850, ease: 'Sine.easeOut' });
@@ -443,23 +351,56 @@ export class PublisherIntroScene extends Phaser.Scene {
       this.webglRenderer = undefined;
       this.game.canvas.style.visibility = 'visible';
     }
+    this.skipOverlay?.remove();
+    this.skipOverlay = undefined;
   }
 
-  private drawWorld(width: number, height: number) {
+  private drawLegacyWorld(width: number, height: number) {
     const g = this.add.graphics();
-    g.fillStyle(0x8e815c, 1).fillRect(0, 0, width, height);
-    g.fillStyle(0xc58f5b, 1).fillRect(0, 0, width, height * 0.52);
-    g.fillStyle(0x4e573b, 1).fillRect(0, height * 0.58, width, height * 0.42);
-    g.fillStyle(0x343a32, 1).fillRect(width * 0.38, height * 0.55, width * 0.24, height * 0.45);
-    this.drawTree(width * 0.18, height * 0.48, 1);
-    this.drawTree(width * 0.83, height * 0.43, 0.72);
+    g.fillStyle(0x070b1d, 1).fillRect(0, 0, width, height);
+    g.fillStyle(0x111a42, 1).fillRect(0, height * 0.30, width, height * 0.40);
+    g.fillStyle(0x0d1830, 1).fillRect(0, height * 0.70, width, height * 0.30);
+    for (let i = 0; i < 64; i += 1) {
+      const x = (i * 173.7) % width, y = (i * 83.9) % (height * 0.60);
+      g.fillStyle(i % 7 === 0 ? 0xe2bd67 : 0xdce7ff, i % 5 === 0 ? 0.90 : 0.58);
+      g.fillCircle(x, y, i % 9 === 0 ? 1.5 : i % 3 === 0 ? 1.0 : 0.65);
+    }
+    g.fillStyle(0x050816, 1);
+    g.beginPath(); g.moveTo(0, height * 0.68); g.lineTo(width * 0.14, height * 0.61);
+    g.lineTo(width * 0.28, height * 0.66); g.lineTo(width * 0.42, height * 0.57);
+    g.lineTo(width * 0.56, height * 0.65); g.lineTo(width * 0.70, height * 0.56);
+    g.lineTo(width * 0.86, height * 0.63); g.lineTo(width, height * 0.57);
+    g.lineTo(width, height); g.lineTo(0, height); g.closePath(); g.fillPath();
+    this.drawLegacyTree(width * 0.16, height * 0.29, 1);
+    this.drawLegacyTree(width * 0.40, height * 0.28, 0.7);
+    this.drawLegacyTree(width * 0.95, height * 0.43, 0.62);
   }
 
-  private drawTree(x: number, y: number, scale: number) {
+  private drawLegacyTree(x: number, y: number, scale: number) {
     const g = this.add.graphics();
-    g.fillStyle(0x514531, 1).fillRect(x - 7 * scale, y, 14 * scale, 65 * scale);
-    g.fillStyle(0x4d603d, 1).fillEllipse(x, y - 8 * scale, 105 * scale, 38 * scale);
-    g.fillStyle(0x637449, 1).fillEllipse(x - 18 * scale, y - 20 * scale, 60 * scale, 24 * scale);
+    g.fillStyle(0x17213f, 1).fillRect(x - 5 * scale, y + 18 * scale, 10 * scale, 52 * scale);
+    g.fillStyle(0x1f3155, 1);
+    g.fillRect(x - 46 * scale, y, 92 * scale, 17 * scale);
+    g.fillRect(x - 34 * scale, y - 11 * scale, 68 * scale, 16 * scale);
+    g.fillRect(x - 17 * scale, y - 21 * scale, 34 * scale, 13 * scale);
+    g.fillStyle(0x31546a, 1).fillRect(x - 33 * scale, y - 4 * scale, 66 * scale, 8 * scale);
+  }
+
+  private createLegacyPlayer(x: number, y: number) {
+    const container = this.add.container(x, y);
+    const g = this.add.graphics();
+    g.fillStyle(0x11182f, 1).fillRect(-10, -22, 20, 10);
+    g.fillStyle(0xe6c982, 1).fillRect(-9, -14, 18, 14);
+    g.fillStyle(0x1b8f8a, 1).fillRect(-11, 0, 22, 19);
+    g.fillStyle(0x55d6c2, 0.90).fillRect(-3, 2, 6, 17);
+    g.fillStyle(0xe2bd67, 1).fillRect(-9, 19, 7, 13);
+    g.fillStyle(0xe2bd67, 1).fillRect(2, 19, 7, 13);
+    g.fillStyle(0x10172d, 1).fillRect(-12, 30, 10, 5);
+    g.fillStyle(0x10172d, 1).fillRect(2, 30, 10, 5);
+    g.fillStyle(0xe2bd67, 1).fillRect(10, 3, 6, 16);
+    g.fillStyle(0x55d6c2, 1).fillCircle(13, 1, 5);
+    container.add(g);
+    return container;
   }
 
   private leaveIntro() {
