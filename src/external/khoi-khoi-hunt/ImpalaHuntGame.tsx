@@ -673,7 +673,57 @@ export default function ImpalaHuntGame() {
     const loadPorcupine = () => {
       if (porcupineLoaded) return;
       porcupineLoaded = true;
+      if (isTouchDevice) {
+        // The owner-supplied animated model is a 20 MB / 800k-triangle asset.
+        // Use a compact, recognizable African crested-porcupine LOD on phones
+        // so approaching this animal never triggers a large download/parse hitch.
+        const bodyMat = new THREE.MeshStandardMaterial({ color: "#40372f", roughness: .94 });
+        const faceMat = new THREE.MeshStandardMaterial({ color: "#5b493b", roughness: .92 });
+        const noseMat = new THREE.MeshStandardMaterial({ color: "#201d1a", roughness: .8 });
+        const darkQuillMat = new THREE.MeshStandardMaterial({ color: "#242321", roughness: .9 });
+        const paleQuillMat = new THREE.MeshStandardMaterial({ color: "#d8d0bd", roughness: .9 });
+        const body = new THREE.Mesh(new THREE.SphereGeometry(.34, 12, 8), bodyMat);
+        body.position.set(0, .39, 0); body.scale.set(1, .82, 1.28); porcupine.add(body);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(.19, 10, 8), faceMat);
+        head.position.set(0, .43, -.43); head.scale.set(.92, .9, 1.12); porcupine.add(head);
+        const muzzle = new THREE.Mesh(new THREE.SphereGeometry(.105, 8, 6), faceMat);
+        muzzle.position.set(0, .35, -.59); muzzle.scale.set(1, .78, 1.25); porcupine.add(muzzle);
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(.045, 8, 6), noseMat);
+        nose.position.set(0, .37, -.72); porcupine.add(nose);
+        for (const side of [-1, 1]) {
+          const ear = new THREE.Mesh(new THREE.SphereGeometry(.075, 8, 6), faceMat);
+          ear.position.set(side * .16, .57, -.47); ear.scale.set(.65, .8, .45); porcupine.add(ear);
+          for (const z of [-.27, .27]) {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(.045, .055, .22, 6), faceMat);
+            leg.position.set(side * .2, .12, z); porcupine.add(leg);
+          }
+        }
+        const quillCrest = new THREE.Group();
+        const quillGeometry = new THREE.ConeGeometry(.035, .48, 5);
+        const darkQuills = new (THREE as any).InstancedMesh(quillGeometry, darkQuillMat, 24);
+        const paleQuills = new (THREE as any).InstancedMesh(quillGeometry, paleQuillMat, 12);
+        const quillTransform = new THREE.Object3D();
+        const up = new THREE.Vector3(0, 1, 0);
+        let darkIndex = 0, paleIndex = 0;
+        for (let index = 0; index < 36; index++) {
+          const row = Math.floor(index / 9), column = index % 9;
+          const x = (column - 4) * .075, z = .12 + row * .13;
+          const direction = new THREE.Vector3(x * .45, .82, .42 + row * .06).normalize();
+          quillTransform.position.set(x, .64 - Math.abs(x) * .18, z);
+          quillTransform.quaternion.setFromUnitVectors(up, direction);
+          quillTransform.scale.set(1, 1, 1); quillTransform.updateMatrix();
+          if (index % 3 === 0) paleQuills.setMatrixAt(paleIndex++, quillTransform.matrix);
+          else darkQuills.setMatrixAt(darkIndex++, quillTransform.matrix);
+        }
+        darkQuills.count = darkIndex; paleQuills.count = paleIndex;
+        darkQuills.instanceMatrix.needsUpdate = paleQuills.instanceMatrix.needsUpdate = true;
+        quillCrest.add(darkQuills, paleQuills);
+        porcupine.add(quillCrest);
+        porcupine.userData.quillCrest = quillCrest;
+        return;
+      }
       loadGrab3D(ASSET_URLS.porcupine, (visual, animations) => {
+        visual.rotation.y = Math.PI; // Match the hunter's -Z gameplay-forward convention.
         fitModelHeight(visual, 0.72);
         porcupine.add(visual);
         if (animations.length) {
@@ -700,9 +750,10 @@ export default function ImpalaHuntGame() {
     let lionAttackCooldown = 0;
     let playerHealth = 100;
     let lionMode: "patrol" | "stalk" | "chase" | "attack" | "watch" = "patrol";
-    let lionLoaded = false;
+    let lionLoaded = false, lionRequested = false;
     const mountLion = (gltf: any) => {
       const visual = gltf.scene as THREE.Group;
+      visual.rotation.y = Math.PI; // Mint's GLB faces +Z; the game world faces -Z.
       const bounds = new (THREE as any).Box3().setFromObject(visual);
       const dimensions = bounds.getSize(new THREE.Vector3());
       const scale = 1.28 / (dimensions.y || 1.56);
@@ -732,11 +783,15 @@ export default function ImpalaHuntGame() {
         if (lionActions.idle) { lionActions.idle.play(); activeLionAction = "idle"; }
       }
     };
-    modelLoader.load(ASSET_URLS.lionAnimated, mountLion, undefined, () => {
-      modelLoader.load(ASSET_URLS.lionStatic, mountLion, undefined, () => {
-        lionMode = "patrol";
+    const loadLion = () => {
+      if (lionRequested) return;
+      lionRequested = true;
+      modelLoader.load(ASSET_URLS.lionAnimated, mountLion, undefined, () => {
+        modelLoader.load(ASSET_URLS.lionStatic, mountLion, undefined, () => {
+          lionMode = "patrol";
+        });
       });
-    });
+    };
     let hunterMixer: any = null;
     let hunterActions: Record<string, any> = {};
     const archerBones: Array<{ bone: any; rest: any; side: "left" | "right"; forearm: boolean }> = [];
@@ -1267,6 +1322,8 @@ export default function ImpalaHuntGame() {
         moveActorWithWorldCollision(porcupine.position, porcupineRetreat.x * dt * 2.2, porcupineRetreat.z * dt * 2.2, .62, 1.5);
         porcupine.rotation.y = Math.atan2(-porcupineRetreat.x, -porcupineRetreat.z);
       }
+      const mobileQuills = porcupine.userData.quillCrest as THREE.Group | undefined;
+      if (mobileQuills) mobileQuills.scale.y = damp(mobileQuills.scale.y, porcupineThreatened ? 1.1 : 1, 9, dt);
       const desiredPorcupineAction = porcupineThreatened
         ? porcupineActions.defend ? "defend" : porcupineActions.run ? "run" : porcupineActions.walk ? "walk" : "idle"
         : "idle";
@@ -1275,6 +1332,7 @@ export default function ImpalaHuntGame() {
         porcupineActions[activePorcupineAction]?.fadeOut(0.2);
         activePorcupineAction = desiredPorcupineAction;
       }
+      if (!lionLoaded && lion.position.distanceTo(hunter.position) < 48) loadLion();
       lionAttackCooldown = Math.max(0, lionAttackCooldown - dt);
       lionToHunter.copy(hunter.position).sub(lion.position).setY(0);
       const lionDistance = lionToHunter.length();
