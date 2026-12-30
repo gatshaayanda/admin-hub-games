@@ -436,6 +436,7 @@ export default function ImpalaHuntGame() {
     const herd: THREE.Group[] = [];
     const herdFallbacks: THREE.Group[] = [];
     const carriedAnimals: THREE.Group[] = [];
+    const alarmedHerds = new Set<string>();
     herdPlans.forEach((plan, herdIndex) => {
       for (let index = 0; index < plan.count; index++) {
         const fallback = makeHerdAnimal(plan.species, index + herdIndex * 11);
@@ -893,6 +894,7 @@ export default function ImpalaHuntGame() {
     const cameraLookTarget = new THREE.Vector3();
     const forward = new THREE.Vector3();
     const aimDirection = new THREE.Vector3(), movementForward = new THREE.Vector3(), bowWorldOrigin = new THREE.Vector3();
+    const porcupineRetreat = new THREE.Vector3(), lionToHunter = new THREE.Vector3();
     // Initialize the chase camera behind the hunter's starting heading,
     // using the original GGL Space camera's forward-facing setup.
     forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -945,16 +947,18 @@ export default function ImpalaHuntGame() {
       rain.visible = rainStrength > .015;
       rainMaterial.opacity = .18 + rainStrength * .48;
       rain.position.set(hunter.position.x, 0, hunter.position.z);
-      const rainAttribute = rainGeometry.attributes.position as any;
-      for (let i = 0; i < rainCount; i++) {
-        let y = rainPositions[i * 6 + 1] - dt * (13 + rainStrength * 24);
-        if (y < 0) y = 18 + Math.random() * 8;
-        rainPositions[i * 6 + 1] = y;
-        rainPositions[i * 6 + 4] = y - .75;
-        rainPositions[i * 6] += dt * (2.2 + cloudiness * 3.5);
-        rainPositions[i * 6 + 3] = rainPositions[i * 6] - .12;
+      if (rainStrength > .015) {
+        const rainAttribute = rainGeometry.attributes.position as any;
+        for (let i = 0; i < rainCount; i++) {
+          let y = rainPositions[i * 6 + 1] - dt * (13 + rainStrength * 24);
+          if (y < 0) y = 18 + Math.random() * 8;
+          rainPositions[i * 6 + 1] = y;
+          rainPositions[i * 6 + 4] = y - .75;
+          rainPositions[i * 6] += dt * (2.2 + cloudiness * 3.5);
+          rainPositions[i * 6 + 3] = rainPositions[i * 6] - .12;
+        }
+        rainGeometry.attributes.position.needsUpdate = true;
       }
-      rainAttribute.needsUpdate = true;
       weatherClock += dt;
       if (rainStrength > .65 && weatherClock > nextLightning) {
         // Thunderstorms no longer trigger a jarring full-scene white flash.
@@ -1256,9 +1260,9 @@ export default function ImpalaHuntGame() {
       if (porcupineDistance < 42) loadPorcupine();
       const porcupineThreatened = porcupineDistance < 5.5 && flightMotion.height < 1.2;
       if (porcupineThreatened) {
-        const retreat = porcupine.position.clone().sub(hunter.position).setY(0).normalize();
-        moveActorWithWorldCollision(porcupine.position, retreat.x * dt * 2.2, retreat.z * dt * 2.2, .62, 1.5);
-        porcupine.rotation.y = Math.atan2(-retreat.x, -retreat.z);
+        porcupineRetreat.copy(porcupine.position).sub(hunter.position).setY(0).normalize();
+        moveActorWithWorldCollision(porcupine.position, porcupineRetreat.x * dt * 2.2, porcupineRetreat.z * dt * 2.2, .62, 1.5);
+        porcupine.rotation.y = Math.atan2(-porcupineRetreat.x, -porcupineRetreat.z);
       }
       const desiredPorcupineAction = porcupineThreatened
         ? porcupineActions.defend ? "defend" : porcupineActions.run ? "run" : porcupineActions.walk ? "walk" : "idle"
@@ -1269,21 +1273,22 @@ export default function ImpalaHuntGame() {
         activePorcupineAction = desiredPorcupineAction;
       }
       lionAttackCooldown = Math.max(0, lionAttackCooldown - dt);
-      const lionToHunter = hunter.position.clone().sub(lion.position).setY(0);
+      lionToHunter.copy(hunter.position).sub(lion.position).setY(0);
       const lionDistance = lionToHunter.length();
       const playerEscapedVertically = flightMotion.height > 3.1;
       let desiredLionAction = "idle";
       if (lionLoaded && lionDistance < 24 && !playerEscapedVertically) {
         const hunterIsQuiet = actualSpeed < 3.5 && now - lastShot >= 900;
         lionMode = lionDistance < 1.85 ? "attack" : hunterIsQuiet && lionDistance > 10 ? "stalk" : "chase";
-        const direction = lionToHunter.normalize();
-        lion.rotation.y = Math.atan2(-direction.x, -direction.z);
+        const directionX = lionToHunter.x / Math.max(lionDistance, .001);
+        const directionZ = lionToHunter.z / Math.max(lionDistance, .001);
+        lion.rotation.y = Math.atan2(-directionX, -directionZ);
         if (lionMode === "stalk") {
-          moveActorWithWorldCollision(lion.position, direction.x * dt * 1.35, direction.z * dt * 1.35, .95, 2.25);
+          moveActorWithWorldCollision(lion.position, directionX * dt * 1.35, directionZ * dt * 1.35, .95, 2.25);
           desiredLionAction = lionActions.walk ? "walk" : "idle";
         } else if (lionMode === "chase") {
           const lionSpeed = dt * (lionDistance < 8 ? 4.2 : 3.0);
-          moveActorWithWorldCollision(lion.position, direction.x * lionSpeed, direction.z * lionSpeed, .95, 2.25);
+          moveActorWithWorldCollision(lion.position, directionX * lionSpeed, directionZ * lionSpeed, .95, 2.25);
           desiredLionAction = lionActions.run ? "run" : lionActions.walk ? "walk" : "idle";
         } else if (lionAttackCooldown <= 0) {
           playerHealth = Math.max(0, playerHealth - 14);
@@ -1350,7 +1355,11 @@ export default function ImpalaHuntGame() {
       // Reactions are staggered by animal, while alarmed herd-mates cascade into flight.
       const shotNoise = now - lastShot < 900;
       const movingNoise = actualSpeed > 5.6;
-      const alarmedHerds = new Set(herd.filter((animal) => animal.userData.state === "alarm" || animal.userData.state === "flee").map((animal) => animal.userData.herdId));
+      alarmedHerds.clear();
+      for (let herdIndex = 0; herdIndex < herd.length; herdIndex++) {
+        const herdAnimal = herd[herdIndex];
+        if (herdAnimal.userData.state === "alarm" || herdAnimal.userData.state === "flee") alarmedHerds.add(herdAnimal.userData.herdId as string);
+      }
       herd.forEach((animal, i) => {
         const data = animal.userData;
         if (data.hunted) {
@@ -1464,10 +1473,10 @@ export default function ImpalaHuntGame() {
           }
         } else if (data.state === "flee") {
           data.stateTimer -= dt;
-          const direction = new THREE.Vector3(data.fleeX, 0, data.fleeZ);
+          const directionX = data.fleeX as number, directionZ = data.fleeZ as number;
           const speed = speedBySpecies[species] * (species === "elephant" ? 1 : 1 + Math.sin(now * .012 + data.phase) * .08);
-          moveActorWithWorldCollision(animal.position, direction.x * speed * dt, direction.z * speed * dt, species === "elephant" ? .78 : .48, species === "elephant" ? 2.55 : 1.72);
-          animal.rotation.y = damp(animal.rotation.y, Math.atan2(-direction.x, -direction.z), 8, dt);
+          moveActorWithWorldCollision(animal.position, directionX * speed * dt, directionZ * speed * dt, species === "elephant" ? .78 : .48, species === "elephant" ? 2.55 : 1.72);
+          animal.rotation.y = damp(animal.rotation.y, Math.atan2(-directionX, -directionZ), 8, dt);
           if (data.stateTimer <= 0 && distance > detectionBySpecies[species] + 18) {
             data.state = "recover";
             data.stateTimer = 2.5 + (i % 3) * .5;
@@ -1476,14 +1485,15 @@ export default function ImpalaHuntGame() {
           }
         } else if (data.state === "recover") {
           data.stateTimer -= dt;
-          const home = new THREE.Vector3(data.homeX, 0, data.homeZ);
-          const toHome = home.sub(animal.position).setY(0);
-          if (toHome.length() > 1.2) {
-            toHome.normalize();
-            moveActorWithWorldCollision(animal.position, toHome.x * dt * speedBySpecies[species] * .38, toHome.z * dt * speedBySpecies[species] * .38, species === "elephant" ? .78 : .48, species === "elephant" ? 2.55 : 1.72);
-            animal.rotation.y = damp(animal.rotation.y, Math.atan2(-toHome.x, -toHome.z), 3, dt);
+          const toHomeX = (data.homeX as number) - animal.position.x;
+          const toHomeZ = (data.homeZ as number) - animal.position.z;
+          const homeDistance = Math.hypot(toHomeX, toHomeZ);
+          if (homeDistance > 1.2) {
+            const directionX = toHomeX / homeDistance, directionZ = toHomeZ / homeDistance;
+            moveActorWithWorldCollision(animal.position, directionX * dt * speedBySpecies[species] * .38, directionZ * dt * speedBySpecies[species] * .38, species === "elephant" ? .78 : .48, species === "elephant" ? 2.55 : 1.72);
+            animal.rotation.y = damp(animal.rotation.y, Math.atan2(-directionX, -directionZ), 3, dt);
           }
-          if (data.stateTimer <= 0 || animal.position.distanceTo(new THREE.Vector3(data.homeX, 0, data.homeZ)) < 1.5) {
+          if (data.stateTimer <= 0 || Math.hypot(toHomeX, toHomeZ) < 1.5) {
             data.state = "graze";
             data.stateTimer = 4 + (i % 5) * 1.1;
           }
