@@ -1024,7 +1024,7 @@ export default function ImpalaHuntGame() {
       tail.position.set(0, .92, .58); tail.rotation.x = -.72; root.add(tail);
       const tailTuft = new THREE.Mesh(new THREE.ConeGeometry(.075, .2, 6), mane);
       tailTuft.position.set(0, 1.19, .8); tailTuft.rotation.x = -.72; root.add(tailTuft);
-      root.traverse((object) => {
+      root.traverse((object: THREE.Object3D) => {
         const mesh = object as THREE.Mesh;
         if (mesh.isMesh) mesh.castShadow = mesh.receiveShadow = !isTouchDevice;
       });
