@@ -1815,6 +1815,8 @@ export default function ImpalaHuntGame() {
         }
       }
     };
+    // Wildlife brain/navigation runs at 12 Hz; RAF continues to render the scene.
+    let wildlifeSimulationAccumulator = 0;
     const render = (now: number) => {
       const dt = Math.min(.04, Math.max(.001, (now - last) / 1000)); last = now;
       const elapsed = now / 1000;
@@ -2462,7 +2464,7 @@ export default function ImpalaHuntGame() {
           herdCentres.set(key, centre);
         });
         herdCentres.forEach((centre) => { if (centre.count) { centre.x /= centre.count; centre.z /= centre.count; } });
-        // Build a small spatial index once per frame so each animal only checks
+        // Build a small spatial index per simulation step so each animal only checks
         // nearby herd-mates instead of scanning the entire population.
         const wildlifeCellSize = 8;
         const wildlifeCells = new Map<string, THREE.Group[]>();
