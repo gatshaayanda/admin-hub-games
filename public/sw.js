@@ -1,5 +1,5 @@
 // Bump this cache version for each production app release so installed PWAs detect a new worker.
-const CACHE_NAME = 'admin-hub-games-v62';
+const CACHE_NAME = 'admin-hub-games-v63';
 const CORE_ASSETS = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.svg', '/icons/icon-512.svg'];
 
 self.addEventListener('install', (event) => {
@@ -19,7 +19,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const requestUrl = new URL(request.url);
   const sameOrigin = requestUrl.origin === self.location.origin;
-  const approvedAssetHost = requestUrl.hostname === 'dl.dropboxusercontent.com' || requestUrl.hostname === 'mint.gg';
+  const approvedAssetHost = requestUrl.hostname === 'dl.dropboxusercontent.com' || requestUrl.hostname === 'mint.gg' || requestUrl.hostname === 'grab3d.com';
   if (!sameOrigin && !approvedAssetHost) return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).then((response) => { if (response.ok) { const copy = response.clone(); void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)); } return response; }).catch(() => caches.match(request).then((cached) => cached || caches.match('/'))));
