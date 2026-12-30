@@ -6380,3 +6380,159 @@ This milestone is explicitly owner-authorized alongside the existing hunt-loop w
 - The user's "rock and stick" reference means the existing thrown spear. Keep spear as the active weapon; do not introduce a bow or a separate rock weapon in this checkpoint.
 
 **Acceptance:** test that a high-flying hunter directly overhead is not detected even when sprinting/throwing; a grounded visible hunter is detected; a grounded hunter hidden by a tree/rock is not visually detected; ground sprint/throw noise can be heard within its range; lion threat remains independent. Then observe these cases in actual gameplay on phone/desktop. Automated helper tests and CI are not visual acceptance.
+
+## Khoi Khoi Impala Hunt — Next Major Chore: Living Hunter Camp & Working Village
+
+**Priority: NEXT GAMEPLAY CHORE.** Upgrade the original hunter's camp and the separate village into a lived-in, useful hunter-gatherer settlement. This is a gameplay and world-building task, not a request to scatter more decorative props around the map.
+
+### Product direction
+
+The hunter should return to a place that feels occupied and active. People have daily work, dogs have a purpose, and the hunter's gathering and hunting activities supply the settlement. The camp/village should visibly communicate what the player needs to do next.
+
+The central loop is:
+
+```
+LEAVE CAMP
+   ↓
+gather useful stones / rocks
+   ↓
+collect straight sticks / branches
+   ↓
+hunt wildlife with the existing spear
+   ↓
+RETURN WITH RESOURCES / CATCH
+   ↓
+villagers process and prepare materials
+   ↓
+spears are crafted / repaired / restocked
+   ↓
+eat, recover, collect supplies
+   ↓
+GO HUNT AGAIN
+```
+
+Keep the existing spear as the only player weapon. Do not introduce bows, arrows, guns or unrelated weapon systems.
+
+### Existing world baseline to preserve
+
+- Keep the hunter's original field camp as the initial spawn at approximately (0, 0).
+- Keep the separate village at its existing world-map location (currently around x=-96, z=-58); do not silently move the village or replace the original camp with it.
+- Preserve the current Grab3D hunter, supplied FBX animation assets, third-person camera, flight/sprint controls, single mobile analog stick, wildlife populations and existing world landmarks.
+- Preserve existing spear throw, carry limit, delivery and resupply behaviour while extending the resource/crafting loop.
+- Existing source already requests the straw hut, campfire, firewood, stone/mining node, village well, crafting table, boulder set, wood-log bundle, tree branch and wooden fence assets. Do not add duplicate copies of these assets without first checking their current placements and whether they load.
+- Current village props are largely scenery. Do not describe huts, well, fire or table as working NPC services until their interactions actually exist.
+- Current Grab3D loader's default error callback is empty. Add useful development diagnostics/asset status for camp and village assets before relying on more external models; a failed model must not silently make the settlement look empty.
+
+### Camp and village visual upgrade
+
+Create two complementary spaces:
+
+**1. Hunter's field camp — practical personal base**
+- A convincing lived-in rest area around the original spawn: shelter, bedroll/sleeping place, fire/cooking area, water and food storage, gathered wood/stone, tools, hide/food drying, and a clear place to prepare for a hunt.
+- It should feel like a small working camp, not a modern market stall or a miniature fantasy town.
+- Use varied prop placement, grounded scale, natural paths and clustered activity. Avoid large empty patches, repeated identical hut arrangements, floating props or random clutter.
+- Preserve the existing camp's recognizable spawn and player orientation.
+
+**2. Village — inhabited service and production hub**
+- Keep the current huts, but arrange them around visible shared activity zones: communal fire/cooking, water, material sorting, spear making/repair, food preparation/drying and storage.
+- Add purposeful environmental details such as baskets, bundles, hides, containers, simple seating, tools, firewood, stone piles, footprints/path wear and shade structures where appropriate.
+- Give each station a readable purpose and a clear approach/interact area.
+- The settlement must feel active from a distance and remain legible on a phone screen. Do not rely on tiny props or text labels alone.
+
+### People and dogs
+
+Add a small, performance-conscious cast of villagers with distinct jobs and visible routines. Start with a few important NPCs rather than a large crowd:
+
+- **Spear maker / stone worker:** sorts suitable stones, prepares stone points and works at the crafting station.
+- **Shaft and binding worker:** sorts straight sticks/branches and prepares shafts and binding material.
+- **Hunter / processor:** receives the animal the player brings back and prepares usable food/materials.
+- **Cook / storekeeper:** tends the fire, prepares food and manages the settlement's provisions.
+
+NPCs should use real animation clips where available (idle, walk, work-like action). If an asset has no suitable work animation, use a restrained, believable loop or interaction pose; do not pretend a walk animation is a crafting animation. Give NPCs simple paths and schedules with collision avoidance so they do not walk through huts, fires, the player or each other.
+
+Add a small number of dogs as working companions/settlement animals:
+- idle/rest near camp, move around the settlement and react to nearby activity;
+- follow or accompany the hunter only if the player-facing companion behaviour is stable;
+- bark/alert to nearby threats or wildlife within a sensible range, without revealing distant animals or creating unfair detection;
+- avoid combat damage/attacks in the first pass; dogs are companions, warning and tracking support, not a new weapon;
+- keep their count low and their AI cheap for mobile performance.
+
+**Art-direction caution:** Grab3D's Cozy Villagers characters are lightweight and animated, but their current outfits (for example, farmer overalls and a modern-looking apron) do not automatically fit this game's setting. Treat them as technical candidates/prototypes, not culturally accurate Khoi Khoi people. Inspect their appearance in-game before adoption. Prefer an appropriate, respectful visual treatment that fits the existing hunter and Botswana landscape; do not invent cultural dress, symbols or rituals and label them authentic.
+
+### Resource and crafting gameplay
+
+Use a small, explicit local resource inventory. The first loop should be understandable without a large survival-game menu:
+
+- **Stone:** gathered from designated loose-rock/mining resource nodes.
+- **Straight sticks:** gathered from suitable branches/deadwood nodes.
+- **Animal materials / food:** earned through the existing hunt and delivered catch flow. Do not make every animal yield identical materials; use sensible species-specific or simple first-pass yields.
+- **Binding material:** may be gathered as plant fibre or supplied by the settlement in the first version; avoid adding a complicated extra grind before the core loop works.
+
+The spear maker should only craft/restock when the required materials are available. A first-pass recipe may consume a suitable stone + straight stick + binding material per spear. Make the recipe visible at the station and show the actual resource counts before confirming. If the player lacks something, the NPC should explain what is missing and where to find it.
+
+Required interactions:
+1. Gather stones and sticks in the world and see the counts update.
+2. Carry hunted catch back to the village and hand it to the processor.
+3. The processor converts catch into clearly displayed food/material stock.
+4. The spear maker consumes the required resources and produces spears.
+5. The player collects the finished spears from the rack; no free infinite resupply.
+6. Food can be prepared/collected at the cooking area and supports the existing nourishment/survival loop where that system exists.
+7. State persists locally and works without Firebase; handle refresh/reload without duplicating deliveries or crafting outputs.
+
+Do not add a second joystick, centre-screen interaction buttons, a complicated inventory screen, or intrusive sticky UI. Reuse the existing nearby-interaction pattern and single mobile control. Interactions must be reachable and readable on Android.
+
+### Grab3D candidate asset shortlist
+
+These are verified catalogue pages and model details as of 2026-12-30. The models are listed as free CC0 downloads on Grab3D; inspect the actual files and previews before adding them to the game.
+
+**People**
+- [Cozy Villager Blacksmith](https://grab3d.com/models/characters/cozy-villager-blacksmith/) — about 12,700 triangles; lightweight GLB about 247 KB; rigged option with idle, walk, run, wave and jump. Good technical candidate for testing a spear-maker NPC, but current clothing is stylized/modern and needs an art-direction check.
+- [Cozy Villager Farmer](https://grab3d.com/models/characters/cozy-villager-farmer/) — about 12,968 triangles; lightweight GLB about 251 KB; rigged option with idle, walk, run, wave and jump. Good technical candidate for a gatherer/storekeeper role, not an automatic final cultural fit.
+- [Cozy Villager Fisherman](https://grab3d.com/models/characters/cozy-villager-fisherman/) — lightweight rigged character with five clips; inspect outfit and visual fit before use.
+- [Grab3D Characters & People catalogue](https://grab3d.com/models/characters/) — use to inspect other candidates; prefer lightweight rigged models over high-detail 20–30 MB characters.
+
+**Dogs**
+- [Dachshund](https://grab3d.com/models/animals/dachshund/) — rigged option with walk, run, idle, eat and tail-wag clips; catalogue describes high-detail and light variants, but even the light version is high polygon-count. Do not ship the high-detail version to mobile. Test the light/rigged download and optimise/decimate if needed.
+- [Chocolate Labrador Retriever](https://grab3d.com/models/animals/labrador-retriever/) — rigged option with walk, run, idle, eat and tail-wag clips; high-detail and light variants are still substantial. Candidate only after mobile profiling/optimisation.
+- [Cute Dog](https://grab3d.com/models/animals/cute-dog/) — lightweight, about 10,456 triangles and 840 KB GLB, but static/unrigged. Suitable as a low-cost static camp dog or early prototype; it cannot provide genuine skeletal locomotion or tail animation without additional rigging.
+- Do not choose the Siberian Husky simply because it is rigged-looking in the catalogue: its listed model is static, high polygon-count and about 32 MB.
+
+**Camp, crafting and environmental props**
+- [Straw Hut](https://grab3d.com/models/buildings/straw-hut/) — existing baseline asset; about 26,868 triangles / 1.4 MB GLB, with a lighter 17,271-triangle option. Reuse and vary placement rather than duplicating it everywhere.
+- [Desert Camp Firepit](https://grab3d.com/models/props/desert-camp-firepit/) — about 18,028 triangles / 1.2 MB GLB; includes a sandstone fire ring, separate flames, tripod/teapot, cushions and cups. Candidate for a more convincing communal cooking/rest space; check that its visual style fits the game.
+- [Drying Rack](https://grab3d.com/models/props/drying-rack/) — about 19,160 triangles / 1.4 MB GLB; includes hanging herbs, hide and cloth. Strong candidate for a food/material processing area.
+- [Wood Log Bundle](https://grab3d.com/models/props/wood-log-bundle/) — about 16,656 triangles / 949 KB GLB; useful as a visible wood stockpile.
+- [Plant Fiber Bundle](https://grab3d.com/models/props/plant-fiber-bundle/) — about 12,440 triangles / 1 MB GLB; useful for binding/crafting stock.
+- [Boulder Rock Set](https://grab3d.com/models/nature/boulder-rock-set/) — about 10,112 triangles / 734 KB GLB; existing environment candidate for readable stone clusters and gathering nodes.
+
+Grab3D catalogue: https://grab3d.com/models/ . The catalogue advertises CC0 and GLB/FBX/BLEND/USDZ/OBJ formats. Prefer GLB for the current Three.js loader unless a specific rig/animation workflow requires FBX.
+
+### Implementation sequence — one controlled slice at a time
+
+1. **Asset and performance audit:** inspect the current camp/village placements and all existing model URLs; verify each model actually loads; inspect the shortlisted model previews/files, scale, origin, materials, skeleton and clips. Record file size and triangle budget. Add explicit load-failure diagnostics. Do not add all candidates at once.
+2. **Visual camp pass:** upgrade the original field camp first with a small, cohesive set of suitable props and a clear layout. Preserve the current spawn and existing gameplay.
+3. **Village visual pass:** make the village feel like a real settlement with distinct activity zones and visible stores/workstations. Remove no existing service or landmark without an explicit reason.
+4. **NPC proof:** add one spear-maker NPC with a real idle/work presentation and one working interaction. Prove the animation, navigation, proximity and mobile interaction before adding the other roles.
+5. **Dog proof:** add one dog, profile it on mobile, and implement a simple idle/roam/alert loop. Add follow/track behaviour only after the basic dog is stable.
+6. **Resource loop:** implement stone + stick gathering and visible local inventory; connect them to a real spear recipe and rack stock. Keep the existing spear-only combat.
+7. **Catch and provisions:** connect the existing carry/delivery loop to processing, food/material yields and the nourishment system without duplicate rewards.
+8. **Expand NPC roles and daily routines:** only after the first NPC/resource loop is playable and verified.
+
+Do not combine all eight steps into one risky rewrite. Each slice should be inspected, built, tested and checkpointed before proceeding.
+
+### Acceptance gate
+
+The upgrade is not complete merely because assets appear in source or a Vercel deployment succeeds. Verify in the running game:
+
+- The original field camp remains the spawn and is visibly more convincing.
+- The village is reachable at its existing map location and visibly contains its intended buildings, work zones, NPCs and dogs.
+- No missing external asset silently leaves a blank/empty settlement; failures are diagnosable.
+- NPCs visibly idle/move/work, respect collision and respond to the player at the correct station.
+- A player can gather stones and sticks, hunt with the existing spear, deliver catch, see stock change, craft/restock spears from actual resources and collect them.
+- No infinite/free spear restock, duplicate deliveries, broken save state or lost existing survival loop.
+- Dogs remain within their intended area/follow behaviour and do not create unfair wildlife detection.
+- Existing hunter movement, flight, spear throw, wildlife, camera and analog-stick controls remain intact.
+- Mobile performance is measured with the chosen asset set; high-detail dogs/NPCs are not accepted merely because desktop works.
+- Run typecheck/tests and production build; exercise the actual browser flow and Android touch flow. Report build, runtime and deployment evidence separately.
+
+**Do not claim a village is inhabited or a crafting system is functional until the corresponding NPCs and resource interactions are implemented and tested.**
