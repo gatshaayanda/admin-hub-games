@@ -282,7 +282,7 @@ export default function ImpalaHuntGame() {
     renderer.toneMappingExposure = 1.18;
     // Shadow maps add another scene render pass; keep them off on touch devices.
     renderer.shadowMap.enabled = !isTouchDevice;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = (THREE as any).PCFShadowMap;
     renderer.domElement.setAttribute("aria-label", "Three-dimensional Botswana bushveld with a third-person hunter camera");
     host.appendChild(renderer.domElement);
 
@@ -366,7 +366,7 @@ export default function ImpalaHuntGame() {
     let seed = 19;
     const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
     // Batch repeated vegetation instead of submitting over a thousand meshes.
-    const treeTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(.18, .3, 3.2, 7), trunkMat, 115);
+    const treeTrunks = new (THREE as any).InstancedMesh(new THREE.CylinderGeometry(.18, .3, 3.2, 7), trunkMat, 115);
     const treeCrowns = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 9, 7), treeMat, 115);
     const vegetationTransform = new THREE.Object3D();
     let treeCount = 0;
