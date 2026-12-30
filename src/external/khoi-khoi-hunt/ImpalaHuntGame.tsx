@@ -275,6 +275,10 @@ export default function ImpalaHuntGame() {
   const inputRef = useRef<InputState>({ steer: 0, throttle: 0, sprint: false, fire: false, lift: 0, aimX: 0, aimY: 0 });
   const touchOriginRef = useRef<TouchOrigin | null>(null);
   const [started, setStarted] = useState(false);
+  const [hunterName, setHunterName] = useState(() => {
+    try { return typeof window !== "undefined" ? (window.localStorage.getItem("khoi-hunt-player-name") || "Hunter").slice(0, 18) : "Hunter"; }
+    catch { return "Hunter"; }
+  });
   const [speed, setSpeed] = useState(0);
   const [message, setMessage] = useState("Move quietly through the bushveld and observe the herd.");
   const [stick, setStick] = useState({ x: 0, y: 0 });
@@ -292,6 +296,9 @@ export default function ImpalaHuntGame() {
   useEffect(() => {
     try { window.localStorage.setItem("khoi-hunt-camp-progress", JSON.stringify({ hunts, deaths })); } catch { /* session progress still works */ }
   }, [hunts, deaths]);
+  useEffect(() => {
+    try { window.localStorage.setItem("khoi-hunt-player-name", hunterName.trim().slice(0, 18) || "Hunter"); } catch { /* name remains available for this session */ }
+  }, [hunterName]);
 
   useEffect(() => {
     const host = mountRef.current;
@@ -541,6 +548,25 @@ export default function ImpalaHuntGame() {
     const hunterFallback = makeHunter();
     const hunter = new THREE.Group();
     hunter.add(hunterFallback);
+    // Player identity floats above the avatar and remains readable as the camera follows.
+    const nameCanvas = document.createElement("canvas");
+    nameCanvas.width = 512; nameCanvas.height = 128;
+    const nameContext = nameCanvas.getContext("2d");
+    if (nameContext) {
+      nameContext.clearRect(0, 0, nameCanvas.width, nameCanvas.height);
+      nameContext.fillStyle = "rgba(20, 31, 23, 0.82)";
+      nameContext.beginPath(); nameContext.roundRect(20, 12, 472, 104, 24); nameContext.fill();
+      nameContext.strokeStyle = "rgba(215, 237, 171, 0.92)"; nameContext.lineWidth = 5; nameContext.stroke();
+      nameContext.font = "bold 54px system-ui, sans-serif"; nameContext.textAlign = "center"; nameContext.textBaseline = "middle";
+      nameContext.fillStyle = "#f4f3e7";
+      let visibleName = "Hunter";
+      try { visibleName = (window.localStorage.getItem("khoi-hunt-player-name") || "Hunter").slice(0, 18); } catch { /* default identity */ }
+      nameContext.fillText(visibleName, 256, 65, 430);
+    }
+    const nameTexture = new THREE.CanvasTexture(nameCanvas);
+    nameTexture.colorSpace = THREE.SRGBColorSpace;
+    const nameTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexture, transparent: true, depthTest: true, depthWrite: false }));
+    nameTag.scale.set(1.55, .39, 1); nameTag.position.set(0, 2.18, 0); hunter.add(nameTag);
     hunter.position.set(0, 0, 0);
     scene.add(hunter);
     // The field camp is the safe respawn anchor and progression hub.
@@ -1298,6 +1324,11 @@ export default function ImpalaHuntGame() {
     };
     // Flight uses the character's animation and movement only; no glowing aura or burst.
     let previousFlightState = "grounded";
+    // Run ledger is archived at every fifth death; old archives are retained locally.
+    let archiveRunSpearsThrown = 0;
+    let archiveRunAnimalsHunted = 0;
+    const archiveRunSpecies: Partial<Record<HerdSpecies, number>> = {};
+    let totalDeathsForArchive = deaths;
     let dustClock = 0, lastShot = -10;
     let gaitPhase = 0;
     let yaw = 0, moveYaw = 0, throttle = 0, vx = 0, vz = 0, sprintEnergy = 100, last = performance.now(), raf = 0, uiTimer = 0;
@@ -1614,6 +1645,7 @@ export default function ImpalaHuntGame() {
         spear.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), shotDirection);
         scene.add(spear);
         arrows.push({ mesh: spear, velocity: shotDirection.multiplyScalar(38).add(new THREE.Vector3(vx * .35, 0, vz * .35)), age: 0 });
+        archiveRunSpearsThrown += 1;
       }
       hunter.rotation.z = clamp(-smoothedSteer * .035, -.045, .045);
       if (boosting) sprintEnergy = Math.max(0, sprintEnergy - dt * 25);
@@ -1676,6 +1708,9 @@ export default function ImpalaHuntGame() {
           hit.userData.fallDirection = hit.userData.hitDirection.x >= 0 ? 1 : -1;
           hit.userData.fallPosition = hit.position.y;
           totalHunted += 1; setHunts(totalHunted);
+          archiveRunAnimalsHunted += 1;
+          const huntedSpecies = hit.userData.species as HerdSpecies;
+          archiveRunSpecies[huntedSpecies] = (archiveRunSpecies[huntedSpecies] || 0) + 1;
           spawnImpact((hit.userData.impactPoint as THREE.Vector3) || hit.position.clone().add(new THREE.Vector3(0, 1.02, 0)));
           scene.remove(arrow.mesh); arrows.splice(i, 1); continue;
         }
@@ -1758,8 +1793,30 @@ export default function ImpalaHuntGame() {
             inputRef.current = { steer: 0, throttle: 0, sprint: false, fire: false, lift: 0, aimX: 0, aimY: 0,  };
             flightMotion = { height: 0, verticalVelocity: 0, state: "grounded" };
             lion.position.set(-25, 0, -86); lionAttackCooldown = 2.5;
-            setDeaths((count) => count + 1);
-            setMessage("FIELD DOWN · Respawned at camp. Rest, regroup, then head out again.");
+            totalDeathsForArchive += 1;
+            setDeaths(totalDeathsForArchive);
+            if (totalDeathsForArchive % 5 === 0) {
+              const archiveEntry = {
+                archivedAt: new Date().toISOString(),
+                hunter: (() => { try { return window.localStorage.getItem("khoi-hunt-player-name") || "Hunter"; } catch { return "Hunter"; } })(),
+                deathMilestone: totalDeathsForArchive,
+                spearsThrown: archiveRunSpearsThrown,
+                animalsHunted: archiveRunAnimalsHunted,
+                spearsWasted: Math.max(0, archiveRunSpearsThrown - archiveRunAnimalsHunted),
+                huntedBySpecies: { ...archiveRunSpecies },
+              };
+              try {
+                const prior = JSON.parse(window.localStorage.getItem("khoi-hunt-death-archive") || "[]");
+                const archives = Array.isArray(prior) ? prior : [];
+                archives.push(archiveEntry);
+                window.localStorage.setItem("khoi-hunt-death-archive", JSON.stringify(archives.slice(-25)));
+              } catch { /* archive summary still shown to the player */ }
+              archiveRunSpearsThrown = 0; archiveRunAnimalsHunted = 0;
+              Object.keys(archiveRunSpecies).forEach((species) => { delete archiveRunSpecies[species as HerdSpecies]; });
+              setMessage(`FIFTH DEATH · FIELD RECORD ARCHIVED: ${archiveEntry.animalsHunted} animals hunted · ${archiveEntry.spearsWasted} spears wasted. Your archive stays on this device.`);
+            } else {
+              setMessage(`FIELD DOWN · Respawned at camp. Death ${totalDeathsForArchive}/5 toward the next field archive.`);
+            }
           }
         } else {
           desiredLionAction = lionActions.attack?.isRunning() ? "attack" : "idle";
@@ -2222,7 +2279,7 @@ export default function ImpalaHuntGame() {
         <div className="impala-stick" style={{ ["--sx" as string]: `${stick.x * 40}px`, ["--sy" as string]: `${stick.y * 40}px` } as React.CSSProperties} onPointerDown={beginStick} onPointerMove={updateStick} onPointerUp={endStick} onPointerCancel={endStick} aria-label="Movement joystick"><div className="impala-stick-label">MOVE / TURN</div></div>
         <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onPointerDown={() => { inputRef.current.fire = true; }} onPointerUp={() => { inputRef.current.fire = false; }} onPointerCancel={() => { inputRef.current.fire = false; }} onPointerLeave={() => { inputRef.current.fire = false; }}>HOLD SPEAR · RELEASE TO THROW</button><div className="impala-flight" aria-label="Flight controls"><button type="button" onPointerDown={() => { inputRef.current.lift = 1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↑ ASCEND</button><button type="button" onPointerDown={() => { inputRef.current.lift = -1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↓ DESCEND</button></div></div>
       </div></>}
-      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">THE RANGE IS OPEN</div><h1>IMPALA HUNT</h1><p>Explore a Botswana-inspired bushveld in a third-person field view. The movement system is adapted from GGL Space: steer, accelerate, ease off, and sprint when needed.</p><p style={{fontSize:10,opacity:.78}}>3D hunter: Grab3D Character Mixer · CC0 1.0. Impala model: Mint · CC0 1.0.</p><button type="button" onClick={() => { setStarted(true); setMessage("Left stick: move and turn. Hold the spear button; release to throw. Hold sprint to run, and ascend or descend with the flight controls."); }}>ENTER TO START</button></div></div>}
+      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">THE RANGE IS OPEN</div><h1>IMPALA HUNT</h1><p>Explore a Botswana-inspired bushveld in a third-person field view. The movement system is adapted from GGL Space: steer, accelerate, ease off, and sprint when needed.</p><label htmlFor="impala-hunter-name" style={{display:"block",textAlign:"left",fontSize:11,fontWeight:900,letterSpacing:".08em",marginTop:16,color:"#dce8c3"}}>HUNTER NAME</label><input id="impala-hunter-name" value={hunterName} maxLength={18} onChange={(event) => setHunterName(event.target.value)} placeholder="Enter your name" style={{width:"100%",boxSizing:"border-box",marginTop:7,minHeight:44,padding:"10px 12px",borderRadius:7,border:"1px solid #d4e2b6",background:"#0f1b13",color:"#f5f1df",fontSize:16}}/><p style={{fontSize:10,opacity:.78}}>Your name appears above your hunter. Fifth death archives your animals hunted and spears wasted locally.</p><p style={{fontSize:10,opacity:.78}}>3D hunter: Grab3D Character Mixer · CC0 1.0. Impala model: Mint · CC0 1.0.</p><button type="button" onClick={() => { const name = hunterName.trim().slice(0, 18) || "Hunter"; try { window.localStorage.setItem("khoi-hunt-player-name", name); } catch { /* local identity can still be used this session */ } setHunterName(name); setStarted(true); setMessage("Left stick: move and turn. Hold the spear button; release to throw. Hold sprint to run, and ascend or descend with the flight controls."); }}>ENTER TO START</button></div></div>}
     </section>
   </main>;
 }
