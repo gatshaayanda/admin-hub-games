@@ -23,4 +23,4 @@ The supplied Grab3D models below that were small enough to inspect identify them
 - Grizzly bear and golden hamster: not appropriate for the Botswana bushveld wildlife population.
 - Spear and longbow: supplied alternatives, but the active player weapon is the owner's approved recurve bow and arrow.
 
-The Grab3D models are converted from their source Z-up orientation at load time. External GLBs are cached by the service worker after a successful online request; offline availability still requires real device verification.
+The supplied models are GLB/glTF 2.0 assets. glTF 2.0 defines a right-handed, Y-up coordinate system, and Three.js GLTFLoader already loads that convention correctly. Do not apply a blanket Z-up rotation to these models; add a source-specific correction only after inspecting that individual asset's actual orientation. External GLBs are cached by the service worker after a successful online request; offline availability still requires real device verification.
