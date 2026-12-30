@@ -1,0 +1,36 @@
+Grab3D: free 3D models (https://grab3d.com)
+
+LICENSE: CC0 1.0 Universal (Public Domain Dedication)
+All models in this archive are dedicated to the public domain. You may copy, modify,
+distribute and use them, even for commercial purposes, without asking permission
+and without attribution.
+Legal code: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+Downloaded: 2026-12-30
+Included files:
+- Home Office: home-office/home-office.glb  (https://grab3d.com/models/furniture/home-office/)
+- Office Desk: office-desk/office-desk.glb  (https://grab3d.com/models/furniture/office-desk/)
+- Office Chair: office-chair/office-chair.glb  (https://grab3d.com/models/furniture/office-chair/)
+- Computer Monitor: computer-monitor/computer-monitor.glb  (https://grab3d.com/models/electronics/computer-monitor/)
+- Desktop PC: desktop-pc/desktop-pc.glb  (https://grab3d.com/models/electronics/desktop-pc/)
+- Mechanical Keyboard: keyboard/keyboard.glb  (https://grab3d.com/models/electronics/keyboard/)
+- Computer Mouse: computer-mouse/computer-mouse.glb  (https://grab3d.com/models/electronics/computer-mouse/)
+- Desk Lamp: desk-lamp/desk-lamp.glb  (https://grab3d.com/models/furniture/desk-lamp/)
+- Binder Shelf: binder-shelf/binder-shelf.glb  (https://grab3d.com/models/furniture/binder-shelf/)
+- Monstera Plant: monstera-plant/monstera-plant.glb  (https://grab3d.com/models/nature/monstera-plant/)
+
+ORIGIN / AI DISCLOSURE
+Procedural (built with Blender scripts, no AI model produced the geometry or textures directly).
+The generator scripts were written with the help of an AI coding assistant:
+- Home Office (home-office)
+- Office Desk (office-desk)
+- Office Chair (office-chair)
+- Computer Monitor (computer-monitor)
+- Desktop PC (desktop-pc)
+- Mechanical Keyboard (keyboard)
+- Computer Mouse (computer-mouse)
+- Desk Lamp (desk-lamp)
+- Binder Shelf (binder-shelf)
+- Monstera Plant (monstera-plant)
+
+Details per model: https://grab3d.com/dl/<slug>/LICENSE.txt and https://grab3d.com/dl/<slug>/manifest.json
