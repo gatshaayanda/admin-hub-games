@@ -17,8 +17,15 @@ const ASSET_URLS = {
   tumbleweed: "https://dl.dropboxusercontent.com/scl/fi/ffsjzo016v05f42ssukti/tumbleweed.glb?rlkey=8eg7jps7r8rg7fkpa8fo09e77&dl=0",
   puddle: "https://dl.dropboxusercontent.com/scl/fi/mxuhhrmur19770et9pzqa/puddle.glb?rlkey=a0th2a223xa80esqhfsvkb3wo&dl=0",
   rockArch: "https://dl.dropboxusercontent.com/scl/fi/8ubfa70d1klyj0jsyce2l/desert-rock-arch.glb?rlkey=e09aa9hlmz828yvesj9de5xga&dl=0",
-  lionAnimated: "https://mint.gg/api/moving-packs/free/african-lion",
-  lionStatic: "https://mint.gg/free-3d-models/download/african-lion.glb",
+  // Lightweight CC0 variants avoid loading the 14–31 MB high-detail basket animals.
+  lowPolyLion: "https://grab3d.com/dl/low-poly-lion/low-poly-lion.glb",
+  lowPolyElephant: "https://grab3d.com/dl/low-poly-elephant/low-poly-elephant.glb",
+  lowPolyRhino: "https://grab3d.com/dl/low-poly-rhino/low-poly-rhino.glb",
+  lowPolyZebra: "https://mint.gg/free-3d-models/download/low-poly-zebra.glb",
+  lowPolyGiraffe: "https://mint.gg/free-3d-models/download/low-poly-giraffe.glb",
+  beachSegment: "https://grab3d.com/dl/beach-segment/beach-segment.glb",
+  oceanWaveTile: "https://grab3d.com/dl/ocean-wave-tile/ocean-wave-tile.glb",
+  sandDune: "https://grab3d.com/dl/sand-dune/sand-dune.glb",
 };
 
 function makeHunter() {
@@ -141,7 +148,7 @@ function makeHunter() {
   root.scale.setScalar(.78);
   return root;
 }
-type HerdSpecies = "impala" | "zebra" | "wildebeest" | "kudu" | "elephant";
+type HerdSpecies = "impala" | "zebra" | "wildebeest" | "kudu" | "elephant" | "rhino" | "giraffe";
 
 function makeHerdAnimal(species: HerdSpecies, seed: number) {
   const root = new THREE.Group();
@@ -151,24 +158,26 @@ function makeHerdAnimal(species: HerdSpecies, seed: number) {
     wildebeest: "#65503a",
     kudu: "#a98761",
     elephant: "#77776d",
+    rhino: "#85847b",
+    giraffe: "#c99b3d",
   };
   const coat = new THREE.MeshStandardMaterial({ color: coatColors[species], roughness: 1 });
   const dark = new THREE.MeshStandardMaterial({ color: species === "zebra" ? "#282723" : "#44362a", roughness: 1 });
   const cream = new THREE.MeshStandardMaterial({ color: "#e8d8b9", roughness: 1 });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(species === "elephant" ? .58 : .34, species === "elephant" ? .72 : .72, 5, 10), coat);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(species === "elephant" ? .58 : species === "rhino" ? .46 : .34, species === "elephant" ? .72 : species === "rhino" ? .64 : .72, 5, 10), coat);
   body.rotation.x = Math.PI / 2;
-  body.position.set(0, species === "elephant" ? 1.35 : .98, 0);
-  body.scale.set(1, 1, species === "elephant" ? 1.1 : 1);
+  body.position.set(0, species === "elephant" ? 1.35 : species === "rhino" ? 1.08 : .98, 0);
+  body.scale.set(1, 1, species === "elephant" ? 1.1 : species === "rhino" ? 1.12 : 1);
   body.castShadow = true; root.add(body);
 
   const head = new THREE.Group();
-  head.position.set(0, species === "elephant" ? 1.8 : 1.28, -.55);
+  head.position.set(0, species === "elephant" ? 1.8 : species === "rhino" ? 1.42 : species === "giraffe" ? 2.1 : 1.28, -.55);
   root.add(head);
   const headMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(species === "elephant" ? .36 : .17, 12, 9),
+    new THREE.SphereGeometry(species === "elephant" ? .36 : species === "rhino" ? .25 : .17, 12, 9),
     coat,
   );
-  headMesh.scale.set(species === "elephant" ? 1.05 : .82, 1, species === "elephant" ? 1.12 : 1.3);
+  headMesh.scale.set(species === "elephant" ? 1.05 : species === "rhino" ? 1.08 : .82, 1, species === "elephant" ? 1.12 : species === "rhino" ? 1.35 : 1.3);
   headMesh.position.z = -.17; headMesh.castShadow = true; head.add(headMesh);
 
   if (species === "zebra") {
@@ -210,6 +219,24 @@ function makeHerdAnimal(species: HerdSpecies, seed: number) {
     }
     const trunk = new THREE.Mesh(new THREE.CapsuleGeometry(.105, .52, 5, 8), coat);
     trunk.position.set(0, 1.35, -.56); trunk.rotation.x = -.22; head.add(trunk);
+  } else if (species === "rhino") {
+    const frontHorn = new THREE.Mesh(new THREE.ConeGeometry(.105, .42, 7), cream);
+    frontHorn.position.set(0, .12, -.37); frontHorn.rotation.x = -Math.PI / 2; head.add(frontHorn);
+    const rearHorn = new THREE.Mesh(new THREE.ConeGeometry(.065, .22, 7), cream);
+    rearHorn.position.set(0, .1, -.18); rearHorn.rotation.x = -Math.PI / 2; head.add(rearHorn);
+  } else if (species === "giraffe") {
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(.105, .19, 1.35, 8), coat);
+    neck.position.set(0, 1.62, -.43); neck.rotation.x = -.12; neck.castShadow = true; root.add(neck);
+    const ossiconeMat = new THREE.MeshStandardMaterial({ color: "#6b482b", roughness: 1 });
+    for (const side of [-1, 1]) {
+      const ossicone = new THREE.Mesh(new THREE.CylinderGeometry(.035, .05, .22, 6), ossiconeMat);
+      ossicone.position.set(side * .075, 2.31, -.57); root.add(ossicone);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(.055, 7, 5), ossiconeMat);
+      tip.position.set(side * .075, 2.43, -.57); root.add(tip);
+    }
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), coat);
+    ear.position.set(.19, 2.12, -.55); ear.scale.set(1.5, .45, .7); head.add(ear);
+    const otherEar = ear.clone(); otherEar.position.x = -.19; head.add(otherEar);
   } else {
     const belly = new THREE.Mesh(new THREE.SphereGeometry(.25, 10, 8), cream);
     belly.scale.set(1, .38, 1.35); belly.position.set(0, .76, 0); root.add(belly);
@@ -221,12 +248,12 @@ function makeHerdAnimal(species: HerdSpecies, seed: number) {
 
   const legs: THREE.Group[] = [];
   const legMaterial = species === "zebra" ? dark : coat;
-  const legScale = species === "elephant" ? 1.35 : 1;
+  const legScale = species === "elephant" ? 1.35 : species === "rhino" ? 1.12 : species === "giraffe" ? 1.35 : 1;
   for (const x of [-1, 1]) for (const z of [-1, 1]) {
     const pivot = new THREE.Group();
-    pivot.position.set(x * (species === "elephant" ? .38 : .2), species === "elephant" ? 1.0 : .7, z * .34);
+    pivot.position.set(x * (species === "elephant" ? .38 : species === "rhino" ? .3 : .2), species === "elephant" ? 1.0 : species === "rhino" ? .78 : .7, z * .34);
     const leg = new THREE.Mesh(
-      new THREE.CylinderGeometry(species === "elephant" ? .14 : .045, species === "elephant" ? .17 : .055, .68 * legScale, 7),
+      new THREE.CylinderGeometry(species === "elephant" ? .14 : species === "rhino" ? .09 : species === "giraffe" ? .035 : .045, species === "elephant" ? .17 : species === "rhino" ? .11 : species === "giraffe" ? .05 : .055, .68 * legScale, 7),
       legMaterial,
     );
     leg.position.y = -.32 * legScale; leg.castShadow = true; pivot.add(leg);
@@ -417,15 +444,8 @@ export default function ImpalaHuntGame() {
     ocean.rotation.x = -Math.PI / 2;
     ocean.position.set(0, -.035, -740);
     scene.add(ocean);
-    const waveMaterial = new THREE.MeshBasicMaterial({ color: "#d6e4d7", transparent: true, opacity: .3, depthWrite: false });
-    const coastalWaves: THREE.Mesh[] = [];
-    for (let i = 0; i < 7; i++) {
-      const wave = new THREE.Mesh(new THREE.PlaneGeometry(280, .72), waveMaterial.clone());
-      wave.rotation.x = -Math.PI / 2;
-      wave.position.set(0, -.012 + i * .0005, -603 - i * 17);
-      scene.add(wave);
-      coastalWaves.push(wave);
-    }
+    const coastalWaveGroup = new THREE.Group();
+    scene.add(coastalWaveGroup);
     const farHillMat = new THREE.MeshStandardMaterial({ color: "#87906a", roughness: 1 });
     for (let i = 0; i < 9; i++) {
       const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), farHillMat);
@@ -537,7 +557,7 @@ export default function ImpalaHuntGame() {
     let savedFieldHunts = 0; try { const record = JSON.parse(window.localStorage.getItem("khoi-hunt-camp-progress") || "{}"); if (Number.isFinite(record.hunts)) savedFieldHunts = Math.max(0, Math.floor(record.hunts)); } catch { /* no saved record */ }
     let displayedCampTier = Math.min(3, Math.floor(savedFieldHunts / 3)), totalHunted = savedFieldHunts, campRecoveryClock = 0;
     shelterTier.visible = displayedCampTier >= 1; supplyTier.visible = displayedCampTier >= 2; beaconTier.visible = displayedCampTier >= 3;
-    // Five distinct Botswana wildlife populations share one lightweight herd AI.
+    // Seven Botswana wildlife populations share one lightweight herd AI.
     // Only the impala use the downloaded model; the other native species have
     // deliberately simple, recognisable procedural silhouettes as fallbacks.
     const herdPlans: Array<{ species: HerdSpecies; count: number; center: [number, number]; radius: number }> = [
@@ -549,6 +569,8 @@ export default function ImpalaHuntGame() {
       { species: "impala", count: 5, center: [22, -265], radius: 11 },
       { species: "kudu", count: 4, center: [-112, -315], radius: 10 },
       { species: "zebra", count: 4, center: [112, -322], radius: 10 },
+      { species: "rhino", count: 2, center: [-126, -255], radius: 6 },
+      { species: "giraffe", count: 3, center: [122, -172], radius: 10 },
     ];
     const herd: THREE.Group[] = [];
     const herdFallbacks: THREE.Group[] = [];
@@ -593,6 +615,8 @@ export default function ImpalaHuntGame() {
       wildebeest: new THREE.MeshBasicMaterial({ color: "#4c4031", transparent: true, opacity: .8, depthWrite: false }),
       kudu: new THREE.MeshBasicMaterial({ color: "#65503b", transparent: true, opacity: .78, depthWrite: false }),
       elephant: new THREE.MeshBasicMaterial({ color: "#5c5a50", transparent: true, opacity: .72, depthWrite: false }),
+      rhino: new THREE.MeshBasicMaterial({ color: "#69685f", transparent: true, opacity: .74, depthWrite: false }),
+      giraffe: new THREE.MeshBasicMaterial({ color: "#8b6a32", transparent: true, opacity: .78, depthWrite: false }),
     };
     const trackGeometry = new THREE.SphereGeometry(1, 8, 6);
     const addTrackStamp = (animal: THREE.Group, x: number, z: number, heading: number) => {
@@ -600,8 +624,8 @@ export default function ImpalaHuntGame() {
       const stamp = new THREE.Group();
       stamp.position.set(x, .018, z);
       stamp.rotation.y = heading;
-      const size = species === "elephant" ? .19 : species === "zebra" || species === "wildebeest" ? .115 : .095;
-      const spacing = species === "elephant" ? .22 : .145;
+      const size = species === "elephant" ? .19 : species === "rhino" ? .16 : species === "giraffe" ? .12 : species === "zebra" || species === "wildebeest" ? .115 : .095;
+      const spacing = species === "elephant" ? .22 : species === "rhino" ? .19 : .145;
       for (const offset of [0, -.48]) for (const side of [-1, 1]) {
         const toe = new THREE.Mesh(trackGeometry, trackMaterials[species]);
         toe.scale.set(size, .025, size * 1.45);
@@ -623,13 +647,19 @@ export default function ImpalaHuntGame() {
     });
     const modelLoader = new GLTFLoader();
     const prepareGrab3D = (root: THREE.Object3D) => {
-      // GLB/glTF 2.0 is Y-up. GLTFLoader already presents the asset in the
-      // scene's coordinate system; a blanket Z-up correction lays props over.
-      // Keep the authored node transforms and only prepare render properties.
+      // GLB/glTF 2.0 is Y-up. Keep authored transforms and cap texture filtering
+      // for mobile GPUs; static mesh copies share their source geometry/materials.
       root.updateMatrixWorld(true);
       root.traverse((object: THREE.Object3D) => {
         const mesh = object as THREE.Mesh;
-        if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
+        if (!mesh.isMesh) return;
+        mesh.castShadow = mesh.receiveShadow = !isTouchDevice;
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        materials.forEach((material) => Object.values(material).forEach((value) => {
+          if (value && typeof value === "object" && "isTexture" in value && (value as THREE.Texture).isTexture) {
+            (value as THREE.Texture).anisotropy = Math.min(2, renderer.capabilities.getMaxAnisotropy());
+          }
+        }));
       });
     };
     const fitModelHeight = (root: THREE.Object3D, height: number) => {
@@ -659,6 +689,30 @@ export default function ImpalaHuntGame() {
         onReady(root, gltf.animations || []);
       }, undefined, () => {
         // The locally rendered scene remains playable if a remote asset cannot load.
+      });
+    };
+    type StaticModelPlacement = { x: number; y: number; z: number; rotationY?: number; scale?: number };
+    const addInstancedModelGrid = (source: THREE.Object3D, placements: StaticModelPlacement[], target: THREE.Group | THREE.Scene = scene) => {
+      source.updateMatrixWorld(true);
+      const transform = new THREE.Object3D();
+      const combined = new THREE.Matrix4();
+      source.traverse((object: THREE.Object3D) => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const instances = new THREE.InstancedMesh(mesh.geometry, mesh.material, placements.length);
+        placements.forEach((placement, index) => {
+          transform.position.set(placement.x, placement.y, placement.z);
+          transform.rotation.set(0, placement.rotationY || 0, 0);
+          transform.scale.setScalar(placement.scale || 1);
+          transform.updateMatrix();
+          combined.multiplyMatrices(transform.matrix, mesh.matrixWorld);
+          instances.setMatrixAt(index, combined);
+        });
+        instances.count = placements.length;
+        instances.instanceMatrix.needsUpdate = true;
+        instances.computeBoundingSphere();
+        instances.castShadow = instances.receiveShadow = !isTouchDevice;
+        target.add(instances);
       });
     };
     const tumbleweeds: THREE.Object3D[] = [];
@@ -741,6 +795,37 @@ export default function ImpalaHuntGame() {
       addCollider(51.5, -145, 1.7);
       addProjectileBlocker(44.5, -145, 1.7, 5.2);
       addProjectileBlocker(51.5, -145, 1.7, 5.2);
+    });
+
+    // These Grab3D modules are authored as 4 m Y-up tiles. Instancing shares
+    // their geometry/materials instead of adding dozens of independent meshes.
+    loadGrab3D(ASSET_URLS.beachSegment, (beach) => {
+      const placements: StaticModelPlacement[] = [];
+      for (let column = 0; column < 12; column++) {
+        placements.push({ x: (column - 5.5) * 4, y: -.08, z: -592 });
+      }
+      addInstancedModelGrid(beach, placements);
+    });
+    loadGrab3D(ASSET_URLS.oceanWaveTile, (waveTile) => {
+      const placements: StaticModelPlacement[] = [];
+      for (let column = 0; column < 12; column++) {
+        for (let row = 0; row < 2; row++) {
+          placements.push({ x: (column - 5.5) * 4, y: -.035, z: -594 - row * 4 });
+        }
+      }
+      addInstancedModelGrid(waveTile, placements, coastalWaveGroup);
+    });
+    loadGrab3D(ASSET_URLS.sandDune, (dune) => {
+      fitLongestSide(dune, 6);
+      const positions: Array<[number, number, number]> = [
+        [-52, -520, -.18], [-74, -542, .12], [-112, -560, -.35],
+        [58, -526, .22], [86, -548, -.14], [126, -560, .32],
+      ];
+      addInstancedModelGrid(dune, positions.map(([x, z, rotationY]) => ({ x, y: 0, z, rotationY })));
+      positions.forEach(([x, z]) => {
+        addCollider(x, z, 3.1, 1.8, 0, 3.1, 2.7);
+        addProjectileBlocker(x, z, 3.1, 1.8, 3.1, 2.7, 0, .9, .9, true);
+      });
     });
     // Three readable exploration pockets beyond the opening grassland:
     // a thornveld belt, a rocky eastern ridge and a baobab woodland.
@@ -870,6 +955,9 @@ export default function ImpalaHuntGame() {
     const lion = new THREE.Group();
     lion.position.set(-25, 0, -86);
     scene.add(lion);
+    let lionVisual: THREE.Group | null = null;
+    let lionVisualBaseY = 0;
+    let lionWalkPhase = 0;
     let lionMixer: any = null;
     let lionActions: Record<string, any> = {};
     let activeLionAction = "";
@@ -887,8 +975,10 @@ export default function ImpalaHuntGame() {
       visual.position.y = -bounds.min.y * scale;
       visual.traverse((object: THREE.Object3D) => {
         const mesh = object as THREE.Mesh;
-        if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
+        if (mesh.isMesh) mesh.castShadow = mesh.receiveShadow = !isTouchDevice;
       });
+      lionVisual = visual;
+      lionVisualBaseY = visual.position.y;
       lion.add(visual);
       lionLoaded = true;
       if (gltf.animations?.length) {
@@ -912,10 +1002,9 @@ export default function ImpalaHuntGame() {
     const loadLion = () => {
       if (lionRequested) return;
       lionRequested = true;
-      modelLoader.load(ASSET_URLS.lionAnimated, mountLion, undefined, () => {
-        modelLoader.load(ASSET_URLS.lionStatic, mountLion, undefined, () => {
-          lionMode = "patrol";
-        });
+      modelLoader.load(ASSET_URLS.lowPolyLion, mountLion, undefined, () => {
+        // The optional predator can fail gracefully; never fall back to a 30 MB model on phones.
+        lionMode = "patrol";
       });
     };
     let hunterMixer: any = null;
@@ -1013,13 +1102,34 @@ export default function ImpalaHuntGame() {
           });
           animal.add(visual);
           animal.userData.modelLoaded = true;
+          animal.userData.modelVisual = visual;
+          animal.userData.modelBaseY = visual.position.y;
         });
         loadStatus.impala = "loaded";
       },
       undefined,
       () => { loadStatus.impala = "fallback"; },
     );
-    herd.forEach((animal) => animal.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true; }));
+    const loadStaticHerdModel = (url: string, species: HerdSpecies, height: number) => {
+      loadGrab3D(url, (source) => {
+        fitModelHeight(source, height);
+        source.rotation.y = Math.PI; // Grab3D/Mint wildlife faces +Z; gameplay forward is -Z.
+        herd.forEach((animal, index) => {
+          if (animal.userData.species !== species) return;
+          animal.remove(herdFallbacks[index]);
+          const visual = source.clone(true) as THREE.Group;
+          animal.add(visual);
+          animal.userData.modelLoaded = true;
+          animal.userData.modelVisual = visual;
+          animal.userData.modelBaseY = visual.position.y;
+        });
+      });
+    };
+    loadStaticHerdModel(ASSET_URLS.lowPolyElephant, "elephant", 2.85);
+    loadStaticHerdModel(ASSET_URLS.lowPolyRhino, "rhino", 1.65);
+    loadStaticHerdModel(ASSET_URLS.lowPolyZebra, "zebra", 1.52);
+    loadStaticHerdModel(ASSET_URLS.lowPolyGiraffe, "giraffe", 4.2);
+    herd.forEach((animal) => animal.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = !isTouchDevice; }));
 
     const arrows: Array<{ mesh: THREE.Group; velocity: THREE.Vector3; age: number }> = [];
     const spearShaftGeometry = new THREE.CylinderGeometry(.018, .026, 1.48, 8);
@@ -1209,9 +1319,11 @@ export default function ImpalaHuntGame() {
           const animal = herd[i];
           if (animal.userData.hunted || animal.userData.carried) continue;
           const elephant = animal.userData.species === "elephant";
-          if (playerBottom >= (elephant ? 2.55 : 1.72)) continue;
+          const rhino = animal.userData.species === "rhino";
+          const giraffe = animal.userData.species === "giraffe";
+          if (playerBottom >= (elephant ? 2.55 : giraffe ? 2.45 : rhino ? 1.95 : 1.72)) continue;
           const dx = x - animal.position.x, dz = z - animal.position.z;
-          const combinedRadius = (elephant ? 1.15 : .78) + .58;
+          const combinedRadius = (elephant ? 1.15 : giraffe ? .68 : rhino ? .92 : .78) + .58;
           if (dx * dx + dz * dz < combinedRadius * combinedRadius) return false;
         }
         const pdx = x - porcupine.position.x, pdz = z - porcupine.position.z;
@@ -1388,7 +1500,8 @@ export default function ImpalaHuntGame() {
           const lengthSq = segment.lengthSq();
           const t = lengthSq > 0 ? clamp(center.clone().sub(arrowPrevious).dot(segment) / lengthSq, 0, 1) : 0;
           const closest = arrowPrevious.clone().addScaledVector(segment, t);
-          const intersects = closest.distanceTo(center) < 0.82;
+          const hitRadius = animal.userData.species === "elephant" ? 1.05 : animal.userData.species === "rhino" ? .94 : animal.userData.species === "giraffe" ? .86 : .82;
+          const intersects = closest.distanceTo(center) < hitRadius;
           if (intersects) (animal.userData as any).impactPoint = closest;
           return intersects;
         });
@@ -1424,11 +1537,8 @@ export default function ImpalaHuntGame() {
         ripple.scale.setScalar(.65 + pulse * 1.45);
         (ripple.material as THREE.MeshBasicMaterial).opacity = (1 - pulse) * .34;
       });
-      coastalWaves.forEach((wave, index) => {
-        wave.position.x = Math.sin(elapsed * .22 + index * .8) * 7;
-        wave.position.z = -603 - index * 17 + Math.sin(elapsed * .16 + index) * 2.2;
-        (wave.material as THREE.MeshBasicMaterial).opacity = .16 + (Math.sin(elapsed * .7 + index * .9) + 1) * .09;
-      });
+      coastalWaveGroup.position.x = Math.sin(elapsed * .18) * .16;
+      coastalWaveGroup.position.z = Math.sin(elapsed * .14) * .12;
       tumbleweeds.forEach((plant, index) => {
         plant.rotation.z += dt * (0.42 + index * 0.08);
         plant.position.x += Math.sin(now * 0.00045 + index) * dt * 0.18;
@@ -1517,6 +1627,12 @@ export default function ImpalaHuntGame() {
         activeLionAction = desiredLionAction;
       }
       lionMixer?.update(dt);
+      if (lionVisual && !lionMixer) {
+        const lionMoving = lionMode === "patrol" || lionMode === "stalk" || lionMode === "chase";
+        lionWalkPhase += dt * (lionMode === "chase" ? 7.5 : lionMode === "stalk" ? 3.2 : 1.8);
+        lionVisual.position.y = lionVisualBaseY + (lionMoving ? Math.abs(Math.sin(lionWalkPhase)) * .022 : Math.sin(now * .0012) * .006);
+        lionVisual.rotation.x = lionMoving ? Math.sin(lionWalkPhase * 2) * .01 : 0;
+      }
       if (boosting) {
         dustClock += dt;
         if (dustClock > .045) {
@@ -1592,8 +1708,8 @@ export default function ImpalaHuntGame() {
           return;
         }
         const species = data.species as HerdSpecies;
-        const speedBySpecies: Record<HerdSpecies, number> = { impala: 9.2, zebra: 8.2, wildebeest: 7.1, kudu: 7.8, elephant: 4.1 };
-        const detectionBySpecies: Record<HerdSpecies, number> = { impala: 28, zebra: 31, wildebeest: 26, kudu: 24, elephant: 34 };
+        const speedBySpecies: Record<HerdSpecies, number> = { impala: 9.2, zebra: 8.2, wildebeest: 7.1, kudu: 7.8, elephant: 4.1, rhino: 5.2, giraffe: 6.3 };
+        const detectionBySpecies: Record<HerdSpecies, number> = { impala: 28, zebra: 31, wildebeest: 26, kudu: 24, elephant: 34, rhino: 30, giraffe: 31 };
         const distance = animal.position.distanceTo(hunter.position);
         data.waterNeed = Math.min(1, (data.waterNeed as number) + dt * .008);
         const herdAlarm = alarmedHerds.has(data.herdId);
@@ -1619,7 +1735,7 @@ export default function ImpalaHuntGame() {
               data.state = "drink"; data.stateTimer = 4.5 + (i % 4) * 1.25;
               animal.rotation.y = Math.atan2(-Math.cos(data.waterTargetAngle as number), Math.sin(data.waterTargetAngle as number));
             } else {
-              toWater.normalize(); moveActorWithWorldCollision(animal.position, toWater.x * dt * speedBySpecies[species] * .32, toWater.z * dt * speedBySpecies[species] * .32, species === "elephant" ? .78 : .48, species === "elephant" ? 2.55 : 1.72);
+              toWater.normalize(); moveActorWithWorldCollision(animal.position, toWater.x * dt * speedBySpecies[species] * .32, toWater.z * dt * speedBySpecies[species] * .32, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 2.45 : species === "rhino" ? 1.95 : 1.72);
               animal.rotation.y = damp(animal.rotation.y, Math.atan2(-toWater.x, -toWater.z), 4, dt);
             }
           }
@@ -1660,7 +1776,7 @@ export default function ImpalaHuntGame() {
           data.stateTimer -= dt;
           const directionX = data.fleeX as number, directionZ = data.fleeZ as number;
           const speed = speedBySpecies[species] * (species === "elephant" ? 1 : 1 + Math.sin(now * .012 + data.phase) * .08);
-          moveActorWithWorldCollision(animal.position, directionX * speed * dt, directionZ * speed * dt, species === "elephant" ? .78 : .48, species === "elephant" ? 2.55 : 1.72);
+          moveActorWithWorldCollision(animal.position, directionX * speed * dt, directionZ * speed * dt, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 2.45 : species === "rhino" ? 1.95 : 1.72);
           animal.rotation.y = damp(animal.rotation.y, Math.atan2(-directionX, -directionZ), 8, dt);
           if (data.stateTimer <= 0 && distance > detectionBySpecies[species] + 18) {
             data.state = "recover";
@@ -1675,7 +1791,7 @@ export default function ImpalaHuntGame() {
           const homeDistance = Math.hypot(toHomeX, toHomeZ);
           if (homeDistance > 1.2) {
             const directionX = toHomeX / homeDistance, directionZ = toHomeZ / homeDistance;
-            moveActorWithWorldCollision(animal.position, directionX * dt * speedBySpecies[species] * .38, directionZ * dt * speedBySpecies[species] * .38, species === "elephant" ? .78 : .48, species === "elephant" ? 2.55 : 1.72);
+            moveActorWithWorldCollision(animal.position, directionX * dt * speedBySpecies[species] * .38, directionZ * dt * speedBySpecies[species] * .38, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 2.45 : species === "rhino" ? 1.95 : 1.72);
             animal.rotation.y = damp(animal.rotation.y, Math.atan2(-directionX, -directionZ), 3, dt);
           }
           if (data.stateTimer <= 0 || Math.hypot(toHomeX, toHomeZ) < 1.5) {
@@ -1706,9 +1822,17 @@ export default function ImpalaHuntGame() {
           });
           const grazing = data.state === "graze" ? Math.max(0, Math.sin(now * .0018 + data.phase)) : data.state === "drink" ? .72 : 0;
           parts.head.rotation.x = damp(parts.head.rotation.x, grazing * .34 + (data.state === "alert" || data.state === "alarm" ? -.12 : 0), 4, dt);
-          parts.body.position.y = damp(parts.body.position.y, (species === "elephant" ? 1.35 : .98) - (data.state === "rest" ? .08 : 0) + (moving ? Math.abs(Math.sin(now * .012 + data.phase)) * .08 : 0), 5, dt);
+          parts.body.position.y = damp(parts.body.position.y, (species === "elephant" ? 1.35 : species === "rhino" ? 1.08 : .98) - (data.state === "rest" ? .08 : 0) + (moving ? Math.abs(Math.sin(now * .012 + data.phase)) * .08 : 0), 5, dt);
         }
-        animal.position.y = moving && data.state === "flee" && species !== "elephant"
+        const modelVisual = data.modelVisual as THREE.Object3D | undefined;
+        if (modelVisual) {
+          const baseY = typeof data.modelBaseY === "number" ? data.modelBaseY : 0;
+          const bob = moving ? Math.abs(Math.sin(now * .014 + data.phase)) * (species === "elephant" || species === "rhino" ? .035 : .055)
+            : data.state === "graze" ? Math.sin(now * .0015 + data.phase) * .008 : 0;
+          modelVisual.position.y = baseY + bob;
+          modelVisual.rotation.x = moving ? Math.sin(now * .012 + data.phase) * .012 : 0;
+        }
+        animal.position.y = moving && data.state === "flee" && species !== "elephant" && species !== "rhino"
           ? Math.abs(Math.sin(now * .014 + data.phase)) * .16
           : damp(animal.position.y, 0, 5, dt);
 
@@ -1718,7 +1842,7 @@ export default function ImpalaHuntGame() {
           data.trackDistance = (data.trackDistance as number) + Math.hypot(dx, dz);
           data.trackLastX = animal.position.x;
           data.trackLastZ = animal.position.z;
-          if ((data.trackDistance as number) >= (species === "elephant" ? 2.8 : 1.75)) {
+          if ((data.trackDistance as number) >= (species === "elephant" ? 2.8 : species === "rhino" ? 2.35 : species === "giraffe" ? 2.0 : 1.75)) {
             addTrackStamp(animal, animal.position.x, animal.position.z, Math.atan2(-dx, -dz));
             data.trackDistance = 0;
           }
