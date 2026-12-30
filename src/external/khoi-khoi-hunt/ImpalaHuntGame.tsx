@@ -1008,7 +1008,7 @@ export default function ImpalaHuntGame() {
     cameraLookTarget.set(forward.x * 14, 1.6, forward.z * 14);
     const moveActorWithWorldCollision = (position: THREE.Vector3, dx: number, dz: number, radius: number, height: number) => {
       const clearAt = (x: number, z: number) => {
-        if (Math.abs(x) > 148 || z > 12 || z < -252) return false;
+        if (Math.abs(x) > 185 || z > 30 || z < -280) return false;
         const nearby = nearbyColliders(x, z);
         for (let i = 0; i < nearby.length; i++) {
           const obstacle = nearby[i];
@@ -1119,7 +1119,7 @@ export default function ImpalaHuntGame() {
       // Resolve horizontal movement against height-aware tree, rock and terrain colliders.
       // Axis-separated sliding keeps movement responsive instead of snagging on props.
       const clearAt = (x: number, z: number) => {
-        if (Math.abs(x) > 148 || z > 12 || z < -252) return false;
+        if (Math.abs(x) > 185 || z > 30 || z < -280) return false;
         const playerBottom = flightMotion.height, playerTop = playerBottom + 1.55;
         const nearby = nearbyColliders(x, z);
         for (let i = 0; i < nearby.length; i++) {
