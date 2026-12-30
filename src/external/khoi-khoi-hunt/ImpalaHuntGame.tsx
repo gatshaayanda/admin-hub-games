@@ -12,7 +12,19 @@ type TouchOrigin = { x: number; y: number; pointerId: number };
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const damp = (current: number, target: number, rate: number, dt: number) => current + (target - current) * (1 - Math.exp(-rate * dt));
 const ASSET_URLS = {
-  baobab: "https://dl.dropboxusercontent.com/scl/fi/742kq46rq8clx2l0f0f7b/baobab-tree.glb?rlkey=4rvet3ypl108i3g20kochw4ay&dl=0",
+  // Grab3D CC0 environment basket supplied for Khoi Khoi Impala Hunt.
+  baobab: "https://grab3d.com/dl/baobab-tree/baobab-tree.glb",
+  firewoodPile: "https://grab3d.com/dl/firewood-pile/firewood-pile.glb",
+  miningNode: "https://grab3d.com/dl/mining-node-stone/mining-node-stone.glb",
+  deadTree: "https://grab3d.com/dl/dead-tree/dead-tree.glb",
+  villageWell: "https://grab3d.com/dl/village-well/village-well.glb",
+  craftingTable: "https://grab3d.com/dl/crafting-table/crafting-table.glb",
+  boulderRockSet: "https://grab3d.com/dl/boulder-rock-set/boulder-rock-set.glb",
+  woodLogBundle: "https://grab3d.com/dl/wood-log-bundle/wood-log-bundle.glb",
+  strawHut: "https://grab3d.com/dl/straw-hut/straw-hut.glb",
+  treeBranch: "https://grab3d.com/dl/tree-branch/tree-branch.glb",
+  woodenFence: "https://grab3d.com/dl/wooden-fence/wooden-fence.glb",
+  campfire: "https://grab3d.com/dl/campfire/campfire.glb",
   crater: "https://dl.dropboxusercontent.com/scl/fi/wwj1pzqh2ta0tg64k9pf9/crater.glb?rlkey=4nlpsdctdm3f16u3jo9nmcbyj&dl=0",
   porcupine: "https://dl.dropboxusercontent.com/scl/fi/yxudb10sntuydbuie0f3u/crested-porcupine-rigged.glb?rlkey=3quzi74wh4gxnib5ok8x3kf8p&dl=0",
   clover: "https://dl.dropboxusercontent.com/scl/fi/v0z05bg69djy3w44s83e0/clover-patch.glb?rlkey=u8n800vsrtvv1jvgslkk2xybd&dl=0",
@@ -834,6 +846,99 @@ export default function ImpalaHuntGame() {
         addCollider(x, z, .82, 6.1);
         addCollider(x, z, 2.8, 6.1, 2.2);
         addProjectileBlocker(x, z, 2.8, 6.1);
+      });
+    });
+    // Replace the camp's temporary primitive props with the supplied CC0 models.
+    loadGrab3D(ASSET_URLS.strawHut, (hut) => {
+      fitModelHeight(hut, 5.6);
+      hut.position.set(-2.7, 0, -2.1);
+      scene.add(hut);
+      tent.visible = false;
+      addCollider(-2.7, -2.1, 1.25, 5.6);
+      addProjectileBlocker(-2.7, -2.1, 1.25, 5.6);
+    });
+    loadGrab3D(ASSET_URLS.campfire, (fire) => {
+      fitLongestSide(fire, 1.7);
+      fire.position.set(2.35, 0, 1.65);
+      scene.add(fire);
+      fireRing.visible = false;
+      campFire.visible = false;
+    });
+    loadGrab3D(ASSET_URLS.craftingTable, (table) => {
+      fitModelHeight(table, 1.7);
+      table.position.set(3.1, 0, -1);
+      scene.add(table);
+      crate.visible = false;
+      addCollider(3.1, -1, .72, 1.7);
+      addProjectileBlocker(3.1, -1, .72, 1.7);
+    });
+    loadGrab3D(ASSET_URLS.firewoodPile, (pile) => {
+      fitLongestSide(pile, 1.55);
+      pile.position.set(-4.7, 0, 1.8);
+      scene.add(pile);
+      addCollider(-4.7, 1.8, .82, 1.1);
+    });
+    loadGrab3D(ASSET_URLS.woodLogBundle, (logs) => {
+      fitLongestSide(logs, 1.25);
+      logs.position.set(4.45, 0, 2.65);
+      scene.add(logs);
+      addCollider(4.45, 2.65, .62, .7);
+    });
+    loadGrab3D(ASSET_URLS.villageWell, (well) => {
+      fitModelHeight(well, 2.34);
+      well.position.set(waterhole.x + 13, 0, waterhole.z - 2);
+      scene.add(well);
+      addCollider(well.position.x, well.position.z, 1.15, 2.34);
+      addProjectileBlocker(well.position.x, well.position.z, 1.15, 2.34);
+    });
+    loadGrab3D(ASSET_URLS.deadTree, (tree) => {
+      fitModelHeight(tree, 4.6);
+      tree.position.set(-42, 0, -36);
+      scene.add(tree);
+      addCollider(-42, -36, .58, 4.6);
+      addProjectileBlocker(-42, -36, .58, 4.6);
+    });
+    loadGrab3D(ASSET_URLS.boulderRockSet, (source) => {
+      fitLongestSide(source, 3.4);
+      [[-14, -32], [15, -50], [-52, -82]].forEach(([x, z], index) => {
+        const rocks = index === 0 ? source : source.clone(true);
+        rocks.position.set(x, 0, z);
+        scene.add(rocks);
+        addCollider(x, z, 1.15, 1.2, 0, 1.45, 1.0);
+        addProjectileBlocker(x, z, 1.15, 1.2, 1.45, 1.0);
+      });
+    });
+    loadGrab3D(ASSET_URLS.miningNode, (node) => {
+      fitModelHeight(node, .94);
+      node.position.set(-14, 0, -32);
+      scene.add(node);
+      addCollider(-14, -32, .78, .94);
+      addProjectileBlocker(-14, -32, .78, .94);
+    });
+    loadGrab3D(ASSET_URLS.treeBranch, (source) => {
+      fitLongestSide(source, 1.7);
+      [[-8, -24], [12, -28], [-30, -58], [28, -72], [-58, -104], [54, -118]].forEach(([x, z], index) => {
+        const branch = index === 0 ? source : source.clone(true);
+        branch.position.set(x, .015, z);
+        branch.rotation.y = index * .83;
+        scene.add(branch);
+      });
+    });
+    loadGrab3D(ASSET_URLS.woodenFence, (source) => {
+      fitLongestSide(source, 3);
+      const sections = [
+        { x: -1.5, z: -7.2, rotationY: 0 }, { x: 1.5, z: -7.2, rotationY: 0 },
+        { x: 7.2, z: -1.5, rotationY: Math.PI / 2 }, { x: 7.2, z: 1.5, rotationY: Math.PI / 2 },
+        { x: 1.5, z: 7.2, rotationY: 0 }, { x: -1.5, z: 7.2, rotationY: 0 },
+        { x: -7.2, z: 1.5, rotationY: Math.PI / 2 }, { x: -7.2, z: -1.5, rotationY: Math.PI / 2 },
+      ];
+      sections.forEach((section, index) => {
+        const fence = index === 0 ? source : source.clone(true);
+        fence.position.set(section.x, 0, section.z);
+        fence.rotation.y = section.rotationY;
+        scene.add(fence);
+        addCollider(section.x, section.z, .18, 1.25, 0, .22, 1.45);
+        addProjectileBlocker(section.x, section.z, .18, 1.25, .22, 1.45);
       });
     });
     loadGrab3D(ASSET_URLS.crater, (crater) => {
