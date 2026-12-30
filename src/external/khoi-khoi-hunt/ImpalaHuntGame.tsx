@@ -1118,7 +1118,7 @@ export default function ImpalaHuntGame() {
     );
     const loadAnimatedHerdModel = (url: string, species: HerdSpecies, height: number) => {
       loadGrab3D(url, (source, animations) => {
-        if (!animations.length) return;
+        if (!animations.length) { if (species === "impala") loadStatus.impala = "fallback"; return; }
         fitModelHeight(source, height);
         source.rotation.y = Math.PI; // Animundo animal rigs face +Z; gameplay forward is -Z.
         herd.forEach((animal, index) => {
@@ -1137,7 +1137,7 @@ export default function ImpalaHuntGame() {
           };
           const actions: Record<string, any> = {};
           Object.entries(clips).forEach(([name, clip]) => { if (clip) actions[name] = mixer.clipAction(clip); });
-          const initialName = actions.idle ? "idle" : actions.walk ? "walk" : actions.run ? "run" : Object.keys(actions)[0];
+          const initialName = actions.idle ? "idle" : actions.walk ? "walk" : actions.run ? "run" : Object.keys(actions)[0] || "idle";
           const initialAction = actions[initialName];
           if (initialAction) initialAction.play();
           animal.userData.modelLoaded = true;
@@ -1861,7 +1861,7 @@ export default function ImpalaHuntGame() {
             : data.state === "recover" || data.state === "waterApproach" ? "walk"
             : data.state === "graze" ? "eat"
             : data.state === "rest" ? "sleep" : "idle";
-          const desired = actions[requested] ? requested : actions.idle ? "idle" : actions.walk ? "walk" : Object.keys(actions)[0];
+          const desired = actions[requested] ? requested : actions.idle ? "idle" : actions.walk ? "walk" : Object.keys(actions)[0] || "idle";
           const next = actions[desired];
           if (next && data.currentAnimation !== desired) {
             next.reset().fadeIn(.18).play();
