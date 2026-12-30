@@ -325,8 +325,6 @@ export default function ImpalaHuntGame() {
 
     type WorldCollider = { x: number; z: number; radius: number; radiusX: number; radiusZ: number; minY: number; maxY: number };
     type ProjectileBlocker = { x: number; z: number; radius: number; minY: number; maxY: number };
-    const collisionSpheres: WorldCollider[] = [];
-    const projectileBlockers: ProjectileBlocker[] = [];
     const COLLISION_CELL = 16;
     const collisionGrid = new Map<string, WorldCollider[]>();
     const projectileGrid = new Map<string, ProjectileBlocker[]>();
@@ -345,12 +343,10 @@ export default function ImpalaHuntGame() {
     const nearbyProjectileBlockers = (x: number, z: number) => projectileGrid.get(cellKey(x, z)) || [];
     const addCollider = (x: number, z: number, radius: number, maxY = Infinity, minY = 0, radiusX = radius, radiusZ = radius) => {
       const collider = { x, z, radius, radiusX, radiusZ, minY, maxY };
-      collisionSpheres.push(collider);
       indexCollider(collisionGrid, collider, radiusX + 1, radiusZ + 1);
     };
     const addProjectileBlocker = (x: number, z: number, radius: number, maxY: number) => {
       const blocker = { x, z, radius, minY: 0, maxY };
-      projectileBlockers.push(blocker);
       indexCollider(projectileGrid, blocker, radius + 1, radius + 1);
     };
     const waterhole = { x: 24, z: -92, radius: 7.4, shoreRadius: 10.2 };
@@ -363,6 +359,7 @@ export default function ImpalaHuntGame() {
       hill.position.set(-110 + i * 28, 2, -95 - (i % 3) * 13); scene.add(hill);
       // Distant hills are solid terrain rather than scenery the hunter can enter.
       addCollider(hill.position.x, hill.position.z, Math.max(hill.scale.x, hill.scale.z), 7, -3, hill.scale.x, hill.scale.z);
+      addProjectileBlocker(hill.position.x, hill.position.z, Math.max(hill.scale.x, hill.scale.z), 7);
     }
     const treeMat = new THREE.MeshStandardMaterial({ color: "#596a43", roughness: 1 });
     const trunkMat = new THREE.MeshStandardMaterial({ color: "#55412e", roughness: 1 });
@@ -552,7 +549,7 @@ export default function ImpalaHuntGame() {
         scene.add(tree);
         addCollider(x, z, .82, 6.1);
         addCollider(x, z, 2.8, 6.1, 2.2);
-        addProjectileBlocker(x, z, 2.05, 6.1);
+        addProjectileBlocker(x, z, 2.8, 6.1);
       });
     });
     loadGrab3D(ASSET_URLS.crater, (crater) => {
@@ -560,6 +557,7 @@ export default function ImpalaHuntGame() {
       crater.position.set(-27, 0, -102);
       scene.add(crater);
       addCollider(-27, -102, 4.1);
+      addProjectileBlocker(-27, -102, 4.1, 1.65);
     });
     // Shallow water is a visual surface over the ground plane, never a solid body.
     const waterSurface = new THREE.Mesh(new THREE.CircleGeometry(waterhole.radius, 48), new THREE.MeshStandardMaterial({ color: "#4d817b", roughness: .2, metalness: .04, transparent: true, opacity: .76, depthWrite: false, side: (THREE as any).DoubleSide }));
@@ -997,8 +995,6 @@ export default function ImpalaHuntGame() {
       }
       // Resolve horizontal movement against height-aware tree, rock and terrain colliders.
       // Axis-separated sliding keeps movement responsive instead of snagging on props.
-      const nextX = hunter.position.x + vx * dt;
-      const nextZ = hunter.position.z + vz * dt;
       const clearAt = (x: number, z: number) => {
         if (Math.abs(x) > 148 || z > 12 || z < -252) return false;
         const playerBottom = flightMotion.height, playerTop = playerBottom + 1.55;
