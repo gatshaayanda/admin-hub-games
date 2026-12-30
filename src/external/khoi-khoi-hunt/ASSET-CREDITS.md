@@ -2,7 +2,7 @@
 
 The hunter uses an owner-approved, procedural thrown spear. The imported Grab3D hunter, wildlife and environment assets remain separate from the weapon projectile so their transforms and animations cannot detach the spear from gameplay.
 
-The supplied Grab3D files that were small enough to inspect identify themselves in their GLB metadata as **CC0-1.0**. All files were provided by the project owner. The large rigged porcupine, camel, bear and hamster files exceed Dropbox's 5 MB text-inspection limit, so their embedded licence and animation metadata could not be independently verified here. The porcupine is loaded only as an owner-supplied asset; confirm its source licence before public redistribution. External assets are loaded with procedural fallbacks where available.
+The supplied Grab3D files that were small enough to inspect identify themselves in their GLB metadata as **CC0-1.0**. All files were provided by the project owner. The supplied rigged crested-porcupine GLB is a high-detail asset (about 19 MB, approximately 800,000 triangles, with 4K textures and five animation clips). Its Grab3D listing states CC0-1.0. It is loaded only on desktop; touch devices use a lightweight procedural African crested-porcupine LOD to avoid a large download and geometry-parse hitch. The supplied camel, bear and hamster files exceed Dropbox's 5 MB text-inspection limit, so their embedded licence and animation metadata could not be independently verified here. External assets are loaded with procedural fallbacks where available.
 
 | Asset | Current use | Source / licence |
 |---|---|---|
@@ -13,8 +13,8 @@ The supplied Grab3D files that were small enough to inspect identify themselves 
 | clover-patch.glb | Small ground vegetation | Grab3D, CC0-1.0; owner-supplied |
 | tumbleweed.glb | Wind-driven bushveld detail | Grab3D, CC0-1.0; owner-supplied |
 | desert-rock-arch.glb | Sandstone landmark; only its two supports block movement | Grab3D, CC0-1.0; owner-supplied |
-| crested-porcupine-rigged.glb | Defensive local wildlife; lazy-loaded near its habitat | Owner-supplied; source/embedded licence and clips not independently verified (>5 MB) |
-| African Lion (animated GLB, static fallback) | Predator encounter | [Mint African Lion](https://mint.gg/free-3d-models/african-lion), CC0-1.0 |
+| crested-porcupine-rigged.glb | Desktop-only animated crested porcupine; mobile uses procedural low-poly LOD | Grab3D, CC0-1.0; owner-supplied; about 19 MB / 800k triangles |
+| African Lion (animated GLB, static fallback) | Predator encounter; model is lazy-loaded when the hunter approaches | [Mint African Lion](https://mint.gg/free-3d-models/african-lion), CC0-1.0 |
 | grab3d-cozy-character.glb | Third-person hunter character and animation rig | Grab3D, CC0-1.0; owner-supplied |
 | impala-antelope.glb | Impala herd visual | Mint; see source metadata before redistribution |
 
