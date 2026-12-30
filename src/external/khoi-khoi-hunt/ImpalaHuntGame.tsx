@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { updateFlightMotion, type FlightMotion } from "./flight-state";
+import { getSpearThrowPose, SPEAR_THROW_DURATION, SPEAR_THROW_RELEASE_AT } from "./spear-throw-state";
 
 type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean; lift: number; aimX: number; aimY: number };
 type TouchOrigin = { x: number; y: number; pointerId: number };
@@ -1199,7 +1200,7 @@ export default function ImpalaHuntGame() {
     let rightForearmBone: THREE.Object3D | null = null;
     const fallbackRightHand = (hunterFallback.userData.locomotion as { arms: THREE.Group[] }).arms[1].children[2];
     hunter.add(spearRig);
-    let drawAmount=0, wasFiring=false, queuedShot=false, shotKick=0;
+    let drawAmount=0, wasFiring=false, queuedShot=false, shotKick=0, throwElapsed=-1;
     const archerPose = { leftShoulder: new (THREE as any).Euler(-0.92, 0.12, -0.18), rightShoulder: new (THREE as any).Euler(-1.12, -0.2, 0.22) };
     const dustPool: THREE.Mesh[] = [];
     const dustGeometry = new THREE.SphereGeometry(.18, 6, 5);
@@ -1472,7 +1473,19 @@ export default function ImpalaHuntGame() {
       hunterMixer?.update(dt);
       drawAmount=damp(drawAmount,input.fire?1:0,input.fire?13:18,dt);
       shotKick=damp(shotKick,0,11,dt);
-      const aimingWeight = drawAmount;
+      if (!input.fire && wasFiring) queuedShot = true;
+      if (queuedShot && throwElapsed < 0 && now - lastShot >= 180) {
+        queuedShot = false;
+        lastShot = now;
+        throwElapsed = 0;
+      }
+      const previousThrowElapsed = throwElapsed;
+      if (throwElapsed >= 0) {
+        throwElapsed += dt;
+        if (throwElapsed >= SPEAR_THROW_DURATION) throwElapsed = -1;
+      }
+      const throwPose = getSpearThrowPose(throwElapsed);
+      const aimingWeight = Math.max(drawAmount, throwPose.active ? 1 : 0);
       spearRig.rotation.x = .28 + drawAmount * .12 + shotKick * .16;
       spearRig.rotation.z = -.22 - drawAmount * .08;
       hunter.updateMatrixWorld(true);
@@ -1496,26 +1509,25 @@ export default function ImpalaHuntGame() {
       // raise, draw, hold, release recoil, then smoothly return to ready.
       if (loadStatus.hunter !== "loaded") {
         const aim = aimingWeight;
-        locomotion.arms[0].rotation.x = damp(locomotion.arms[0].rotation.x, -.52 * aim, 15, dt);
-        locomotion.arms[1].rotation.x = damp(locomotion.arms[1].rotation.x, -.72 * aim + shotKick * .3, 15, dt);
-        locomotion.arms[0].rotation.z = damp(locomotion.arms[0].rotation.z, -.12 * aim, 12, dt);
-        locomotion.arms[1].rotation.z = damp(locomotion.arms[1].rotation.z, .12 * aim, 12, dt);
-        locomotion.torso.rotation.x = damp(locomotion.torso.rotation.x, -.04 * aim + shotKick * .08, 10, dt);
+        locomotion.arms[0].rotation.x = damp(locomotion.arms[0].rotation.x, -.52 * aim + throwPose.leftArm, 15, dt);
+        locomotion.arms[1].rotation.x = damp(locomotion.arms[1].rotation.x, -.72 * aim + throwPose.rightArm + shotKick * .3, 15, dt);
+        locomotion.arms[0].rotation.z = damp(locomotion.arms[0].rotation.z, -.12 * aim - throwPose.leftArm * .16, 12, dt);
+        locomotion.arms[1].rotation.z = damp(locomotion.arms[1].rotation.z, .12 * aim + throwPose.rightArm * .1, 12, dt);
+        locomotion.torso.rotation.x = damp(locomotion.torso.rotation.x, -.04 * aim + throwPose.torso + shotKick * .08, 10, dt);
       } else if (archerBones.length) {
         archerBones.forEach(({ bone, rest, side, forearm }) => {
           const pose = side === "left" ? archerPose.leftShoulder : archerPose.rightShoulder;
+          const throwOffset = side === "right" ? throwPose.rightArm : throwPose.leftArm;
           const weight = aimingWeight * (forearm ? .62 : 1);
-          const targetPose = new (THREE as any).Quaternion().setFromEuler(new (THREE as any).Euler(pose.x * weight + (side === "right" ? shotKick * .18 : 0), pose.y * weight, pose.z * weight));
+          const targetPose = new (THREE as any).Quaternion().setFromEuler(new (THREE as any).Euler(pose.x * weight + throwOffset * (forearm ? .58 : 1) + (side === "right" ? shotKick * .18 : 0), pose.y * weight, pose.z * weight));
           bone.quaternion.copy(rest).multiply(targetPose);
         });
       }
-      hunter.rotation.z = clamp(-smoothedSteer * .035, -.045, .045);
-      if (boosting) sprintEnergy = Math.max(0, sprintEnergy - dt * 25);
-      else sprintEnergy = Math.min(100, sprintEnergy + dt * 11);
-      if (!input.fire && wasFiring) queuedShot = true;
-      if (queuedShot && now - lastShot >= 180) {
-        queuedShot = false;
-        lastShot = now;
+      // Release the spear at the forward beat, then hide the held copy until
+      // the arm has recovered so the hunter never appears to hold two spears.
+      spearRig.visible = !(throwElapsed >= SPEAR_THROW_RELEASE_AT);
+      hunter.updateMatrixWorld(true);
+      if (throwElapsed >= 0 && previousThrowElapsed < SPEAR_THROW_RELEASE_AT && throwElapsed >= SPEAR_THROW_RELEASE_AT) {
         shotKick = .85;
         const spear = new THREE.Group();
         const shaft = new THREE.Mesh(spearShaftGeometry, spearWood);
@@ -1531,6 +1543,9 @@ export default function ImpalaHuntGame() {
         scene.add(spear);
         arrows.push({ mesh: spear, velocity: shotDirection.multiplyScalar(38).add(new THREE.Vector3(vx * .35, 0, vz * .35)), age: 0 });
       }
+      hunter.rotation.z = clamp(-smoothedSteer * .035, -.045, .045);
+      if (boosting) sprintEnergy = Math.max(0, sprintEnergy - dt * 25);
+      else sprintEnergy = Math.min(100, sprintEnergy + dt * 11);
       wasFiring=input.fire;
       for (let i = arrows.length - 1; i >= 0; i--) {
         const arrow = arrows[i];

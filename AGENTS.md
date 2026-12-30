@@ -6292,3 +6292,58 @@ The game should evolve from a playable third-person Botswana bushveld prototype 
 - Preserve Hall, the shared game shell and unrelated games.
 
 Status: the spear and single-joystick control direction is confirmed by the owner. The current development focus is the complete hunting loop, followed by living wildlife, environment, progression, and immersion/optimisation. Each stage remains subject to actual owner gameplay QA; source changes and CI alone do not mark it accepted.
+
+
+## Khoi Khoi Hunt — next implementation roadmap (2026-12-30)
+
+The spear throw is the immediate implementation checkpoint. The following work is documented, not claimed as implemented. Preserve the current single movement joystick and bottom-right action controls.
+
+### Next 1 — Spear throw presentation (current change; owner QA pending)
+- Animate a visible wind-up, forward throw, release beat and follow-through on both the procedural hunter and loaded character rig.
+- Spawn the projectile at the hand on the release beat, hide the held spear while it is in flight, and restore it only after the throwing arm recovers. Keep the existing facing direction, velocity, swept collision, impact and miss behaviour.
+- Acceptance: owner checks the actual throw from the gameplay camera on phone and desktop; automated timing tests and CI are supporting evidence, not visual acceptance.
+
+### Next 2 — Maximo-compatible character animation pipeline
+- Inspect the actual hunter GLB skeleton, bone names, rest pose, scale, orientation and existing clips before selecting Mixamo clips.
+- Retarget compatible humanoid clips to the existing character skeleton; preserve the current character mesh, materials, proportions and identity. Do not replace the character merely to obtain animations.
+- Candidate clips: spear throw (priority), take-off, looping flight/hover and landing. Confirm licence/usage terms for each downloaded animation and retain source attribution.
+- Test clips in gameplay blending; reject clips that twist limbs, alter root position unexpectedly, slide feet or displace the held spear.
+
+### Next 3 — Flight movement presentation
+- Build take-off, ascent, looping hover/forward-flight, descent and landing on the existing rig.
+- Add a restrained pooled wind effect aligned opposite actual horizontal flight velocity. Keep it minimal while hovering and increase it only with air speed.
+- Verify flight remains a usable predator-escape mechanic without changing movement controls or grounded locomotion.
+
+### Next 4 — Procedural kudu and elephant visual/animation upgrade
+- Retain procedural fallbacks and current species paths unless a better lightweight rigged model is validated.
+- Kudu: improve torso/shoulder/hindquarter proportions, long neck/head silhouette, muzzle, ears and spiral horns; add articulated upper/lower leg joints, staggered walk/run gait and subtle head/neck response.
+- Elephant: improve mass, shoulder/back/head silhouette, feet and ear proportions; articulate legs; add a multi-segment flexible trunk with restrained sway/feeding motion and independent ear flaps. Ensure foot contact and weighty gait; never let a static model slide.
+- Keep geometry/material counts bounded for mobile and preserve Botswana species identity.
+
+### Next 5 — Individual wildlife behaviour and flowing herd states
+- Give each animal deterministic personality/timing offsets, awareness radius, preferred spacing, stamina, hunger/thirst and state timers while retaining shared species rules.
+- Make grazing, drinking, resting, attention, alert, alarm, flee, regroup, recover and downed/carcass states transition coherently. Downed/carried animals must never resume AI.
+- Use local neighbour queries and staggered/throttled updates; avoid expensive full-herd scans every frame.
+- Add species-appropriate movement and group cohesion without synchronised turns or abrupt teleporting.
+
+### Next 6 — Bounded population and natural repopulation
+- Define a hard per-species population cap and target population range for each habitat/region. Count living, downed and carried individuals correctly so carcasses do not permit over-spawning.
+- When a species falls below its recovery threshold, gradually repopulate at valid habitat spawn points outside the player's immediate view and away from camp, obstacles and water.
+- Use cooldowns, minimum intervals, bounded batch sizes and maximum regional caps. Do not instantly replace every kill or spawn unlimited herds.
+- Prefer births/juvenile cohorts or gradual migration as a world-facing explanation; maintain ecological balance.
+- Persist only the minimum state needed; verify save/load, offline behaviour and population counts.
+
+### Next 7 — Lion predator-prey and feeding cycle
+- Give the lion prey selection for suitable nearby living species, considering distance, visibility, hunger and target cooldowns; exclude downed, carried or invalid targets.
+- Add stalk, approach, chase, attack, kill/down, feed and rest states. Prey should detect danger, alert nearby herd members and flee with staggered reactions.
+- Keep the existing close-range player encounter; add flight escape and a fair attack cooldown/telegraph.
+- Define predator damage/death rules and non-graphic feedback. A killed lion must enter a persistent downed/carcass state and stop hunting.
+- Integrate predation with population caps and recovery; prevent infinite predator/prey loops or local species wipe-out.
+
+### Next 8 — Performance and gameplay verification
+- Instrument active wildlife, animation mixers, draw calls, triangles, frame time, memory, projectile count, track marks and asset load failures.
+- Add distance-based animation/update LOD, bounded track-mark pooling and throttled AI; profile before/after on representative Android hardware.
+- Verify the complete hunt loop, predator/prey loop, population recovery, flight escape, terrain/water collision, offline loading and installed PWA behaviour on desktop and phone.
+- Report automated tests/build, deployment status and actual device gameplay QA separately. Never infer device performance from a successful build.
+
+**Roadmap status:** Next 1 is this code checkpoint. Next 2–8 are documented future work, not completed features. Owner gameplay acceptance remains required at each gate.
