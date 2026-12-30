@@ -186,11 +186,11 @@ export class PublisherIntroScene extends Phaser.Scene {
     // local X side is the driver's side; no guessed side offsets.
     const carBoundsLocal = new THREE.Box3().setFromObject(car);
     let steeringWheel: THREE.Object3D | undefined;
-    car.traverse((node) => {
+    car.traverse((node: THREE.Object3D) => {
       if (!steeringWheel && /steering.?wheel|steeringwheel/i.test(node.name)) steeringWheel = node;
     });
     const seatMeshes: THREE.Object3D[] = [];
-    car.traverse((node) => {
+    car.traverse((node: THREE.Object3D) => {
       if ((node as THREE.Mesh).isMesh && /seat/i.test(node.name)) seatMeshes.push(node);
     });
     if (!steeringWheel || seatMeshes.length === 0) {
@@ -235,9 +235,11 @@ export class PublisherIntroScene extends Phaser.Scene {
     prepare(character);
     character.visible = true;
 
-    let hips: THREE.Bone | undefined;
-    character.traverse((node) => {
-      if ((node as THREE.Bone).isBone && /hips|pelvis/i.test(node.name)) hips = node as THREE.Bone;
+    type RigBone = THREE.Object3D & { isBone: boolean };
+    let hips: RigBone | undefined;
+    character.traverse((node: THREE.Object3D) => {
+      const bone = node as RigBone;
+      if (bone.isBone && /hips|pelvis/i.test(node.name)) hips = bone;
     });
     character.updateMatrixWorld(true);
     const hipPosition = hips?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3(0, 0.9, 0);
@@ -250,18 +252,16 @@ export class PublisherIntroScene extends Phaser.Scene {
     const characterBounds = new THREE.Box3().setFromObject(character);
     const characterSize = characterBounds.getSize(new THREE.Vector3());
     const characterWidth = Math.max(characterSize.x, characterSize.z);
-    const restPose = new Map<THREE.Bone, THREE.Euler>();
-    character.traverse((node) => {
-      if ((node as THREE.Bone).isBone) {
-        const bone = node as THREE.Bone;
-        restPose.set(bone, bone.rotation.clone());
-      }
+    const restPose = new Map<RigBone, THREE.Object3D['rotation']>();
+    character.traverse((node: THREE.Object3D) => {
+      const bone = node as RigBone;
+      if (bone.isBone) restPose.set(bone, bone.rotation.clone());
     });
     const applySeatedPose = () => {
       let posedLegs = 0;
-      character.traverse((node) => {
-        if (!(node as THREE.Bone).isBone) return;
-        const bone = node as THREE.Bone;
+      character.traverse((node: THREE.Object3D) => {
+        const bone = node as RigBone;
+        if (!bone.isBone) return;
         const name = bone.name.toLowerCase().replace(/[^a-z]/g, '');
         if (/^(mixamorig)?(left|right)(upleg|thigh)$/.test(name)) {
           bone.rotation.x = -1.20;
@@ -346,7 +346,7 @@ export class PublisherIntroScene extends Phaser.Scene {
           // Preserve the driver's world transform, then exit on the side
           // established from the actual steering-wheel/seat relationship.
           actor.getWorldPosition(exitStart);
-          const worldQuaternion = actor.getWorldQuaternion(new THREE.Quaternion());
+          const worldQuaternion = actor.getWorldQuaternion(actor.quaternion.clone());
           car.remove(actor);
           scene.add(actor);
           actor.position.copy(exitStart);
