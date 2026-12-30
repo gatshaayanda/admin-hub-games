@@ -1388,6 +1388,7 @@ export default function ImpalaHuntGame() {
       if (nearCamp && carriedAnimals.length) {
         carriedAnimals.forEach((animal, index) => {
           animal.userData.carried = false;
+          animal.userData.carcassStoredAt = now;
           animal.position.set(camp.position.x + (index - (carriedAnimals.length - 1) / 2) * 1.15, .12, camp.position.z + 2.1);
           animal.rotation.y = hunter.rotation.y;
           animal.rotation.z = Math.PI / 2;
@@ -1840,7 +1841,8 @@ export default function ImpalaHuntGame() {
       let carcassPopulationChanged = false;
       herd.forEach((animal) => {
         if (!animal.userData.hunted || animal.userData.populationRetired || animal.userData.carried) return;
-        if (now - (animal.userData.hitStart as number) < 180000) return;
+        const decayStart = Math.max(animal.userData.hitStart as number, (animal.userData.carcassStoredAt as number) || 0);
+        if (now - decayStart < 180000) return;
         scene.remove(animal); animal.userData.populationRetired = true; carcassPopulationChanged = true;
       });
       if (savedWildlifeAt && Date.now() - savedWildlifeAt >= 180000) {
