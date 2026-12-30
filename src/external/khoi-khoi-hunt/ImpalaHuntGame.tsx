@@ -2613,13 +2613,19 @@ export default function ImpalaHuntGame() {
                 const waypointX=waypoint.x-animal.position.x,waypointZ=waypoint.z-animal.position.z;
                 const waypointDistance=Math.hypot(waypointX,waypointZ);
                 if(waypointDistance<1.15)route.shift();
-                const next=route[0] || {x:targetX,z:targetZ};
-                const nextX=next.x-animal.position.x,nextZ=next.z-animal.position.z;
-                const nextDistance=Math.hypot(nextX,nextZ)||1;
-                const beforeX=animal.position.x,beforeZ=animal.position.z;
-                moveActorWithWorldCollision(animal.position,nextX/nextDistance*dt*speedBySpecies[species]*.32,nextZ/nextDistance*dt*speedBySpecies[species]*.32,bodyRadius,bodyHeight,true);
-                if(Math.hypot(animal.position.x-beforeX,animal.position.z-beforeZ)<.015)data.waterRouteTimer=0;
-                animal.rotation.y=damp(animal.rotation.y,Math.atan2(-nextX,-nextZ),4,dt);
+                if(!route.length){
+                  // A* may end at the nearest safe shore cell when the ideal
+                  // approach point is covered by a terrain collider.
+                  data.state="drink";data.stateTimer=4.5+(i%4)*1.25;
+                } else {
+                  const next=route[0];
+                  const nextX=next.x-animal.position.x,nextZ=next.z-animal.position.z;
+                  const nextDistance=Math.hypot(nextX,nextZ)||1;
+                  const beforeX=animal.position.x,beforeZ=animal.position.z;
+                  moveActorWithWorldCollision(animal.position,nextX/nextDistance*dt*speedBySpecies[species]*.32,nextZ/nextDistance*dt*speedBySpecies[species]*.32,bodyRadius,bodyHeight,true);
+                  if(Math.hypot(animal.position.x-beforeX,animal.position.z-beforeZ)<.015)data.waterRouteTimer=0;
+                  animal.rotation.y=damp(animal.rotation.y,Math.atan2(-nextX,-nextZ),4,dt);
+                }
               } else {
                 // If the search budget cannot find a route, pause and retry rather
                 // than repeatedly walking into the same terrain face.
