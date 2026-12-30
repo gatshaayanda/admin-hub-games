@@ -1423,6 +1423,22 @@ export default function ImpalaHuntGame() {
     const dustPool: THREE.Mesh[] = [];
     const dustGeometry = new THREE.SphereGeometry(.18, 6, 5);
     for (let i = 0; i < 22; i++) { const puff = new THREE.Mesh(dustGeometry, new THREE.MeshBasicMaterial({ color: "#c6a879", transparent: true, opacity: .25, depthWrite: false })); puff.visible = false; scene.add(puff); dustPool.push(puff); }
+    const spawnDustBurst = (count: number, spread: number, strength: number) => {
+      for (let i = 0; i < count; i += 1) {
+        const puff = dustPool.find((particle) => !particle.visible);
+        if (!puff) break;
+        puff.visible = true;
+        puff.position.set(
+          hunter.position.x + (Math.random() - .5) * spread,
+          .1,
+          hunter.position.z + (Math.random() - .5) * spread,
+        );
+        puff.userData.life = .58 + Math.random() * .22;
+        puff.userData.riseSpeed = .55 + strength * .35 + Math.random() * .25;
+        puff.scale.setScalar(.55 + strength * .55 + Math.random() * .35);
+        (puff.material as THREE.MeshBasicMaterial).opacity = .25 + strength * .06;
+      }
+    };
     const impactParticles: THREE.Mesh[] = [];
     const impactGeometry = new (THREE as any).OctahedronGeometry(0.055, 0);
     for (let i = 0; i < 18; i += 1) {
@@ -1628,6 +1644,8 @@ export default function ImpalaHuntGame() {
       if (blockedZ) vz *= .72;
       const flightState = flightMotion.state;
       if (flightState !== previousFlightState) {
+        if (flightState === "takeoff") spawnDustBurst(13, 1.45, 1.25);
+        else if (flightState === "landing") spawnDustBurst(16, 1.7, 1.4);
         previousFlightState = flightState;
       }
       hunter.rotation.x = flightState === "takeoff" || flightState === "ascending" ? -0.13
@@ -1978,7 +1996,7 @@ export default function ImpalaHuntGame() {
           if (puff) { puff.visible = true; puff.position.set(hunter.position.x - movementForward.x * 1.1 + (Math.random() - .5) * .5, .12, hunter.position.z - movementForward.z * 1.1 + (Math.random() - .5) * .5); puff.userData.life = .65; puff.scale.setScalar(.5 + Math.random() * .5); }
         }
       }
-      dustPool.forEach(puff => { if (!puff.visible) return; const life = (puff.userData.life as number) - dt; puff.userData.life = life; puff.position.y += dt * .65; puff.scale.multiplyScalar(1 + dt * 1.8); (puff.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / .65) * .25; if (life <= 0) puff.visible = false; });
+      dustPool.forEach(puff => { if (!puff.visible) return; const life = (puff.userData.life as number) - dt; puff.userData.life = life; puff.position.y += dt * ((puff.userData.riseSpeed as number) || .65); puff.scale.multiplyScalar(1 + dt * 1.8); (puff.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / .65) * .3; if (life <= 0) puff.visible = false; });
 
       // Preserve GGL Space's actual chase-camera relationship: rear offset
       // and look-ahead are both driven by the hunter's facing vector.
