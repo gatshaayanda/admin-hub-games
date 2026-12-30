@@ -17,9 +17,6 @@ const ASSET_URLS = {
   tumbleweed: "https://dl.dropboxusercontent.com/scl/fi/ffsjzo016v05f42ssukti/tumbleweed.glb?rlkey=8eg7jps7r8rg7fkpa8fo09e77&dl=0",
   puddle: "https://dl.dropboxusercontent.com/scl/fi/mxuhhrmur19770et9pzqa/puddle.glb?rlkey=a0th2a223xa80esqhfsvkb3wo&dl=0",
   duckPond: "https://dl.dropboxusercontent.com/scl/fi/ow1lfss3eiwowe39781or/duck-pond.glb?rlkey=k8jtqkodyrpuvukucg8ajv4rf&dl=0",
-  bow: "https://dl.dropboxusercontent.com/scl/fi/orgj0avzoz2u2bu2tr0bg/bow.glb?rlkey=iujprn0ewk4lli5z1qn2ubf8j&dl=0",
-  arrow: "https://dl.dropboxusercontent.com/scl/fi/qfp2wkfr2mwn23geu0bff/arrow.glb?rlkey=zmwut1rpyrtasmqfisid665hv&dl=0",
-  quiver: "https://dl.dropboxusercontent.com/scl/fi/5jzquzz21ywxj97wt43rm/quiver.glb?rlkey=npie8y47r2ibofr5h93avffki&dl=0",
   rockArch: "https://dl.dropboxusercontent.com/scl/fi/8ubfa70d1klyj0jsyce2l/desert-rock-arch.glb?rlkey=e09aa9hlmz828yvesj9de5xga&dl=0",
   lionAnimated: "https://mint.gg/api/moving-packs/free/african-lion",
   lionStatic: "https://mint.gg/free-3d-models/download/african-lion.glb",
@@ -1219,8 +1216,9 @@ export default function ImpalaHuntGame() {
           const patrolAngle = now * .00013;
           const patrolX = waterhole.x + Math.cos(patrolAngle) * 23;
           const patrolZ = waterhole.z + Math.sin(patrolAngle) * 18;
-          lion.position.x = damp(lion.position.x, patrolX, .08, dt);
-          lion.position.z = damp(lion.position.z, patrolZ, .08, dt);
+          const patrolDx = damp(lion.position.x, patrolX, .08, dt) - lion.position.x;
+          const patrolDz = damp(lion.position.z, patrolZ, .08, dt) - lion.position.z;
+          moveActorWithWorldCollision(lion.position, patrolDx, patrolDz, .95, 2.25);
         }
       }
       if (desiredLionAction !== activeLionAction && lionActions[desiredLionAction]) {
