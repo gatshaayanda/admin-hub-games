@@ -576,14 +576,24 @@ export default function ImpalaHuntGame() {
       { species: "giraffe", count: 5, center: [122, -172], radius: 18 },
     ];
     const savedWildlifeCounts: Partial<Record<HerdSpecies, number>> = {};
+    const savedWildlifeCarcassDebt: Partial<Record<HerdSpecies, number>> = {};
+    let savedWildlifeAt = 0;
     let hasSavedWildlifePopulation = false;
     try {
       const saved = JSON.parse(window.localStorage.getItem("khoi-hunt-wildlife-population") || "null");
-      if (saved?.counts && typeof saved.counts === "object") {
-        (Object.keys(saved.counts) as HerdSpecies[]).forEach((species) => {
-          const count = saved.counts[species];
+      const livingCounts = saved?.livingCounts || saved?.counts;
+      if (livingCounts && typeof livingCounts === "object") {
+        (Object.keys(livingCounts) as HerdSpecies[]).forEach((species) => {
+          const count = livingCounts[species];
           if (Number.isFinite(count)) savedWildlifeCounts[species] = Math.max(0, Math.floor(count));
         });
+        savedWildlifeAt = Number.isFinite(saved.savedAt) ? saved.savedAt : 0;
+        if (savedWildlifeAt && Date.now() - savedWildlifeAt < 180000 && saved.carcassCounts) {
+          (Object.keys(saved.carcassCounts) as HerdSpecies[]).forEach((species) => {
+            const count = saved.carcassCounts[species];
+            if (Number.isFinite(count)) savedWildlifeCarcassDebt[species] = Math.max(0, Math.floor(count));
+          });
+        }
         hasSavedWildlifePopulation = true;
       }
     } catch { /* first visit or storage unavailable: use habitat starting populations */ }
@@ -652,11 +662,13 @@ export default function ImpalaHuntGame() {
     });
     persistWildlifePopulation = () => {
       try {
-        const counts: Partial<Record<HerdSpecies, number>> = {};
+        const livingCounts: Partial<Record<HerdSpecies, number>> = {};
+        const carcassCounts: Partial<Record<HerdSpecies, number>> = {};
         (Object.keys(populationRules) as HerdSpecies[]).forEach((species) => {
-          counts[species] = herd.filter((animal) => animal.userData.species === species && !animal.userData.hunted && !animal.userData.populationRetired).length;
+          livingCounts[species] = herd.filter((animal) => animal.userData.species === species && !animal.userData.hunted && !animal.userData.populationRetired).length;
+          carcassCounts[species] = herd.filter((animal) => animal.userData.species === species && animal.userData.hunted && !animal.userData.populationRetired).length + (savedWildlifeCarcassDebt[species] || 0);
         });
-        window.localStorage.setItem("khoi-hunt-wildlife-population", JSON.stringify({ counts, savedAt: Date.now() }));
+        window.localStorage.setItem("khoi-hunt-wildlife-population", JSON.stringify({ livingCounts, carcassCounts, savedAt: Date.now() }));
       } catch { /* population simulation continues when storage is unavailable */ }
     };
     if (!hasSavedWildlifePopulation) persistWildlifePopulation();
@@ -1807,7 +1819,8 @@ export default function ImpalaHuntGame() {
           const rule = populationRules[species];
           const members = herd.filter((a) => a.userData.species === species && !a.userData.populationRetired);
           const living = members.filter((a) => !a.userData.hunted).length;
-          if (living >= rule.recoveryThreshold || members.length >= rule.cap) { populationRecoveryClock[species] = 0; return; }
+          const cappedPopulation = members.length + (savedWildlifeCarcassDebt[species] || 0);
+          if (living >= rule.recoveryThreshold || cappedPopulation >= rule.cap) { populationRecoveryClock[species] = 0; return; }
           populationRecoveryClock[species] += elapsed;
           if (populationRecoveryClock[species] < 48 || living >= rule.target) return;
           const habitats = herdPlans.filter((p) => p.species === species);
@@ -1824,11 +1837,17 @@ export default function ImpalaHuntGame() {
           }
         });
       }
+      let carcassPopulationChanged = false;
       herd.forEach((animal) => {
         if (!animal.userData.hunted || animal.userData.populationRetired || animal.userData.carried) return;
         if (now - (animal.userData.hitStart as number) < 180000) return;
-        scene.remove(animal); animal.userData.populationRetired = true;
+        scene.remove(animal); animal.userData.populationRetired = true; carcassPopulationChanged = true;
       });
+      if (savedWildlifeAt && Date.now() - savedWildlifeAt >= 180000) {
+        (Object.keys(savedWildlifeCarcassDebt) as HerdSpecies[]).forEach((species) => { savedWildlifeCarcassDebt[species] = 0; });
+        savedWildlifeAt = 0; carcassPopulationChanged = true;
+      }
+      if (carcassPopulationChanged) persistWildlifePopulation();
       // Wildlife state machine: graze/rest -> alert -> alarm/flee -> regroup.
       // Reactions are staggered by animal, while alarmed herd-mates cascade into flight.
       const shotNoise = now - lastShot < 900;
