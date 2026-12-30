@@ -690,14 +690,18 @@ export default function ImpalaHuntGame() {
         muzzle.position.set(0, .35, -.59); muzzle.scale.set(1, .78, 1.25); porcupine.add(muzzle);
         const nose = new THREE.Mesh(new THREE.SphereGeometry(.045, 8, 6), noseMat);
         nose.position.set(0, .37, -.72); porcupine.add(nose);
+        const mobileLegs: THREE.Group[] = [];
         for (const side of [-1, 1]) {
           const ear = new THREE.Mesh(new THREE.SphereGeometry(.075, 8, 6), faceMat);
           ear.position.set(side * .16, .57, -.47); ear.scale.set(.65, .8, .45); porcupine.add(ear);
           for (const z of [-.27, .27]) {
+            const pivot = new THREE.Group();
+            pivot.position.set(side * .2, .23, z);
             const leg = new THREE.Mesh(new THREE.CylinderGeometry(.045, .055, .22, 6), faceMat);
-            leg.position.set(side * .2, .12, z); porcupine.add(leg);
+            leg.position.y = -.11; pivot.add(leg); porcupine.add(pivot); mobileLegs.push(pivot);
           }
         }
+        porcupine.userData.mobileLegs = mobileLegs;
         const quillCrest = new THREE.Group();
         const quillGeometry = new THREE.ConeGeometry(.035, .48, 5);
         const darkQuills = new (THREE as any).InstancedMesh(quillGeometry, darkQuillMat, 24);
@@ -1324,6 +1328,10 @@ export default function ImpalaHuntGame() {
       }
       const mobileQuills = porcupine.userData.quillCrest as THREE.Group | undefined;
       if (mobileQuills) mobileQuills.scale.y = damp(mobileQuills.scale.y, porcupineThreatened ? 1.1 : 1, 9, dt);
+      const mobileLegs = porcupine.userData.mobileLegs as THREE.Group[] | undefined;
+      if (mobileLegs) mobileLegs.forEach((leg, index) => {
+        leg.rotation.x = damp(leg.rotation.x, porcupineThreatened ? Math.sin(now * .022 + index * Math.PI) * .32 : 0, 12, dt);
+      });
       const desiredPorcupineAction = porcupineThreatened
         ? porcupineActions.defend ? "defend" : porcupineActions.run ? "run" : porcupineActions.walk ? "walk" : "idle"
         : "idle";
