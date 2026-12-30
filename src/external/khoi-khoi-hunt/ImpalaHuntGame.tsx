@@ -802,7 +802,7 @@ export default function ImpalaHuntGame() {
     loadGrab3D(ASSET_URLS.beachSegment, (beach) => {
       const placements: StaticModelPlacement[] = [];
       for (let column = 0; column < 12; column++) {
-        placements.push({ x: (column - 5.5) * 4, y: -.08, z: -592 });
+        placements.push({ x: (column - 5.5) * 4, y: -.19, z: -592 });
       }
       addInstancedModelGrid(beach, placements);
     });
@@ -967,7 +967,7 @@ export default function ImpalaHuntGame() {
     let lionLoaded = false, lionRequested = false;
     const mountLion = (gltf: any) => {
       const visual = gltf.scene as THREE.Group;
-      visual.rotation.y = Math.PI; // Mint's GLB faces +Z; the game world faces -Z.
+      visual.rotation.y = Math.PI; // Grab3D's GLB faces +Z; the game world faces -Z.
       const bounds = new (THREE as any).Box3().setFromObject(visual);
       const dimensions = bounds.getSize(new THREE.Vector3());
       const scale = 1.28 / (dimensions.y || 1.56);
