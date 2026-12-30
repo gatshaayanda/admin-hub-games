@@ -267,20 +267,23 @@ export default function ImpalaHuntGame() {
   useEffect(() => {
     const host = mountRef.current;
     if (!host) return;
+    const isTouchDevice = window.matchMedia?.("(pointer: coarse)").matches ?? window.innerWidth < 800;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+      renderer = new THREE.WebGLRenderer({ antialias: !isTouchDevice, alpha: false, powerPreference: "high-performance" });
     } catch {
       host.dataset.webgl = "unavailable";
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+    // Avoid multiplying mobile GPU fill-rate by the device's full 2.8–3x DPR.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.1 : 1.35));
     renderer.setSize(host.clientWidth || 900, host.clientHeight || 560);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.18;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Shadow maps add another scene render pass; keep them off on touch devices.
+    renderer.shadowMap.enabled = !isTouchDevice;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.domElement.setAttribute("aria-label", "Three-dimensional Botswana bushveld with a third-person hunter camera");
     host.appendChild(renderer.domElement);
 
@@ -301,12 +304,12 @@ export default function ImpalaHuntGame() {
     const nightFill = new THREE.HemisphereLight("#aebbd0", "#283044", 0.48);
     scene.add(nightFill);
     const sun = new THREE.DirectionalLight("#fff0cf", 2.6);
-    sun.position.set(-35, 65, -24); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); scene.add(sun);
+    sun.position.set(-35, 65, -24); sun.castShadow = !isTouchDevice; sun.shadow.mapSize.set(512, 512); scene.add(sun);
     // A compact day cycle and weather loop shift the whole scene's lighting,
     // sky, fog, and rainfall together. Day lasts about two minutes per cycle.
     const dayCycleSeconds = 240;
     const weatherCycleSeconds = 300;
-    const rainCount = 260;
+    const rainCount = isTouchDevice ? 72 : 144;
     const rainPositions = new Float32Array(rainCount * 6);
     for (let i = 0; i < rainCount; i++) {
       const x = (Math.random() - .5) * 70, y = Math.random() * 24, z = (Math.random() - .5) * 70;
@@ -320,11 +323,36 @@ export default function ImpalaHuntGame() {
     let nextLightning = 18 + Math.random() * 24;
     let weatherClock = 0;
 
-    const collisionSpheres: Array<{ x: number; z: number; radius: number; radiusX: number; radiusZ: number; minY: number; maxY: number }> = [];
-    const projectileBlockers: Array<{ x: number; z: number; radius: number; minY: number; maxY: number }> = [];
-    const addCollider = (x: number, z: number, radius: number, maxY = Infinity, minY = 0, radiusX = radius, radiusZ = radius) =>
-      collisionSpheres.push({ x, z, radius, radiusX, radiusZ, minY, maxY });
-    const addProjectileBlocker = (x: number, z: number, radius: number, maxY: number) => projectileBlockers.push({ x, z, radius, minY: 0, maxY });
+    type WorldCollider = { x: number; z: number; radius: number; radiusX: number; radiusZ: number; minY: number; maxY: number };
+    type ProjectileBlocker = { x: number; z: number; radius: number; minY: number; maxY: number };
+    const collisionSpheres: WorldCollider[] = [];
+    const projectileBlockers: ProjectileBlocker[] = [];
+    const COLLISION_CELL = 16;
+    const collisionGrid = new Map<string, WorldCollider[]>();
+    const projectileGrid = new Map<string, ProjectileBlocker[]>();
+    const cellKey = (x: number, z: number) => `${Math.floor(x / COLLISION_CELL)}:${Math.floor(z / COLLISION_CELL)}`;
+    const indexCollider = <T extends { x: number; z: number }>(grid: Map<string, T[]>, collider: T, extentX: number, extentZ: number) => {
+      const minX = Math.floor((collider.x - extentX) / COLLISION_CELL), maxX = Math.floor((collider.x + extentX) / COLLISION_CELL);
+      const minZ = Math.floor((collider.z - extentZ) / COLLISION_CELL), maxZ = Math.floor((collider.z + extentZ) / COLLISION_CELL);
+      for (let cx = minX; cx <= maxX; cx++) for (let cz = minZ; cz <= maxZ; cz++) {
+        const key = `${cx}:${cz}`;
+        let bucket = grid.get(key);
+        if (!bucket) { bucket = []; grid.set(key, bucket); }
+        bucket.push(collider);
+      }
+    };
+    const nearbyColliders = (x: number, z: number) => collisionGrid.get(cellKey(x, z)) || [];
+    const nearbyProjectileBlockers = (x: number, z: number) => projectileGrid.get(cellKey(x, z)) || [];
+    const addCollider = (x: number, z: number, radius: number, maxY = Infinity, minY = 0, radiusX = radius, radiusZ = radius) => {
+      const collider = { x, z, radius, radiusX, radiusZ, minY, maxY };
+      collisionSpheres.push(collider);
+      indexCollider(collisionGrid, collider, radiusX + 1, radiusZ + 1);
+    };
+    const addProjectileBlocker = (x: number, z: number, radius: number, maxY: number) => {
+      const blocker = { x, z, radius, minY: 0, maxY };
+      projectileBlockers.push(blocker);
+      indexCollider(projectileGrid, blocker, radius + 1, radius + 1);
+    };
     const waterhole = { x: 24, z: -92, radius: 7.4, shoreRadius: 10.2 };
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshStandardMaterial({ color: "#a58a59", roughness: 1 }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -.08; ground.receiveShadow = true; scene.add(ground);
@@ -340,28 +368,38 @@ export default function ImpalaHuntGame() {
     const trunkMat = new THREE.MeshStandardMaterial({ color: "#55412e", roughness: 1 });
     let seed = 19;
     const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    // Batch repeated vegetation instead of submitting over a thousand meshes.
+    const treeTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(.18, .3, 3.2, 7), trunkMat, 115);
+    const treeCrowns = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 9, 7), treeMat, 115);
+    const vegetationTransform = new THREE.Object3D();
+    let treeCount = 0;
     for (let i = 0; i < 115; i++) {
       const x = (random() - .5) * 260, z = -20 - random() * 220;
       if (Math.abs(x) < 9 && z > -70) continue;
       if (Math.hypot(x - waterhole.x, z - waterhole.z) < waterhole.shoreRadius + 4) continue;
-      const tree = new THREE.Group();
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.18, .3, 3.2, 7), trunkMat); trunk.position.y = 1.6; trunk.castShadow = true; tree.add(trunk);
-      const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 7), treeMat);
-      crown.scale.set(2.8 + random() * 2.5, .8 + random() * .5, 1.8 + random() * 1.5); crown.position.y = 3.5; crown.castShadow = true; tree.add(crown);
-      tree.position.set(x, 0, z); scene.add(tree);
-      addCollider(x, z, .68, 3.2);
-      addCollider(x, z, 3.25, 4.6, 2.6);
-      addProjectileBlocker(x, z, 3.25, 4.6);
+      vegetationTransform.position.set(x, 1.6, z); vegetationTransform.rotation.set(0, 0, 0); vegetationTransform.scale.set(1, 1, 1); vegetationTransform.updateMatrix();
+      treeTrunks.setMatrixAt(treeCount, vegetationTransform.matrix);
+      vegetationTransform.position.set(x, 3.5, z); vegetationTransform.scale.set(2.8 + random() * 2.5, .8 + random() * .5, 1.8 + random() * 1.5); vegetationTransform.updateMatrix();
+      treeCrowns.setMatrixAt(treeCount, vegetationTransform.matrix);
+      addCollider(x, z, .68, 3.2); addCollider(x, z, 3.25, 4.6, 2.6); addProjectileBlocker(x, z, 3.25, 4.6);
+      treeCount++;
     }
+    treeTrunks.count = treeCrowns.count = treeCount;
+    treeTrunks.instanceMatrix.needsUpdate = treeCrowns.instanceMatrix.needsUpdate = true;
+    treeTrunks.castShadow = treeCrowns.castShadow = !isTouchDevice;
+    scene.add(treeTrunks, treeCrowns);
     const grassMat = new THREE.MeshStandardMaterial({ color: "#77834c", roughness: 1 });
     const grassGeo = new THREE.ConeGeometry(.055, .6, 4);
+    const grassInstances = new THREE.InstancedMesh(grassGeo, grassMat, 900);
     for (let i = 0; i < 900; i++) {
       const x = (random() - .5) * 240, z = -20 - random() * 220;
-      if (Math.hypot(x - waterhole.x, z - waterhole.z) < waterhole.shoreRadius + 1.5) continue;
-      const tuft = new THREE.Mesh(grassGeo, grassMat);
-      tuft.position.set(x, .28, z);
-      tuft.rotation.z = (random() - .5) * .4; scene.add(tuft);
+      vegetationTransform.position.set(x, Math.hypot(x - waterhole.x, z - waterhole.z) < waterhole.shoreRadius + 1.5 ? -100 : .28, z);
+      vegetationTransform.rotation.set(0, 0, (random() - .5) * .4);
+      vegetationTransform.scale.set(1, 1, 1); vegetationTransform.updateMatrix();
+      grassInstances.setMatrixAt(i, vegetationTransform.matrix);
     }
+    grassInstances.instanceMatrix.needsUpdate = true; grassInstances.castShadow = false;
+    scene.add(grassInstances);
 
     const hunterFallback = makeHunter();
     const hunter = new THREE.Group();
@@ -523,12 +561,11 @@ export default function ImpalaHuntGame() {
       scene.add(crater);
       addCollider(-27, -102, 4.1);
     });
-    // A permanent waterhole gives wildlife a shared resource and creates a natural meeting point.
-    // The rim is shallow and traversable rather than a solid collision wall.
-    const waterSurface = new THREE.Mesh(new THREE.CircleGeometry(waterhole.radius, 48), new THREE.MeshStandardMaterial({ color: "#4d817b", roughness: .24, metalness: .08, transparent: true, opacity: .84 }));
-    waterSurface.rotation.x = -Math.PI / 2; waterSurface.position.set(waterhole.x, .055, waterhole.z); scene.add(waterSurface);
+    // Shallow water is a visual surface over the ground plane, never a solid body.
+    const waterSurface = new THREE.Mesh(new THREE.CircleGeometry(waterhole.radius, 48), new THREE.MeshStandardMaterial({ color: "#4d817b", roughness: .2, metalness: .04, transparent: true, opacity: .76, depthWrite: false, side: (THREE as any).DoubleSide }));
+    waterSurface.rotation.x = -Math.PI / 2; waterSurface.position.set(waterhole.x, -.015, waterhole.z); scene.add(waterSurface);
     const waterRim = new THREE.Mesh(new (THREE as any).RingGeometry(waterhole.radius + .25, waterhole.shoreRadius, 48), new THREE.MeshStandardMaterial({ color: "#b29a68", roughness: 1, side: (THREE as any).DoubleSide }));
-    waterRim.rotation.x = -Math.PI / 2; waterRim.position.set(waterhole.x, .012, waterhole.z); scene.add(waterRim);
+    waterRim.rotation.x = -Math.PI / 2; waterRim.position.set(waterhole.x, -.035, waterhole.z); scene.add(waterRim);
     const reedMat = new THREE.MeshStandardMaterial({ color: "#7c8750", roughness: 1 });
     for (let i = 0; i < 30; i++) {
       const angle = i / 30 * Math.PI * 2;
@@ -542,16 +579,13 @@ export default function ImpalaHuntGame() {
       ripple.rotation.x = -Math.PI / 2; ripple.position.set(waterhole.x + (i - 1) * 1.7, .075 + i * .001, waterhole.z + (i % 2 ? .8 : -.8));
       scene.add(ripple); waterRipples.push(ripple);
     }
-    loadGrab3D(ASSET_URLS.duckPond, (pond) => {
-      fitModelHeight(pond, 1.55); pond.position.set(waterhole.x, .02, waterhole.z); scene.add(pond);
-    });
+    // Avoid a second raised bowl over the walkable flat water plane.
     loadGrab3D(ASSET_URLS.puddle, (source) => {
       fitLongestSide(source, 3.05);
       [[4, -24], [-15, -58]].forEach(([x, z], index) => {
         const puddle = index === 0 ? source : source.clone(true);
-        puddle.position.set(x, 0.015, z);
-        scene.add(puddle);
-        addCollider(x, z, 1.25);
+        puddle.position.set(x, -.035, z); scene.add(puddle);
+        // Puddles are cosmetic ground cover, not collision obstacles.
       });
     });
     loadGrab3D(ASSET_URLS.clover, (source) => {
@@ -853,16 +887,25 @@ export default function ImpalaHuntGame() {
     const moveActorWithWorldCollision = (position: THREE.Vector3, dx: number, dz: number, radius: number, height: number) => {
       const clearAt = (x: number, z: number) => {
         if (Math.abs(x) > 148 || z > 12 || z < -252) return false;
-        return collisionSpheres.every((obstacle) => {
-          if (height <= obstacle.minY || 0 >= obstacle.maxY) return true;
-          const ox = (x - obstacle.x) / (obstacle.radiusX + radius);
-          const oz = (z - obstacle.z) / (obstacle.radiusZ + radius);
-          return ox * ox + oz * oz >= 1;
-        });
+        const nearby = nearbyColliders(x, z);
+        for (let i = 0; i < nearby.length; i++) {
+          const obstacle = nearby[i];
+          if (height <= obstacle.minY || 0 >= obstacle.maxY) continue;
+          const ox = (x - obstacle.x) / (obstacle.radiusX + radius), oz = (z - obstacle.z) / (obstacle.radiusZ + radius);
+          if (ox * ox + oz * oz < 1) return false;
+        }
+        return true;
       };
-      const nextX = position.x + dx, nextZ = position.z + dz;
-      if (clearAt(nextX, position.z)) position.x = nextX;
-      if (clearAt(position.x, nextZ)) position.z = nextZ;
+      const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / .22));
+      const sx = dx / steps, sz = dz / steps;
+      for (let i = 0; i < steps; i++) {
+        const x = position.x, z = position.z;
+        if (clearAt(x + sx, z + sz)) { position.x = x + sx; position.z = z + sz; }
+        else {
+          if (clearAt(x + sx, z)) position.x = x + sx;
+          if (clearAt(position.x, z + sz)) position.z = z + sz;
+        }
+      }
     };
     const render = (now: number) => {
       const dt = Math.min(.04, Math.max(.001, (now - last) / 1000)); last = now;
@@ -936,7 +979,7 @@ export default function ImpalaHuntGame() {
       forward.copy(movementForward);
       aimDirection.copy(forward);
       const inShallows = flightMotion.height < 1.2 && Math.hypot(hunter.position.x - waterhole.x, hunter.position.z - waterhole.z) < waterhole.radius + 2.4;
-      const maxSpeed = (boosting ? 8.2 : 5.1) * (inShallows ? .58 : 1);
+      const maxSpeed = (boosting ? 8.2 : 5.1) * (inShallows ? .88 : 1);
       const targetSpeed = throttle * maxSpeed;
       const targetVx = movementForward.x * targetSpeed;
       const targetVz = movementForward.z * targetSpeed;
@@ -1263,7 +1306,7 @@ export default function ImpalaHuntGame() {
       const cameraDistance = 9.2;
       target.set(hunter.position.x + forward.x * 11, hunter.position.y + 1.6, hunter.position.z + forward.z * 11);
       desiredCamera.set(hunter.position.x - forward.x * cameraDistance, hunter.position.y + 4.8, hunter.position.z - forward.z * cameraDistance);
-      camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * 4.5));
+      camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * 8.5));
       camera.lookAt(target);
       // Wildlife state machine: graze/rest -> alert -> alarm/flee -> regroup.
       // Reactions are staggered by animal, while alarmed herd-mates cascade into flight.
