@@ -1,0 +1,51 @@
+name: Import supplied intro models
+
+on:
+  push:
+    paths:
+      - '.github/workflows/import-intro-assets.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-intro-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+      - name: Download and install the supplied Dropbox assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p public/assets/intro
+          curl --fail --location --silent --show-error \
+            'https://www.dropbox.com/scl/fo/vtp785mxrw9nb4nyl9flk/AJmveWCSOCW5wLr3qguJAmw?rlkey=xkswb4uc9bdycnvgek60ppwdj&dl=1' \
+            --output /tmp/intro-assets.zip
+          unzip -oq /tmp/intro-assets.zip -d public/assets/intro
+          count="$(find public/assets/intro -type f -name '*.glb' | wc -l)"
+          test "$count" -eq 10
+          test -s public/assets/intro/home-office/home-office.glb
+          test -s public/assets/intro/office-chair/office-chair.glb
+          test -s public/assets/intro/desktop-pc/desktop-pc.glb
+          test -s public/assets/intro/computer-mouse/computer-mouse.glb
+          test -s public/assets/intro/binder-shelf/binder-shelf.glb
+          test -s public/assets/intro/monstera-plant/monstera-plant.glb
+          find public/assets/intro -type f -printf '%P %s bytes\\n' | sort
+      - name: Commit the supplied assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/assets/intro
+          if git diff --cached --quiet; then
+            echo 'Assets already match the supplied folder.'
+          else
+            git commit -m 'Add supplied intro 3D assets'
+            git push origin HEAD:main
+          fi
