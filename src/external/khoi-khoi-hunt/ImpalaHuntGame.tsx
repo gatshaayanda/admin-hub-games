@@ -575,8 +575,22 @@ export default function ImpalaHuntGame() {
       { species: "rhino", count: 3, center: [-126, -255], radius: 12 },
       { species: "giraffe", count: 5, center: [122, -172], radius: 18 },
     ];
+    const savedWildlifeCounts: Partial<Record<HerdSpecies, number>> = {};
+    let hasSavedWildlifePopulation = false;
+    try {
+      const saved = JSON.parse(window.localStorage.getItem("khoi-hunt-wildlife-population") || "null");
+      if (saved?.counts && typeof saved.counts === "object") {
+        (Object.keys(saved.counts) as HerdSpecies[]).forEach((species) => {
+          const count = saved.counts[species];
+          if (Number.isFinite(count)) savedWildlifeCounts[species] = Math.max(0, Math.floor(count));
+        });
+        hasSavedWildlifePopulation = true;
+      }
+    } catch { /* first visit or storage unavailable: use habitat starting populations */ }
+    const remainingSavedCounts = { ...savedWildlifeCounts };
     const herd: THREE.Group[] = [];
     const herdFallbacks: THREE.Group[] = [];
+    let persistWildlifePopulation: () => void = () => {};
     const carriedAnimals: THREE.Group[] = [];
     const alarmedHerds = new Set<string>();
     const populationRules: Record<HerdSpecies, { target: number; cap: number; recoveryThreshold: number }> = {
@@ -593,7 +607,11 @@ export default function ImpalaHuntGame() {
     };
     let attachWildlifeModel: (animal: THREE.Group, fallback: THREE.Group, species: HerdSpecies) => void = () => {};
     herdPlans.forEach((plan, herdIndex) => {
-      for (let index = 0; index < plan.count; index++) {
+      const plannedCount = hasSavedWildlifePopulation
+        ? Math.min(plan.count, Math.max(0, remainingSavedCounts[plan.species] ?? 0))
+        : plan.count;
+      if (hasSavedWildlifePopulation) remainingSavedCounts[plan.species] = Math.max(0, (remainingSavedCounts[plan.species] ?? 0) - plannedCount);
+      for (let index = 0; index < plannedCount; index++) {
         const fallback = makeHerdAnimal(plan.species, index + herdIndex * 11);
         const animal = new THREE.Group();
         animal.add(fallback);
@@ -632,6 +650,16 @@ export default function ImpalaHuntGame() {
         scene.add(animal);
       }
     });
+    persistWildlifePopulation = () => {
+      try {
+        const counts: Partial<Record<HerdSpecies, number>> = {};
+        (Object.keys(populationRules) as HerdSpecies[]).forEach((species) => {
+          counts[species] = herd.filter((animal) => animal.userData.species === species && !animal.userData.hunted && !animal.userData.populationRetired).length;
+        });
+        window.localStorage.setItem("khoi-hunt-wildlife-population", JSON.stringify({ counts, savedAt: Date.now() }));
+      } catch { /* population simulation continues when storage is unavailable */ }
+    };
+    if (!hasSavedWildlifePopulation) persistWildlifePopulation();
 
     // Hoofprints are stamped as animals travel and revealed by the player's tracking mode.
     const trackMaterials: Record<HerdSpecies, THREE.MeshBasicMaterial> = {
@@ -1207,6 +1235,7 @@ export default function ImpalaHuntGame() {
         trackLastX: x, trackLastZ: z, trackDistance: 0 };
       herd.push(animal); herdFallbacks.push(fallback); scene.add(animal);
       attachWildlifeModel(animal, fallback, species);
+      persistWildlifePopulation();
       addTrackStamp(animal, x, z, animal.rotation.y);
     };
     let populationClock = 0;
@@ -1623,6 +1652,7 @@ export default function ImpalaHuntGame() {
         const blockedBySolid = firstBlockerT < Infinity;
         if (hit) {
           hit.userData.hunted = true;
+          persistWildlifePopulation();
           hit.userData.fallComplete = false;
           hit.userData.hitStart = now;
           hit.userData.fallStart = now + 0.16;
