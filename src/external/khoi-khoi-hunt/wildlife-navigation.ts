@@ -68,7 +68,7 @@ export function findWildlifePath(
   let goalCell = goal;
   if (!walkable(goal.x, goal.z)) {
     let nearest: { x: number; z: number } | null = null;
-    for (let radius = 1; radius <= 5 && !nearest; radius++) {
+    for (let radius = 1; radius <= 3 && !nearest; radius++) {
       for (let dx = -radius; dx <= radius && !nearest; dx++) for (let dz = -radius; dz <= radius; dz++) {
         if (Math.max(Math.abs(dx), Math.abs(dz)) === radius && walkable(goal.x + dx, goal.z + dz)) {
           nearest = { x: goal.x + dx, z: goal.z + dz }; break;
@@ -159,6 +159,6 @@ export function findWildlifePath(
     for(let candidate=raw.length-1;candidate>=index;candidate--)if(canTraverse(anchor,raw[candidate])){furthest=candidate;break;}
     result.push(raw[furthest]); anchor=raw[furthest]; index=furthest+1;
   }
-  result.push({x:targetX,z:targetZ});
+  if (canTraverse(anchor,{x:targetX,z:targetZ})) result.push({x:targetX,z:targetZ});
   return result;
 }
