@@ -329,7 +329,7 @@ export default function ImpalaHuntGame() {
     const collisionGrid = new Map<string, WorldCollider[]>();
     const projectileGrid = new Map<string, ProjectileBlocker[]>();
     const cellKey = (x: number, z: number) => `${Math.floor(x / COLLISION_CELL)}:${Math.floor(z / COLLISION_CELL)}`;
-    const indexCollider = <T extends { x: number; z: number }>(grid: Map<string, T[]>, collider: T, extentX: number, extentZ: number) => {
+    const indexCollider = <T extends { x: number; z: number },>(grid: Map<string, T[]>, collider: T, extentX: number, extentZ: number) => {
       const minX = Math.floor((collider.x - extentX) / COLLISION_CELL), maxX = Math.floor((collider.x + extentX) / COLLISION_CELL);
       const minZ = Math.floor((collider.z - extentZ) / COLLISION_CELL), maxZ = Math.floor((collider.z + extentZ) / COLLISION_CELL);
       for (let cx = minX; cx <= maxX; cx++) for (let cz = minZ; cz <= maxZ; cz++) {
@@ -651,6 +651,7 @@ export default function ImpalaHuntGame() {
     const thornCrowns = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), treeMat, 26);
     for (let i = 0; i < 26; i++) {
       const x = 62 + (random() - .5) * 62, z = -34 - random() * 175;
+      if (Math.hypot(x - waterhole.x, z - waterhole.z) < waterhole.shoreRadius + 4) continue;
       vegetationTransform.position.set(x, 1.12, z); vegetationTransform.rotation.set(0, 0, 0); vegetationTransform.scale.set(1, 1, 1); vegetationTransform.updateMatrix();
       thornTrunks.setMatrixAt(i, vegetationTransform.matrix);
       vegetationTransform.position.set(x, 2.45, z);
@@ -889,6 +890,7 @@ export default function ImpalaHuntGame() {
     let flightMotion: FlightMotion = { height: 0, verticalVelocity: 0, state: "grounded" };
     const target = new THREE.Vector3();
     const desiredCamera = new THREE.Vector3();
+    const cameraLookTarget = new THREE.Vector3();
     const forward = new THREE.Vector3();
     const aimDirection = new THREE.Vector3(), movementForward = new THREE.Vector3(), bowWorldOrigin = new THREE.Vector3();
     // Initialize the chase camera behind the hunter's starting heading,
@@ -896,6 +898,7 @@ export default function ImpalaHuntGame() {
     forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     camera.position.set(-forward.x * 12.5, 6.2, -forward.z * 12.5);
     camera.lookAt(forward.x * 14, 1.6, forward.z * 14);
+    cameraLookTarget.set(forward.x * 14, 1.6, forward.z * 14);
     const moveActorWithWorldCollision = (position: THREE.Vector3, dx: number, dz: number, radius: number, height: number) => {
       const clearAt = (x: number, z: number) => {
         if (Math.abs(x) > 148 || z > 12 || z < -252) return false;
@@ -1341,7 +1344,8 @@ export default function ImpalaHuntGame() {
       target.set(hunter.position.x + forward.x * 11, hunter.position.y + 1.6, hunter.position.z + forward.z * 11);
       desiredCamera.set(hunter.position.x - forward.x * cameraDistance, hunter.position.y + 4.8, hunter.position.z - forward.z * cameraDistance);
       camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * 8.5));
-      camera.lookAt(target);
+      cameraLookTarget.lerp(target, 1 - Math.exp(-dt * 10));
+      camera.lookAt(cameraLookTarget);
       // Wildlife state machine: graze/rest -> alert -> alarm/flee -> regroup.
       // Reactions are staggered by animal, while alarmed herd-mates cascade into flight.
       const shotNoise = now - lastShot < 900;
