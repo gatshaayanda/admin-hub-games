@@ -26,7 +26,27 @@ jobs:
           curl --fail --location --silent --show-error \
             'https://www.dropbox.com/scl/fo/vtp785mxrw9nb4nyl9flk/AJmveWCSOCW5wLr3qguJAmw?rlkey=xkswb4uc9bdycnvgek60ppwdj&dl=1' \
             --output /tmp/intro-assets.zip
-          unzip -oq /tmp/intro-assets.zip -d public/assets/intro
+          python3 - <<'PY'
+          from pathlib import PurePosixPath
+          from zipfile import ZipFile
+          from pathlib import Path
+
+          destination = Path("public/assets/intro")
+          with ZipFile("/tmp/intro-assets.zip") as archive:
+              for entry in archive.infolist():
+                  name = entry.filename.lstrip("/")
+                  if not name:
+                      continue
+                  relative = PurePosixPath(name)
+                  if relative.is_absolute() or ".." in relative.parts:
+                      raise SystemExit(f"Unsafe archive path: {entry.filename}")
+                  target = destination.joinpath(*relative.parts)
+                  if entry.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      target.write_bytes(archive.read(entry))
+          PY
           count="$(find public/assets/intro -type f -name '*.glb' | wc -l)"
           test "$count" -eq 10
           test -s public/assets/intro/home-office/home-office.glb
