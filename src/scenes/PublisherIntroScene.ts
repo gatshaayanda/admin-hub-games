@@ -310,25 +310,6 @@ export class PublisherIntroScene extends Phaser.Scene {
     });
   }
 
-  private startLegacyIntro(width: number, height: number) {
-    this.game.canvas.style.visibility = 'visible';
-    this.cameras.main.setBackgroundColor('#070b1d');
-    this.drawLegacyWorld(width, height);
-    const player = this.createLegacyPlayer(-48, height * 0.72).setDepth(20);
-    const shadow = this.add.ellipse(-48, height * 0.75, 28, 9, 0x000000, 0.35).setDepth(19);
-    const ambient = this.add.text(width * 0.075, height * 0.085, 'ADMIN HUB GAMES', {
-      fontFamily: 'monospace', fontSize: '12px', fontStyle: 'bold', color: '#a9b8d6', letterSpacing: 2.5,
-    }).setDepth(30);
-    this.tweens.add({
-      targets: [player, shadow], x: '+=' + width * 0.5, duration: 3000, ease: 'Sine.easeInOut',
-      onUpdate: () => { player.y = height * 0.72 + Math.sin(this.time.now / 110) * 1.8; shadow.x = player.x; },
-      onComplete: () => {
-        this.introReady = true;
-        this.showPublisherCard(ambient, width, height);
-      },
-    });
-  }
-
   private revealBrand() {
     if (this.leaving || !this.ambientBrand) return;
     if (this.webglRenderer?.domElement) {
@@ -405,54 +386,6 @@ export class PublisherIntroScene extends Phaser.Scene {
     }
     this.skipOverlay?.remove();
     this.skipOverlay = undefined;
-  }
-
-  private drawLegacyWorld(width: number, height: number) {
-    const g = this.add.graphics();
-    g.fillStyle(0x070b1d, 1).fillRect(0, 0, width, height);
-    g.fillStyle(0x111a42, 1).fillRect(0, height * 0.30, width, height * 0.40);
-    g.fillStyle(0x0d1830, 1).fillRect(0, height * 0.70, width, height * 0.30);
-    for (let i = 0; i < 64; i += 1) {
-      const x = (i * 173.7) % width, y = (i * 83.9) % (height * 0.60);
-      g.fillStyle(i % 7 === 0 ? 0xe2bd67 : 0xdce7ff, i % 5 === 0 ? 0.90 : 0.58);
-      g.fillCircle(x, y, i % 9 === 0 ? 1.5 : i % 3 === 0 ? 1.0 : 0.65);
-    }
-    g.fillStyle(0x050816, 1);
-    g.beginPath(); g.moveTo(0, height * 0.68); g.lineTo(width * 0.14, height * 0.61);
-    g.lineTo(width * 0.28, height * 0.66); g.lineTo(width * 0.42, height * 0.57);
-    g.lineTo(width * 0.56, height * 0.65); g.lineTo(width * 0.70, height * 0.56);
-    g.lineTo(width * 0.86, height * 0.63); g.lineTo(width, height * 0.57);
-    g.lineTo(width, height); g.lineTo(0, height); g.closePath(); g.fillPath();
-    this.drawLegacyTree(width * 0.16, height * 0.29, 1);
-    this.drawLegacyTree(width * 0.40, height * 0.28, 0.7);
-    this.drawLegacyTree(width * 0.95, height * 0.43, 0.62);
-  }
-
-  private drawLegacyTree(x: number, y: number, scale: number) {
-    const g = this.add.graphics();
-    g.fillStyle(0x17213f, 1).fillRect(x - 5 * scale, y + 18 * scale, 10 * scale, 52 * scale);
-    g.fillStyle(0x1f3155, 1);
-    g.fillRect(x - 46 * scale, y, 92 * scale, 17 * scale);
-    g.fillRect(x - 34 * scale, y - 11 * scale, 68 * scale, 16 * scale);
-    g.fillRect(x - 17 * scale, y - 21 * scale, 34 * scale, 13 * scale);
-    g.fillStyle(0x31546a, 1).fillRect(x - 33 * scale, y - 4 * scale, 66 * scale, 8 * scale);
-  }
-
-  private createLegacyPlayer(x: number, y: number) {
-    const container = this.add.container(x, y);
-    const g = this.add.graphics();
-    g.fillStyle(0x11182f, 1).fillRect(-10, -22, 20, 10);
-    g.fillStyle(0xe6c982, 1).fillRect(-9, -14, 18, 14);
-    g.fillStyle(0x1b8f8a, 1).fillRect(-11, 0, 22, 19);
-    g.fillStyle(0x55d6c2, 0.90).fillRect(-3, 2, 6, 17);
-    g.fillStyle(0xe2bd67, 1).fillRect(-9, 19, 7, 13);
-    g.fillStyle(0xe2bd67, 1).fillRect(2, 19, 7, 13);
-    g.fillStyle(0x10172d, 1).fillRect(-12, 30, 10, 5);
-    g.fillStyle(0x10172d, 1).fillRect(2, 30, 10, 5);
-    g.fillStyle(0xe2bd67, 1).fillRect(10, 3, 6, 16);
-    g.fillStyle(0x55d6c2, 1).fillCircle(13, 1, 5);
-    container.add(g);
-    return container;
   }
 
   private leaveIntro() {
