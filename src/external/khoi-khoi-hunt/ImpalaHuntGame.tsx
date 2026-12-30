@@ -1346,13 +1346,13 @@ export default function ImpalaHuntGame() {
         if (first) { first.play(); activeHunterAction = first === hunterActions.idle ? "idle" : first === hunterActions.walk ? "walk" : "run"; }
         // Retarget the supplied animation-only Mixamo FBX clips onto the
         // existing Grab3D skinned mesh; the hunter model/controller stay intact.
-        const targetSkins: THREE.SkinnedMesh[] = [];
+        const targetSkins: any[] = [];
         visual.traverse((object: THREE.Object3D) => {
-          if ((object as THREE.SkinnedMesh).isSkinnedMesh) targetSkins.push(object as THREE.SkinnedMesh);
+          if ((object as any).isSkinnedMesh) targetSkins.push(object as any);
         });
         const targetSkin = targetSkins[0];
         if (targetSkin) {
-          const fbxLoader = new FBXLoader();
+          const fbxLoader: any = new FBXLoader();
           const targetToMixamo: Record<string, string> = {
             hips: "mixamorig9:Hips", spine: "mixamorig9:Spine", chest: "mixamorig9:Spine2",
             neck: "mixamorig9:Neck", head: "mixamorig9:Head",
@@ -1364,13 +1364,13 @@ export default function ImpalaHuntGame() {
             "upperLeg.R": "mixamorig9:RightUpLeg", "lowerLeg.R": "mixamorig9:RightLeg", "foot.R": "mixamorig9:RightFoot",
           };
           const loadMixamoAction = (actionName: string, url: string, repeats: boolean) => {
-            fbxLoader.load(url, (fbx) => {
+            fbxLoader.load(url, (fbx: any) => {
               const sourceClip = fbx.animations?.[0];
               if (!sourceClip) return;
-              const sourceHelper = new THREE.SkeletonHelper(fbx);
+              const sourceHelper: any = new (THREE as any).SkeletonHelper(fbx);
               if (!sourceHelper.bones.length) { sourceHelper.dispose(); return; }
               try {
-                const sourceSkeleton = new THREE.Skeleton(sourceHelper.bones);
+                const sourceSkeleton = new (THREE as any).Skeleton(sourceHelper.bones);
                 const retargeted = SkeletonUtils.retargetClip(targetSkin, sourceSkeleton, sourceClip, {
                   names: targetToMixamo,
                   hip: "mixamorig9:Hips",
@@ -1379,11 +1379,11 @@ export default function ImpalaHuntGame() {
                   preserveBonePositions: true,
                   useFirstFramePosition: false,
                   scale: 1,
-                });
+                } as any);
                 const tracks = retargeted.tracks.filter((track: any) =>
                   !(track.name.toLowerCase().includes("hips") && track.name.toLowerCase().endsWith(".position")),
                 );
-                const clip = new THREE.AnimationClip(`mixamo-${actionName}`, retargeted.duration, tracks);
+                const clip = new (THREE as any).AnimationClip(`mixamo-${actionName}`, retargeted.duration, tracks);
                 const action = hunterMixer.clipAction(clip);
                 action.setLoop(repeats ? (THREE as any).LoopRepeat : (THREE as any).LoopOnce, repeats ? Infinity : 1);
                 action.clampWhenFinished = !repeats;
