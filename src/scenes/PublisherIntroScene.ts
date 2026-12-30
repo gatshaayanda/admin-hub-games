@@ -23,13 +23,16 @@ export class PublisherIntroScene extends Phaser.Scene {
   private skipHint?: Phaser.GameObjects.Text;
   private ambientBrand?: Phaser.GameObjects.Text;
   private skipOverlay?: HTMLDivElement;
+  private loadingTitle?: Phaser.GameObjects.Text;
+  private loadingDescriptor?: Phaser.GameObjects.Text;
+  private loadingStatus?: Phaser.GameObjects.Text;
 
   constructor() { super('PublisherIntroScene'); }
 
   create() {
     adminHubAudio.start();
     const { width, height } = this.scale;
-    this.cameras.main.setBackgroundColor('#b9d0d0');
+    this.cameras.main.setBackgroundColor('#17231f');
     this.scale.on(Phaser.Scale.Events.RESIZE, this.handleResize, this);
     this.ambientBrand = this.add.text(width * 0.055, height * 0.07, 'ADMIN HUB GAMES', {
       fontFamily: 'system-ui, sans-serif', fontSize: '12px', fontStyle: 'bold',
@@ -39,6 +42,18 @@ export class PublisherIntroScene extends Phaser.Scene {
       fontFamily: 'system-ui, sans-serif', fontSize: '10px', fontStyle: 'bold',
       color: '#f5f1df', letterSpacing: 1.5,
     }).setOrigin(1, 0.5).setDepth(90).setAlpha(0);
+    this.loadingTitle = this.add.text(width / 2, height * 0.46, 'ADMIN HUB GAMES', {
+      fontFamily: 'system-ui, sans-serif', fontSize: Math.max(26, Math.min(54, Math.min(width, height) * 0.085)) + 'px',
+      fontStyle: 'bold', color: '#fbf8ec', letterSpacing: 2, align: 'center',
+    }).setOrigin(0.5).setDepth(70);
+    this.loadingDescriptor = this.add.text(width / 2, height * 0.55, 'PLAYABLE IDEAS  ·  BUILT TO WORK', {
+      fontFamily: 'system-ui, sans-serif', fontSize: '10px', color: '#c7d99a',
+      letterSpacing: 2, align: 'center',
+    }).setOrigin(0.5).setDepth(70);
+    this.loadingStatus = this.add.text(width / 2, height * 0.62, 'PREPARING THE WORKSPACE', {
+      fontFamily: 'system-ui, sans-serif', fontSize: '9px', color: '#d6e1bd',
+      letterSpacing: 1.5, align: 'center',
+    }).setOrigin(0.5).setDepth(70);
 
     const skip = () => this.skipIntro();
     this.input.keyboard?.on('keydown', skip);
@@ -53,7 +68,8 @@ export class PublisherIntroScene extends Phaser.Scene {
     this.startCinematic(width, height).catch((error) => {
       console.error('[PublisherIntro] Workstation intro could not initialize.', error);
       this.destroy3d();
-      this.showAssetLoadFailure(this.scale.width, this.scale.height);
+      this.clearLoadingIntro();
+      if (!this.leaving && this.ambientBrand) this.showPublisherCard(this.ambientBrand, this.scale.width, this.scale.height);
     });
   }
 
@@ -77,7 +93,8 @@ export class PublisherIntroScene extends Phaser.Scene {
     };
     const loader = new GLTFLoader();
     const loaded: Array<readonly [string, THREE.Group]> = [];
-    await Promise.all(Object.entries(urls).map(async ([key, url]) => {
+    let loadTimeout: ReturnType<typeof setTimeout> | undefined;
+    const loadAllModels = Promise.all(Object.entries(urls).map(async ([key, url]) => {
       try {
         const gltf = await loader.loadAsync(url);
         loaded.push([key, gltf.scene]);
@@ -86,10 +103,21 @@ export class PublisherIntroScene extends Phaser.Scene {
         console.warn(`[PublisherIntro] Could not load workstation model: ${key}`, error);
       }
     }));
+    try {
+      await Promise.race([
+        loadAllModels,
+        new Promise<never>((_, reject) => {
+          loadTimeout = setTimeout(() => reject(new Error('Workstation model loading timed out')), 15000);
+        }),
+      ]);
+    } finally {
+      if (loadTimeout) clearTimeout(loadTimeout);
+    }
     if (this.leaving || !this.game.canvas.parentElement) return;
-    if (loaded.length === 0) throw new Error('None of the workstation GLB assets could be loaded');
-
     const models = Object.fromEntries(loaded) as Record<string, THREE.Group>;
+    if (!models.desk || !models.monitor) {
+      throw new Error('The required desk and monitor models could not both be loaded');
+    }
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(width, height);
@@ -103,6 +131,7 @@ export class PublisherIntroScene extends Phaser.Scene {
     parent.appendChild(renderer.domElement);
     this.game.canvas.style.visibility = 'hidden';
     this.webglRenderer = renderer;
+    this.clearLoadingIntro();
 
     const skipOverlay = document.createElement('div');
     skipOverlay.textContent = 'TAP TO ENTER';
@@ -287,6 +316,15 @@ export class PublisherIntroScene extends Phaser.Scene {
       this.camera = undefined;
       this.game.canvas.style.visibility = 'visible';
     };
+  }
+
+  private clearLoadingIntro() {
+    this.loadingTitle?.destroy();
+    this.loadingDescriptor?.destroy();
+    this.loadingStatus?.destroy();
+    this.loadingTitle = undefined;
+    this.loadingDescriptor = undefined;
+    this.loadingStatus = undefined;
   }
 
   private showAssetLoadFailure(width: number, height: number) {
