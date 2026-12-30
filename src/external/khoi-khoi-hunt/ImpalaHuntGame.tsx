@@ -564,16 +564,16 @@ export default function ImpalaHuntGame() {
     // Downloaded lightweight models replace the zebra, elephant, rhino and giraffe
     // fallbacks when available; kudu and wildebeest retain their procedural silhouettes.
     const herdPlans: Array<{ species: HerdSpecies; count: number; center: [number, number]; radius: number }> = [
-      { species: "impala", count: 7, center: [22, -42], radius: 8 },
-      { species: "zebra", count: 6, center: [-38, -88], radius: 10 },
-      { species: "wildebeest", count: 5, center: [66, -118], radius: 9 },
-      { species: "kudu", count: 4, center: [-72, -148], radius: 8 },
-      { species: "elephant", count: 3, center: [36, -190], radius: 7 },
-      { species: "impala", count: 5, center: [22, -265], radius: 11 },
-      { species: "kudu", count: 4, center: [-112, -315], radius: 10 },
-      { species: "zebra", count: 4, center: [112, -322], radius: 10 },
-      { species: "rhino", count: 2, center: [-126, -255], radius: 6 },
-      { species: "giraffe", count: 3, center: [122, -172], radius: 10 },
+      { species: "impala", count: 7, center: [22, -42], radius: 12 },
+      { species: "zebra", count: 6, center: [-38, -88], radius: 14 },
+      { species: "wildebeest", count: 5, center: [66, -118], radius: 13 },
+      { species: "kudu", count: 4, center: [-72, -148], radius: 12 },
+      { species: "elephant", count: 3, center: [36, -190], radius: 10 },
+      { species: "impala", count: 5, center: [22, -265], radius: 15 },
+      { species: "kudu", count: 4, center: [-112, -315], radius: 14 },
+      { species: "zebra", count: 4, center: [112, -322], radius: 14 },
+      { species: "rhino", count: 2, center: [-126, -255], radius: 9 },
+      { species: "giraffe", count: 3, center: [122, -172], radius: 14 },
     ];
     const herd: THREE.Group[] = [];
     const herdFallbacks: THREE.Group[] = [];
@@ -589,6 +589,8 @@ export default function ImpalaHuntGame() {
         const x = plan.center[0] + Math.cos(angle) * radius;
         const z = plan.center[1] + Math.sin(angle) * radius;
         animal.position.set(x, 0, z);
+        const bodyWidth = plan.species === "elephant" ? 1.18 : plan.species === "rhino" ? 1.12 : plan.species === "giraffe" ? 1.04 : 1.16;
+        animal.scale.set(bodyWidth, plan.species === "giraffe" ? 1.04 : 1.1, bodyWidth);
         animal.rotation.y = Math.atan2(-(plan.center[0] - x), -(plan.center[1] - z));
         animal.userData = {
           ...animal.userData,
@@ -1175,11 +1177,11 @@ export default function ImpalaHuntGame() {
         if (species === "impala") loadStatus.impala = "fallback";
       });
     };
-    loadAnimatedHerdModel(ASSET_URLS.animatedImpala, "impala", 1.12);
-    loadAnimatedHerdModel(ASSET_URLS.animatedZebra, "zebra", 1.52);
-    loadAnimatedHerdModel(ASSET_URLS.animatedWildebeest, "wildebeest", 1.7);
-    loadAnimatedHerdModel(ASSET_URLS.animatedRhino, "rhino", 1.65);
-    loadAnimatedHerdModel(ASSET_URLS.animatedGiraffe, "giraffe", 4.2);
+    loadAnimatedHerdModel(ASSET_URLS.animatedImpala, "impala", 1.32);
+    loadAnimatedHerdModel(ASSET_URLS.animatedZebra, "zebra", 1.72);
+    loadAnimatedHerdModel(ASSET_URLS.animatedWildebeest, "wildebeest", 1.86);
+    loadAnimatedHerdModel(ASSET_URLS.animatedRhino, "rhino", 1.78);
+    loadAnimatedHerdModel(ASSET_URLS.animatedGiraffe, "giraffe", 4.35);
     herd.forEach((animal) => animal.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = !isTouchDevice; }));
 
     const arrows: Array<{ mesh: THREE.Group; velocity: THREE.Vector3; age: number }> = [];
@@ -1557,20 +1559,40 @@ export default function ImpalaHuntGame() {
         // Sweep the actual previous-to-current segment through every touched
         // collision cell. This prevents tunnelling and false mountain-gap hits.
         const nearbyBlockers = projectileBlockersAlongSegment(arrowPrevious, arrow.mesh.position);
-        const blockedBySolid = nearbyBlockers.some((obstacle) => projectileIntersectsBlocker(arrowPrevious, arrow.mesh.position, obstacle));
-        const hit = blockedBySolid ? undefined : herd.find(animal => {
-          if (animal.userData.hunted) return false;
-          const centerY = animal.userData.species === "giraffe" ? 2.05 : animal.userData.species === "elephant" ? 1.35 : 1.02;
-          const center = animal.position.clone().add(new THREE.Vector3(0, centerY, 0));
-          const segment = arrow.mesh.position.clone().sub(arrowPrevious);
-          const lengthSq = segment.lengthSq();
+        const segment = arrow.mesh.position.clone().sub(arrowPrevious);
+        const lengthSq = segment.lengthSq();
+        let firstBlockerT = Infinity;
+        nearbyBlockers.forEach((obstacle) => {
+          if (!projectileIntersectsBlocker(arrowPrevious, arrow.mesh.position, obstacle)) return;
+          const obstacleCenter = new THREE.Vector3(obstacle.x, obstacle.centerY, obstacle.z);
+          const t = lengthSq > 0 ? clamp(obstacleCenter.sub(arrowPrevious).dot(segment) / lengthSq, 0, 1) : 0;
+          firstBlockerT = Math.min(firstBlockerT, t);
+        });
+        let bestAnimalT = Infinity;
+        let hit: THREE.Group | undefined;
+        let bestImpact: THREE.Vector3 | undefined;
+        herd.forEach((animal, animalIndex) => {
+          if (animal.userData.hunted) return;
+          animal.updateMatrixWorld(true);
+          const visual = (animal.userData.modelVisual as THREE.Object3D | undefined) || herdFallbacks[animalIndex];
+          const bounds = new THREE.Box3().setFromObject(visual);
+          const center = bounds.getCenter(new THREE.Vector3());
+          const size = bounds.getSize(new THREE.Vector3());
           const t = lengthSq > 0 ? clamp(center.clone().sub(arrowPrevious).dot(segment) / lengthSq, 0, 1) : 0;
           const closest = arrowPrevious.clone().addScaledVector(segment, t);
-          const hitRadius = animal.userData.species === "elephant" ? 1.05 : animal.userData.species === "rhino" ? .94 : animal.userData.species === "giraffe" ? .86 : .82;
-          const intersects = closest.distanceTo(center) < hitRadius;
-          if (intersects) (animal.userData as any).impactPoint = closest;
-          return intersects;
+          const hitRadius = Math.max(.58, Math.hypot(size.x, size.y, size.z) * .38);
+          if (closest.distanceTo(center) <= hitRadius && t < bestAnimalT) {
+            bestAnimalT = t;
+            hit = animal;
+            bestImpact = closest.clone();
+          }
         });
+        // A target is hittable only when it is in front of the first solid
+        // blocker. Do not discard a valid animal hit just because a later
+        // mountain/rock cell is also touched during this frame.
+        if (hit && bestAnimalT < firstBlockerT) (hit.userData as any).impactPoint = bestImpact;
+        else hit = undefined;
+        const blockedBySolid = firstBlockerT < Infinity;
         if (hit) {
           hit.userData.hunted = true;
           hit.userData.fallComplete = false;
