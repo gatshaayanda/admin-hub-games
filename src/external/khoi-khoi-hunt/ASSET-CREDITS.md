@@ -1,26 +1,33 @@
 # Khoi Khoi Hunt — 3D asset sources
 
-The supplied Grab3D models below that were small enough to inspect identify themselves in their GLB metadata as **CC0-1.0**. All files were provided by the project owner. The large rigged porcupine, camel, bear and hamster files exceed Dropbox's 5 MB text-inspection limit, so their embedded licence and animation metadata could not be independently verified here. The porcupine is loaded only as an owner-supplied asset; confirm its source licence before public redistribution. Assets load externally; the game keeps procedural fallbacks for the bow and arrow and retains its existing scene if an environment model fails to load.
+The hunter uses an owner-approved, procedural thrown spear. The imported Grab3D hunter, wildlife and environment assets remain separate from the weapon projectile so their transforms and animations cannot detach the spear from gameplay.
 
-| Asset | Use in game | Source / licence |
+The supplied Grab3D files that were small enough to inspect identify themselves in their GLB metadata as **CC0-1.0**. All files were provided by the project owner. The large rigged porcupine, camel, bear and hamster files exceed Dropbox's 5 MB text-inspection limit, so their embedded licence and animation metadata could not be independently verified here. The porcupine is loaded only as an owner-supplied asset; confirm its source licence before public redistribution. External assets are loaded with procedural fallbacks where available.
+
+| Asset | Current use | Source / licence |
 |---|---|---|
-| baobab-tree.glb | Baobab landmark; cloned for a small grove | Grab3D, CC0-1.0; owner-supplied |
-| crater.glb | Terrain landmark | Grab3D, CC0-1.0; owner-supplied |
-| duck-pond.glb | Waterhole | Grab3D, CC0-1.0; owner-supplied |
-| puddle.glb | Rain puddles | Grab3D, CC0-1.0; owner-supplied |
-| clover-patch.glb | Ground vegetation | Grab3D, CC0-1.0; owner-supplied |
+| baobab-tree.glb | Three baobab landmarks in the bushveld | Grab3D, CC0-1.0; owner-supplied |
+| crater.glb | Shallow crater landmark; raised rim is solid, centre remains traversable | Grab3D, CC0-1.0; owner-supplied |
+| duck-pond.glb | Not loaded: its raised bowl duplicated the custom shallow-water plane and read as an obstacle | Grab3D, CC0-1.0; owner-supplied |
+| puddle.glb | Cosmetic puddles; intentionally non-solid and walkable | Grab3D, CC0-1.0; owner-supplied |
+| clover-patch.glb | Small ground vegetation | Grab3D, CC0-1.0; owner-supplied |
 | tumbleweed.glb | Wind-driven bushveld detail | Grab3D, CC0-1.0; owner-supplied |
-| desert-rock-arch.glb | Distant sandstone landmark | Grab3D, CC0-1.0; owner-supplied |
-| bow.glb | Hunter's bow | Grab3D, CC0-1.0; owner-supplied |
-| arrow.glb | Nocked and fired arrow | Grab3D, CC0-1.0; owner-supplied |
-| quiver.glb | Hunter's back equipment | Grab3D, CC0-1.0; owner-supplied |
+| desert-rock-arch.glb | Sandstone landmark; only its two supports block movement | Grab3D, CC0-1.0; owner-supplied |
 | crested-porcupine-rigged.glb | Defensive local wildlife; lazy-loaded near its habitat | Owner-supplied; source/embedded licence and clips not independently verified (>5 MB) |
 | African Lion (animated GLB, static fallback) | Predator encounter | [Mint African Lion](https://mint.gg/free-3d-models/african-lion), CC0-1.0 |
+| grab3d-cozy-character.glb | Third-person hunter character and animation rig | Grab3D, CC0-1.0; owner-supplied |
+| impala-antelope.glb | Impala herd visual | Mint; see source metadata before redistribution |
 
 ## Deliberately not placed as Botswana wild species
 
 - Dromedary camel: not native Botswana wildlife; reserve for a clearly contextualised domestic/trade scene if desired.
 - Grizzly bear and golden hamster: not appropriate for the Botswana bushveld wildlife population.
-- Spear and longbow: supplied alternatives, but the active player weapon is the owner's approved recurve bow and arrow.
+- Bow, arrow and quiver props: not loaded. The active weapon is the procedural thrown spear.
 
-The supplied models are GLB/glTF 2.0 assets. glTF 2.0 defines a right-handed, Y-up coordinate system, and Three.js GLTFLoader already loads that convention correctly. Do not apply a blanket Z-up rotation to these models; add a source-specific correction only after inspecting that individual asset's actual orientation. External GLBs are cached by the service worker after a successful online request; offline availability still requires real device verification.
+## Coordinate and collision rules
+
+GLB/glTF 2.0 uses a right-handed coordinate system with +Y up and +Z forward. Three.js GLTFLoader already handles that convention; do not apply a blanket Z-up rotation. Only introduce a source-specific transform after inspecting that individual model.
+
+Trees, rocks, hills and the crater rim have explicit world collision volumes. Water, puddles, grass, clover and other ground cover are visual surfaces and must remain traversable. The shallow waterhole uses one flat water plane over the ground, not a raised bowl mesh. Projectile blockers are separate from player colliders and include height checks so invisible broad collision volumes do not swallow throws.
+
+External GLBs are cached by the service worker after a successful online request; offline availability still requires real device verification.
