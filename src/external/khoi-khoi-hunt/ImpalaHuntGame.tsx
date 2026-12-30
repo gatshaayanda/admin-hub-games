@@ -1025,13 +1025,16 @@ export default function ImpalaHuntGame() {
         for (let i = 0; i < herd.length; i++) {
           const animal = herd[i];
           if (animal.userData.hunted || animal.userData.carried) continue;
+          const elephant = animal.userData.species === "elephant";
+          if (playerBottom >= (elephant ? 2.55 : 1.72)) continue;
           const dx = x - animal.position.x, dz = z - animal.position.z;
-          if (dx * dx + dz * dz < 1.36 * 1.36) return false;
+          const combinedRadius = (elephant ? 1.15 : .78) + .58;
+          if (dx * dx + dz * dz < combinedRadius * combinedRadius) return false;
         }
         const pdx = x - porcupine.position.x, pdz = z - porcupine.position.z;
-        if (pdx * pdx + pdz * pdz < 1.2 * 1.2) return false;
+        if (playerBottom < 1.5 && pdx * pdx + pdz * pdz < 1.2 * 1.2) return false;
         const ldx = x - lion.position.x, ldz = z - lion.position.z;
-        return ldx * ldx + ldz * ldz >= 1.53 * 1.53;
+        return playerBottom >= 2.25 || ldx * ldx + ldz * ldz >= 1.53 * 1.53;
       };
       flightMotion = updateFlightMotion(flightMotion, input.lift, dt);
       hunter.position.y = flightMotion.height;
