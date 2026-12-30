@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { updateFlightMotion, type FlightMotion } from "./flight-state";
 
-type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean; lift: number; aimX: number; aimY: number; rest?: boolean };
+type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean; lift: number; aimX: number; aimY: number };
 type TouchOrigin = { x: number; y: number; pointerId: number };
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const damp = (current: number, target: number, rate: number, dt: number) => current + (target - current) * (1 - Math.exp(-rate * dt));
@@ -246,7 +246,7 @@ function makeImpala(seed: number) {
 
 export default function ImpalaHuntGame() {
   const mountRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<InputState>({ steer: 0, throttle: 0, sprint: false, fire: false, lift: 0, aimX: 0, aimY: 0, rest: false });
+  const inputRef = useRef<InputState>({ steer: 0, throttle: 0, sprint: false, fire: false, lift: 0, aimX: 0, aimY: 0 });
   const touchOriginRef = useRef<TouchOrigin | null>(null);
   const [started, setStarted] = useState(false);
   const [speed, setSpeed] = useState(0);
@@ -258,7 +258,7 @@ export default function ImpalaHuntGame() {
   const [deaths, setDeaths] = useState(() => { try { if (typeof window !== "undefined") { const record = JSON.parse(window.localStorage.getItem("khoi-hunt-camp-progress") || "{}"); return Number.isFinite(record.deaths) ? Math.max(0, Math.floor(record.deaths)) : 0; } } catch { /* start fresh */ } return 0; });
   const [trackingMode, setTrackingMode] = useState(false);
   const [carriedCount, setCarriedCount] = useState(0);
-  const carryActionsRef = useRef<{ pickup: () => void; drop: () => void }>({ pickup: () => {}, drop: () => {} });
+
   const campTier = Math.min(3, Math.floor(hunts / 3));
   const [trackingHint, setTrackingHint] = useState("TRACKS HIDDEN · SCAN THE BUSHVELD");
   const trackingModeRef = useRef(false);
@@ -386,7 +386,7 @@ export default function ImpalaHuntGame() {
     const supplyTier = new THREE.Group(); supplyTier.visible = false; const crate = new THREE.Mesh(new THREE.BoxGeometry(.9, .72, .8), campWood); crate.position.set(3.1, .42, -1); supplyTier.add(crate); camp.add(supplyTier);
     const beaconTier = new THREE.Group(); beaconTier.visible = false; const post = new THREE.Mesh(new THREE.CylinderGeometry(.09, .12, 3.4, 6), campWood); post.position.set(-.2, 1.7, 3.1); beaconTier.add(post); const lamp = new THREE.Mesh(new THREE.SphereGeometry(.32, 8, 6), new THREE.MeshBasicMaterial({ color: "#f2c66d" })); lamp.position.set(-.2, 3.45, 3.1); beaconTier.add(lamp); camp.add(beaconTier);
     let savedFieldHunts = 0; try { const record = JSON.parse(window.localStorage.getItem("khoi-hunt-camp-progress") || "{}"); if (Number.isFinite(record.hunts)) savedFieldHunts = Math.max(0, Math.floor(record.hunts)); } catch { /* no saved record */ }
-    let displayedCampTier = Math.min(3, Math.floor(savedFieldHunts / 3)), totalHunted = savedFieldHunts, campRestClock = 0;
+    let displayedCampTier = Math.min(3, Math.floor(savedFieldHunts / 3)), totalHunted = savedFieldHunts, campRecoveryClock = 0;
     shelterTier.visible = displayedCampTier >= 1; supplyTier.visible = displayedCampTier >= 2; beaconTier.visible = displayedCampTier >= 3;
     // Five distinct Botswana wildlife populations share one lightweight herd AI.
     // Only the impala use the downloaded model; the other native species have
@@ -730,6 +730,7 @@ export default function ImpalaHuntGame() {
           const side = /left|mixamorigleft|_l$/.test(name) ? "left" : /right|mixamorigright|_r$/.test(name) ? "right" : null;
           if (!side || !/(arm|shoulder|forearm|hand)/.test(name)) return;
           archerBones.push({ bone, rest: bone.quaternion.clone(), side, forearm: /forearm|lowerarm|hand/.test(name) });
+          if (side === "right" && /hand/.test(name) && !rightHandBone) rightHandBone = bone;
         });
         hunterMixer = new (THREE as any).AnimationMixer(visual);
         const idle = gltf.animations.find((clip: any) => /idle/i.test(clip.name));
@@ -786,80 +787,22 @@ export default function ImpalaHuntGame() {
     herd.forEach((animal) => animal.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true; }));
 
     const arrows: Array<{ mesh: THREE.Group; velocity: THREE.Vector3; age: number }> = [];
-    carryActionsRef.current = {
-      pickup: () => {
-        if (carriedAnimals.length >= 3) { setMessage("CARRY LIMIT · You can carry three animals. Drop your load first."); return; }
-        const nearest = herd.filter((animal) => animal.userData.hunted && animal.userData.fallComplete === true && !animal.userData.carried)
-          .map((animal) => ({ animal, distance: animal.position.distanceTo(hunter.position) }))
-          .filter((entry) => entry.distance <= 4.5)
-          .sort((a, b) => a.distance - b.distance)[0];
-        if (!nearest) { setMessage("NO CARCASS IN REACH · Move close to an animal brought down by your arrows."); return; }
-        nearest.animal.userData.carried = true;
-        carriedAnimals.push(nearest.animal);
-        setCarriedCount(carriedAnimals.length);
-        setMessage(`CARRIED ${carriedAnimals.length}/3 · Animal secured. You can collect up to three.`);
-      },
-      drop: () => {
-        if (!carriedAnimals.length) { setMessage("NO ANIMALS CARRIED."); return; }
-        carriedAnimals.forEach((animal, index) => {
-          animal.userData.carried = false;
-          const offset = new THREE.Vector3((index - (carriedAnimals.length - 1) / 2) * 1.15, 0, 1.4).applyAxisAngle(new THREE.Vector3(0, 1, 0), hunter.rotation.y);
-          animal.position.set(hunter.position.x + offset.x, 0.12, hunter.position.z + offset.z);
-          animal.rotation.y = hunter.rotation.y;
-          animal.rotation.z = Math.PI / 2;
-        });
-        carriedAnimals.length = 0;
-        setCarriedCount(0);
-        setMessage("LOAD DROPPED · Carcasses are on the ground and can be picked up again.");
-      },
-    };
-    const arrowShaft = new THREE.CylinderGeometry(.012, .016, 1.05, 7);
-    const arrowWood = new THREE.MeshStandardMaterial({ color: "#79552f", roughness: .94 });
-    const arrowHead = new THREE.ConeGeometry(.045, .2, 6);
-    const arrowStone = new THREE.MeshStandardMaterial({ color: "#c2c4b8", roughness: .95 });
-    const bowRig = new THREE.Group(); bowRig.position.set(.38, 1.25, -.48);
-    const proceduralBow = new THREE.Group();
-    const bowModelHolder = new THREE.Group();
-    bowModelHolder.visible = false;
-    bowRig.add(bowModelHolder);
-    const bowCurve = new (THREE as any).CatmullRomCurve3([new THREE.Vector3(0,-.48,0),new THREE.Vector3(.17,-.31,0),new THREE.Vector3(.22,0,0),new THREE.Vector3(.17,.31,0),new THREE.Vector3(0,.48,0)]);
-    const bow = new THREE.Mesh(new (THREE as any).TubeGeometry(bowCurve,24,.035,8,false),new THREE.MeshStandardMaterial({color:"#684326",roughness:.82})); bow.castShadow=true; proceduralBow.add(bow);
-    const bowStringPositions = new Float32Array([0,-.48,0, 0,0,0, 0,.48,0]);
-    const bowStringGeometry = new (THREE as any).BufferGeometry();
-    bowStringGeometry.setAttribute("position",new (THREE as any).BufferAttribute(bowStringPositions,3));
-    const bowString = new (THREE as any).Line(bowStringGeometry,new (THREE as any).LineBasicMaterial({color:"#e3d8b9"})); bowRig.add(bowString);
-    const nockedArrow = new THREE.Group(); const nockShaft = new THREE.Mesh(arrowShaft,arrowWood); nockShaft.rotation.x=Math.PI/2; nockedArrow.add(nockShaft);
-    const nockTip = new THREE.Mesh(arrowHead,arrowStone); nockTip.rotation.x=-Math.PI/2; nockTip.position.z=-.62; nockedArrow.add(nockTip); proceduralBow.add(nockedArrow);
-    bowRig.add(proceduralBow);
-    const nockedArrowModelHolder = new THREE.Group();
-    nockedArrowModelHolder.visible = false;
-    bowRig.add(nockedArrowModelHolder);
-    let loadedArrowTemplate: THREE.Object3D | null = null;
-    const quiverHolder = new THREE.Group();
-    quiverHolder.position.set(-.24, 1.02, .26);
-    quiverHolder.rotation.z = Math.PI / 2;
-    hunter.add(quiverHolder);
-    loadGrab3D(ASSET_URLS.bow, (visual) => {
-      visual.rotation.z = Math.PI / 2;
-      fitLongestSide(visual, 1.18);
-      visual.position.y -= 0.59;
-      bowModelHolder.add(visual);
-      bowModelHolder.visible = true;
-      proceduralBow.visible = false;
-    });
-    loadGrab3D(ASSET_URLS.arrow, (visual) => {
-      fitLongestSide(visual, 0.78);
-      visual.rotation.y = Math.PI / 2;
-      loadedArrowTemplate = visual;
-      nockedArrowModelHolder.add(visual.clone(true));
-      nockedArrowModelHolder.visible = true;
-      nockedArrow.visible = false;
-    });
-    loadGrab3D(ASSET_URLS.quiver, (visual) => {
-      fitLongestSide(visual, 0.72);
-      quiverHolder.add(visual);
-    });
-    hunter.add(bowRig);
+    const spearShaftGeometry = new THREE.CylinderGeometry(.018, .026, 1.48, 8);
+    const spearWood = new THREE.MeshStandardMaterial({ color: "#75512e", roughness: .92 });
+    const spearHeadGeometry = new THREE.ConeGeometry(.075, .28, 7);
+    const spearMetal = new THREE.MeshStandardMaterial({ color: "#b8b9ad", roughness: .86 });
+    const spearRig = new THREE.Group();
+    const heldSpear = new THREE.Group();
+    const heldShaft = new THREE.Mesh(spearShaftGeometry, spearWood);
+    heldShaft.position.y = -.08; heldShaft.castShadow = true; heldSpear.add(heldShaft);
+    const heldTip = new THREE.Mesh(spearHeadGeometry, spearMetal);
+    heldTip.position.y = .78; heldTip.castShadow = true; heldSpear.add(heldTip);
+    spearRig.add(heldSpear);
+    // Anchor the spear to the hunter's right-hand joint when the rig exposes it;
+    // use the fallback hand anchor otherwise, rather than a loose torso-side offset.
+    let rightHandBone: THREE.Object3D | null = null;
+    const fallbackRightHand = (hunterFallback.userData.locomotion as { arms: THREE.Group[] }).arms[1].children[2];
+    hunter.add(spearRig);
     let drawAmount=0, wasFiring=false, shotKick=0;
     const archerPose = { leftShoulder: new (THREE as any).Euler(-0.92, 0.12, -0.18), rightShoulder: new (THREE as any).Euler(-1.12, -0.2, 0.22) };
     const dustPool: THREE.Mesh[] = [];
@@ -900,6 +843,20 @@ export default function ImpalaHuntGame() {
     forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     camera.position.set(-forward.x * 12.5, 6.2, -forward.z * 12.5);
     camera.lookAt(forward.x * 14, 1.6, forward.z * 14);
+    const moveActorWithWorldCollision = (position: THREE.Vector3, dx: number, dz: number, radius: number, height: number) => {
+      const clearAt = (x: number, z: number) => {
+        if (Math.abs(x) > 148 || z > 12 || z < -252) return false;
+        return collisionSpheres.every((obstacle) => {
+          if (height <= obstacle.minY || 0 >= obstacle.maxY) return true;
+          const ox = (x - obstacle.x) / (obstacle.radiusX + radius);
+          const oz = (z - obstacle.z) / (obstacle.radiusZ + radius);
+          return ox * ox + oz * oz >= 1;
+        });
+      };
+      const nextX = position.x + dx, nextZ = position.z + dz;
+      if (clearAt(nextX, position.z)) position.x = nextX;
+      if (clearAt(position.x, nextZ)) position.z = nextZ;
+    };
     const render = (now: number) => {
       const dt = Math.min(.04, Math.max(.001, (now - last) / 1000)); last = now;
       const elapsed = now / 1000;
@@ -945,7 +902,18 @@ export default function ImpalaHuntGame() {
         setMessage(displayedCampTier === 1 ? "CAMP UPGRADED · Shade shelter unlocked." : displayedCampTier === 2 ? "CAMP UPGRADED · Supply cache unlocked." : "CAMP UPGRADED · Camp beacon unlocked. Master hunter status earned.");
       }
       const nearCamp = Math.hypot(hunter.position.x - camp.position.x, hunter.position.z - camp.position.z) < 6.2 && flightMotion.height < 1.2;
-      if (input.rest && nearCamp) { campRestClock += dt; if (campRestClock >= .22) { campRestClock = 0; playerHealth = Math.min(100, playerHealth + 2.5); sprintEnergy = Math.min(100, sprintEnergy + 5); setMessage("RESTING AT CAMP · Vitals and sprint energy recovering."); } } else campRestClock = 0;
+      if (nearCamp) { campRecoveryClock += dt; if (campRecoveryClock >= .5) { campRecoveryClock = 0; playerHealth = Math.min(100, playerHealth + 1.2); sprintEnergy = Math.min(100, sprintEnergy + 2.5); } } else campRecoveryClock = 0;
+      if (nearCamp && carriedAnimals.length) {
+        carriedAnimals.forEach((animal, index) => {
+          animal.userData.carried = false;
+          animal.position.set(camp.position.x + (index - (carriedAnimals.length - 1) / 2) * 1.15, .12, camp.position.z + 2.1);
+          animal.rotation.y = hunter.rotation.y;
+          animal.rotation.z = Math.PI / 2;
+        });
+        carriedAnimals.length = 0;
+        setCarriedCount(0);
+        setMessage("CAMP DROP-OFF · Carcasses unloaded at camp. Vitals recover here.");
+      }
       const steer = input.steer;
       const steerEase = 1 - Math.exp(-dt * (Math.abs(steer) > Math.abs((hunter.userData.steering as number) || 0) ? 16 : 10));
       hunter.userData.steering = damp((hunter.userData.steering as number) || 0, steer, steerEase / Math.max(dt, .001), dt);
@@ -1083,23 +1051,27 @@ export default function ImpalaHuntGame() {
       hunterMixer?.update(dt);
       drawAmount=damp(drawAmount,input.fire?1:0,input.fire?13:18,dt);
       shotKick=damp(shotKick,0,11,dt);
-      const aimingWeight = Math.max(drawAmount, aimActive ? .72 : 0);
-      bowRig.rotation.z = aimActive ? clamp(input.aimX * -.16, -.18, .18) : 0;
-      bowRig.rotation.x = -drawAmount * .075 + shotKick * .12;
-      bowRig.position.y = 1.25 + Math.sin(now * .009) * (aimingWeight > .2 ? .008 : 0);
-      nockedArrow.position.z=-.04+drawAmount*.34;
-      nockedArrowModelHolder.position.z=-.04+drawAmount*.34;
-      bowStringPositions[3]=0; bowStringPositions[4]=0; bowStringPositions[5]=drawAmount*.34;
-      (bowString.geometry.getAttribute('position') as any).needsUpdate=true;
+      const aimingWeight = drawAmount;
+      spearRig.rotation.x = .28 + drawAmount * .12 + shotKick * .16;
+      spearRig.rotation.z = -.22 - drawAmount * .08;
+      spearRig.position.y = 0;
+      hunter.updateMatrixWorld(true);
+      if (rightHandBone) {
+        const handWorld = rightHandBone.getWorldPosition(new THREE.Vector3());
+        spearRig.position.copy(hunter.worldToLocal(handWorld));
+      } else if (fallbackRightHand) {
+        const handWorld = fallbackRightHand.getWorldPosition(new THREE.Vector3());
+        spearRig.position.copy(hunter.worldToLocal(handWorld));
+      }
       // Procedural archer animation layered over the locomotion/idle clips:
       // raise, draw, hold, release recoil, then smoothly return to ready.
       if (loadStatus.hunter !== "loaded") {
         const aim = aimingWeight;
-        locomotion.arms[0].rotation.x = damp(locomotion.arms[0].rotation.x, -1.02 * aim, 15, dt);
-        locomotion.arms[1].rotation.x = damp(locomotion.arms[1].rotation.x, -1.18 * aim + shotKick * .3, 15, dt);
-        locomotion.arms[0].rotation.z = damp(locomotion.arms[0].rotation.z, -.22 * aim, 12, dt);
-        locomotion.arms[1].rotation.z = damp(locomotion.arms[1].rotation.z, .2 * aim, 12, dt);
-        locomotion.torso.rotation.x = damp(locomotion.torso.rotation.x, -.09 * aim + shotKick * .08, 10, dt);
+        locomotion.arms[0].rotation.x = damp(locomotion.arms[0].rotation.x, -.52 * aim, 15, dt);
+        locomotion.arms[1].rotation.x = damp(locomotion.arms[1].rotation.x, -.72 * aim + shotKick * .3, 15, dt);
+        locomotion.arms[0].rotation.z = damp(locomotion.arms[0].rotation.z, -.12 * aim, 12, dt);
+        locomotion.arms[1].rotation.z = damp(locomotion.arms[1].rotation.z, .12 * aim, 12, dt);
+        locomotion.torso.rotation.x = damp(locomotion.torso.rotation.x, -.04 * aim + shotKick * .08, 10, dt);
       } else if (archerBones.length) {
         archerBones.forEach(({ bone, rest, side, forearm }) => {
           const pose = side === "left" ? archerPose.leftShoulder : archerPose.rightShoulder;
@@ -1111,10 +1083,10 @@ export default function ImpalaHuntGame() {
       hunter.rotation.z = clamp(-smoothedSteer * .035, -.045, .045);
       if (boosting) sprintEnergy = Math.max(0, sprintEnergy - dt * 25);
       else sprintEnergy = Math.min(100, sprintEnergy + dt * 11);
-      if(!input.fire&&wasFiring&&now-lastShot>180){lastShot=now;shotKick=.85;const arrow=new THREE.Group();if(loadedArrowTemplate){arrow.add(loadedArrowTemplate.clone(true));}else{const shaft=new THREE.Mesh(arrowShaft,arrowWood);shaft.rotation.x=Math.PI/2;arrow.add(shaft);const tip=new THREE.Mesh(arrowHead,arrowStone);tip.rotation.x=-Math.PI/2;tip.position.z=-.62;arrow.add(tip);}const horizontal=aimDirection.clone().setY(0).normalize();const pitch=0;const shotDirection=horizontal.clone().multiplyScalar(Math.cos(pitch)).add(new THREE.Vector3(0,Math.sin(pitch),0)).normalize();bowRig.getWorldPosition(bowWorldOrigin);const origin=bowWorldOrigin.clone().addScaledVector(horizontal,.08);arrow.position.copy(origin);arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),shotDirection);scene.add(arrow);arrows.push({mesh:arrow,velocity:shotDirection.multiplyScalar(38).add(new THREE.Vector3(vx*.35,0,vz*.35)),age:0});} wasFiring=input.fire;
+      if(!input.fire&&wasFiring&&now-lastShot>180){lastShot=now;shotKick=.85;const spear=new THREE.Group();const shaft=new THREE.Mesh(spearShaftGeometry,spearWood);shaft.position.y=.08;spear.add(shaft);const tip=new THREE.Mesh(spearHeadGeometry,spearMetal);tip.position.y=.86;spear.add(tip);const horizontal=aimDirection.clone().setY(0).normalize();const shotDirection=horizontal.clone().add(new THREE.Vector3(0,.06,0)).normalize();spearRig.getWorldPosition(bowWorldOrigin);const origin=bowWorldOrigin.clone().addScaledVector(horizontal,.18);spear.position.copy(origin);spear.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),shotDirection);scene.add(spear);arrows.push({mesh:spear,velocity:shotDirection.multiplyScalar(24).add(new THREE.Vector3(vx*.35,0,vz*.35)),age:0});} wasFiring=input.fire;
       for (let i = arrows.length - 1; i >= 0; i--) {
         const arrow = arrows[i]; arrow.age += dt; arrow.velocity.y -= 8.5 * dt; arrow.mesh.position.addScaledVector(arrow.velocity, dt);
-        arrow.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), arrow.velocity.clone().normalize());
+        arrow.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), arrow.velocity.clone().normalize());
         // Sweep the projectile segment against a body-sized impala hit sphere.
         // Segment testing prevents fast arrows tunnelling through the animal.
         const arrowPrevious = arrow.mesh.position.clone().sub(arrow.velocity.clone().multiplyScalar(dt));
@@ -1190,7 +1162,7 @@ export default function ImpalaHuntGame() {
       const porcupineThreatened = porcupineDistance < 5.5 && flightMotion.height < 1.2;
       if (porcupineThreatened) {
         const retreat = porcupine.position.clone().sub(hunter.position).setY(0).normalize();
-        porcupine.position.addScaledVector(retreat, dt * 2.2);
+        moveActorWithWorldCollision(porcupine.position, retreat.x * dt * 2.2, retreat.z * dt * 2.2, .62, 1.5);
         porcupine.rotation.y = Math.atan2(-retreat.x, -retreat.z);
       }
       const desiredPorcupineAction = porcupineThreatened
@@ -1212,10 +1184,11 @@ export default function ImpalaHuntGame() {
         const direction = lionToHunter.normalize();
         lion.rotation.y = Math.atan2(-direction.x, -direction.z);
         if (lionMode === "stalk") {
-          lion.position.addScaledVector(direction, dt * 1.35);
+          moveActorWithWorldCollision(lion.position, direction.x * dt * 1.35, direction.z * dt * 1.35, .95, 2.25);
           desiredLionAction = lionActions.walk ? "walk" : "idle";
         } else if (lionMode === "chase") {
-          lion.position.addScaledVector(direction, dt * (lionDistance < 8 ? 4.2 : 3.0));
+          const lionSpeed = dt * (lionDistance < 8 ? 4.2 : 3.0);
+          moveActorWithWorldCollision(lion.position, direction.x * lionSpeed, direction.z * lionSpeed, .95, 2.25);
           desiredLionAction = lionActions.run ? "run" : lionActions.walk ? "walk" : "idle";
         } else if (lionAttackCooldown <= 0) {
           playerHealth = Math.max(0, playerHealth - 14);
@@ -1228,7 +1201,7 @@ export default function ImpalaHuntGame() {
             carriedAnimals.length = 0; setCarriedCount(0);
             hunter.position.set(camp.position.x, 0, camp.position.z);
             vx = 0; vz = 0; throttle = 0; moveYaw = 0; yaw = 0;
-            inputRef.current = { steer: 0, throttle: 0, sprint: false, fire: false, lift: 0, aimX: 0, aimY: 0, rest: false };
+            inputRef.current = { steer: 0, throttle: 0, sprint: false, fire: false, lift: 0, aimX: 0, aimY: 0,  };
             flightMotion = { height: 0, verticalVelocity: 0, state: "grounded" };
             lion.position.set(-25, 0, -86); lionAttackCooldown = 2.5;
             setDeaths((count) => count + 1);
@@ -1284,6 +1257,12 @@ export default function ImpalaHuntGame() {
       herd.forEach((animal, i) => {
         const data = animal.userData;
         if (data.hunted) {
+          if (data.fallComplete === true && !data.carried && carriedAnimals.length < 3 && animal.position.distanceTo(hunter.position) < 2.35 && flightMotion.height < 1.2) {
+            data.carried = true;
+            carriedAnimals.push(animal);
+            setCarriedCount(carriedAnimals.length);
+            setMessage(`CARCASS COLLECTED · ${carriedAnimals.length}/3 · Return to camp to unload.`);
+          }
           if (data.carried) {
             const carryIndex = carriedAnimals.indexOf(animal);
             if (carryIndex >= 0) {
@@ -1349,7 +1328,7 @@ export default function ImpalaHuntGame() {
               data.state = "drink"; data.stateTimer = 4.5 + (i % 4) * 1.25;
               animal.rotation.y = Math.atan2(-Math.cos(data.waterTargetAngle as number), Math.sin(data.waterTargetAngle as number));
             } else {
-              toWater.normalize(); animal.position.addScaledVector(toWater, dt * speedBySpecies[species] * .32);
+              toWater.normalize(); moveActorWithWorldCollision(animal.position, toWater.x * dt * speedBySpecies[species] * .32, toWater.z * dt * speedBySpecies[species] * .32, species === "elephant" ? .78 : .48, species === "elephant" ? 2.55 : 1.72);
               animal.rotation.y = damp(animal.rotation.y, Math.atan2(-toWater.x, -toWater.z), 4, dt);
             }
           }
@@ -1390,7 +1369,7 @@ export default function ImpalaHuntGame() {
           data.stateTimer -= dt;
           const direction = new THREE.Vector3(data.fleeX, 0, data.fleeZ);
           const speed = speedBySpecies[species] * (species === "elephant" ? 1 : 1 + Math.sin(now * .012 + data.phase) * .08);
-          animal.position.addScaledVector(direction, speed * dt);
+          moveActorWithWorldCollision(animal.position, direction.x * speed * dt, direction.z * speed * dt, species === "elephant" ? .78 : .48, species === "elephant" ? 2.55 : 1.72);
           animal.rotation.y = damp(animal.rotation.y, Math.atan2(-direction.x, -direction.z), 8, dt);
           if (data.stateTimer <= 0 && distance > detectionBySpecies[species] + 18) {
             data.state = "recover";
@@ -1404,7 +1383,7 @@ export default function ImpalaHuntGame() {
           const toHome = home.sub(animal.position).setY(0);
           if (toHome.length() > 1.2) {
             toHome.normalize();
-            animal.position.addScaledVector(toHome, dt * speedBySpecies[species] * .38);
+            moveActorWithWorldCollision(animal.position, toHome.x * dt * speedBySpecies[species] * .38, toHome.z * dt * speedBySpecies[species] * .38, species === "elephant" ? .78 : .48, species === "elephant" ? 2.55 : 1.72);
             animal.rotation.y = damp(animal.rotation.y, Math.atan2(-toHome.x, -toHome.z), 3, dt);
           }
           if (data.stateTimer <= 0 || animal.position.distanceTo(new THREE.Vector3(data.homeX, 0, data.homeZ)) < 1.5) {
@@ -1421,8 +1400,7 @@ export default function ImpalaHuntGame() {
           if (data.state === "graze" && i % 3 === 0) {
             const wanderX = Math.sin(now * .00017 + data.phase) * .18;
             const wanderZ = Math.cos(now * .00015 + data.phase) * .14;
-            animal.position.x += wanderX * dt;
-            animal.position.z += wanderZ * dt;
+            moveActorWithWorldCollision(animal.position, wanderX * dt, wanderZ * dt, species === "elephant" ? .78 : .48, species === "elephant" ? 2.55 : 1.72);
           }
         }
 
@@ -1540,14 +1518,14 @@ export default function ImpalaHuntGame() {
       .impala-start button{width:100%;min-height:54px;margin-top:14px;border:0;border-radius:8px;background:#c5ed7a;color:#17251b;font-weight:950;letter-spacing:.08em}
       @media(max-width:600px){.impala-message{top:48px;font-size:9px;max-width:calc(100% - 20px)}.impala-top{padding:9px 12px}.impala-stick{width:76px;height:76px;flex-basis:76px}.impala-controls{left:8px;right:8px;gap:5px}.impala-actions{flex:0 1 126px;width:126px;max-width:126px;gap:5px}.impala-actions button{min-height:34px;padding:6px 5px;font-size:8px}.impala-actions button{font-size:8px;min-height:36px;padding:6px 4px}.impala-hud{inset:9px 9px auto}.impala-hud span{font-size:9px;padding:7px 8px}}
     `}</style>
-    <header className="impala-top"><div className="impala-brand">KHOI KHOI <span>IMPALA HUNT · BOTSWANA BUSHVELD</span></div><div className="impala-stats">FIELD HUNT · THIRD-PERSON<br/>BOW · ARROW · SPRINT</div></header>
+    <header className="impala-top"><div className="impala-brand">KHOI KHOI <span>IMPALA HUNT · BOTSWANA BUSHVELD</span></div><div className="impala-stats">FIELD HUNT · THIRD-PERSON<br/>SPEAR · SPRINT</div></header>
     <section className="impala-stage" aria-label="Three-dimensional Botswana bushveld environment">
       <div ref={mountRef} style={{ position: "absolute", inset: 0 }} />
       {started && <><div className="impala-hud"><span>MOVE / SPRINT · {speed} KM/H</span><span>{flightStatus} · VITALS {health}% · CAMP T{campTier} · HUNT {hunts} · DOWN {deaths}</span><button type="button" className={trackingMode ? "active" : ""} aria-pressed={trackingMode} onClick={() => { const next = !trackingMode; trackingModeRef.current = next; setTrackingMode(next); setMessage(next ? "TRACKING ACTIVE · Follow the hoofprints to find wildlife." : "TRACKING OFF · Explore and observe the bushveld."); setTrackingHint(next ? "FOLLOW THE PRINTS · LOOK FOR FRESHER TRACKS" : "TRACKS HIDDEN · SCAN THE BUSHVELD"); }}>TRACKS {trackingMode ? "ON" : "OFF"}</button></div><div className="impala-message" aria-live="polite">{message}</div>{trackingMode && <div className="impala-track-hint">{trackingHint}</div>}<div className="impala-controls">
         <div className="impala-stick" style={{ ["--sx" as string]: `${stick.x * 40}px`, ["--sy" as string]: `${stick.y * 40}px` } as React.CSSProperties} onPointerDown={beginStick} onPointerMove={updateStick} onPointerUp={endStick} onPointerCancel={endStick} aria-label="Movement joystick"><div className="impala-stick-label">MOVE / TURN</div></div>
-        <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.rest = true; }} onPointerUp={() => { inputRef.current.rest = false; }} onPointerCancel={() => { inputRef.current.rest = false; }} onPointerLeave={() => { inputRef.current.rest = false; }}>HOLD TO REST · CAMP</button><button type="button" onClick={() => carryActionsRef.current.pickup()} disabled={carriedCount >= 3}>CARRY ANIMAL · {carriedCount}/3</button>{carriedCount > 0 && <button type="button" onClick={() => carryActionsRef.current.drop()}>DROP CARRIED · {carriedCount}</button>}<button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onPointerDown={() => { inputRef.current.fire = true; }} onPointerUp={() => { inputRef.current.fire = false; }} onPointerCancel={() => { inputRef.current.fire = false; }} onPointerLeave={() => { inputRef.current.fire = false; }}>HOLD TO DRAW · RELEASE TO FIRE</button><div className="impala-flight" aria-label="Flight controls"><button type="button" onPointerDown={() => { inputRef.current.lift = 1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↑ ASCEND</button><button type="button" onPointerDown={() => { inputRef.current.lift = -1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↓ DESCEND</button></div></div>
+        <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onPointerDown={() => { inputRef.current.fire = true; }} onPointerUp={() => { inputRef.current.fire = false; }} onPointerCancel={() => { inputRef.current.fire = false; }} onPointerLeave={() => { inputRef.current.fire = false; }}>HOLD SPEAR · RELEASE TO THROW</button><div className="impala-flight" aria-label="Flight controls"><button type="button" onPointerDown={() => { inputRef.current.lift = 1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↑ ASCEND</button><button type="button" onPointerDown={() => { inputRef.current.lift = -1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↓ DESCEND</button></div></div>
       </div></>}
-      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">THE RANGE IS OPEN</div><h1>IMPALA HUNT</h1><p>Explore a Botswana-inspired bushveld in a third-person field view. The movement system is adapted from GGL Space: steer, accelerate, ease off, and sprint when needed.</p><p style={{fontSize:10,opacity:.78}}>3D hunter: Grab3D Character Mixer · CC0 1.0. Impala model: Mint · CC0 1.0.</p><button type="button" onClick={() => { setStarted(true); setMessage("Left stick: move and turn. Your bow follows your direction of travel. Hold the bow button to draw; release to fire. Hold Shift to sprint. W/A/S/D or arrows move; F fires."); }}>ENTER TO START</button></div></div>}
+      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">THE RANGE IS OPEN</div><h1>IMPALA HUNT</h1><p>Explore a Botswana-inspired bushveld in a third-person field view. The movement system is adapted from GGL Space: steer, accelerate, ease off, and sprint when needed.</p><p style={{fontSize:10,opacity:.78}}>3D hunter: Grab3D Character Mixer · CC0 1.0. Impala model: Mint · CC0 1.0.</p><button type="button" onClick={() => { setStarted(true); setMessage("Left stick: move and turn. Hold the spear button; release to throw. Hold sprint to run, and ascend or descend with the flight controls."); }}>ENTER TO START</button></div></div>}
     </section>
   </main>;
 }
