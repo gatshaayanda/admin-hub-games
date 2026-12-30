@@ -1043,31 +1043,33 @@ export default function ImpalaHuntGame() {
         setMessage("CAMP DROP-OFF · Carcasses unloaded at camp. Vitals recover here.");
       }
       const steer = input.steer;
-      const steerEase = 1 - Math.exp(-dt * (Math.abs(steer) > Math.abs((hunter.userData.steering as number) || 0) ? 16 : 10));
-      hunter.userData.steering = damp((hunter.userData.steering as number) || 0, steer, steerEase / Math.max(dt, .001), dt);
-      const smoothedSteer = hunter.userData.steering as number;
-      moveYaw += -smoothedSteer * 2.45 * dt;
+      const previousSteer = (hunter.userData.steering as number) || 0;
+      const steerRate = Math.abs(steer) > Math.abs(previousSteer) ? 16 : 10;
+      const smoothedSteer = damp(previousSteer, steer, steerRate, dt);
+      hunter.userData.steering = smoothedSteer;
+      // Steering changes one authoritative world heading. Do not let collision-
+      // altered X/Z velocity become a second, competing source of facing.
+      moveYaw += -smoothedSteer * 2.35 * dt;
       yaw = moveYaw;
       throttle = damp(throttle, input.throttle, input.throttle !== 0 ? 9 : 7, dt);
       const boosting = input.sprint && sprintEnergy > 0 && throttle > .05;
-      movementForward.set(-Math.sin(moveYaw),0,-Math.cos(moveYaw));
-      forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-      const aimActive = false;
-      yaw = moveYaw;
+      movementForward.set(-Math.sin(moveYaw), 0, -Math.cos(moveYaw));
       forward.copy(movementForward);
       aimDirection.copy(forward);
       const inShallows = flightMotion.height < 1.2 && Math.hypot(hunter.position.x - waterhole.x, hunter.position.z - waterhole.z) < waterhole.radius + 2.4;
       const maxSpeed = (boosting ? 8.2 : 5.1) * (inShallows ? .88 : 1);
       const targetSpeed = throttle * maxSpeed;
-      const targetVx = movementForward.x * targetSpeed;
-      const targetVz = movementForward.z * targetSpeed;
-      const velocityEase = 1 - Math.exp(-dt * 11);
-      vx += (targetVx - vx) * velocityEase;
-      vz += (targetVz - vz) * velocityEase;
+      // Keep velocity on the current steering axis. World-space X/Z easing
+      // retained sideways momentum through turns and made the camera chase a
+      // different direction from the one the stick was requesting.
+      const speedAlongHeading = vx * movementForward.x + vz * movementForward.z;
+      let forwardSpeed = damp(speedAlongHeading, targetSpeed, input.throttle !== 0 ? 11 : 7, dt);
       if (Math.abs(throttle) < .05) {
-        vx *= Math.exp(-dt * 7.5); vz *= Math.exp(-dt * 7.5);
-        if (Math.hypot(vx, vz) < .035) { vx = 0; vz = 0; }
+        forwardSpeed *= Math.exp(-dt * 7.5);
+        if (Math.abs(forwardSpeed) < .035) forwardSpeed = 0;
       }
+      vx = movementForward.x * forwardSpeed;
+      vz = movementForward.z * forwardSpeed;
       // Resolve horizontal movement against height-aware tree, rock and terrain colliders.
       // Axis-separated sliding keeps movement responsive instead of snagging on props.
       const clearAt = (x: number, z: number) => {
@@ -1122,18 +1124,12 @@ export default function ImpalaHuntGame() {
       hunter.rotation.x = flightState === "takeoff" || flightState === "ascending" ? -0.13
         : flightState === "descending" ? 0.12 : flightState === "landing" ? 0.2 : 0;
       const actualSpeed = Math.hypot(vx, vz);
-      // Face the direction the hunter is actually travelling, not a stale input
-      // heading. This keeps the visible character aligned during turns and while
-      // momentum settles after the stick changes direction.
-      if (actualSpeed > 0.25) {
-        const travelYaw = Math.atan2(-vx, -vz);
-        const yawDelta = Math.atan2(Math.sin(travelYaw - hunter.rotation.y), Math.cos(travelYaw - hunter.rotation.y));
-        hunter.rotation.y += yawDelta * (1 - Math.exp(-dt * 12));
-        yaw = hunter.rotation.y;
-        forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-      } else {
-        hunter.rotation.y = yaw;
-      }
+      // Character, aim and chase camera all share the joystick heading.
+      // Collision response may reduce speed, but must never rotate the view.
+      const facingDelta = Math.atan2(Math.sin(moveYaw - hunter.rotation.y), Math.cos(moveYaw - hunter.rotation.y));
+      hunter.rotation.y += facingDelta * (1 - Math.exp(-dt * 14));
+      yaw = moveYaw;
+      forward.set(-Math.sin(moveYaw), 0, -Math.cos(moveYaw));
       const moving = actualSpeed > .12;
       const sprinting = boosting && moving;
       const locomotion = hunterFallback.userData.locomotion as { arms: THREE.Group[]; legs: THREE.Group[]; torso: THREE.Mesh };
