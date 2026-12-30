@@ -598,13 +598,20 @@ export default function ImpalaHuntGame() {
           herdId: plan.species,
           homeX: x,
           homeZ: z,
+          herdOriginX: plan.center[0],
+          herdOriginZ: plan.center[1],
           state: "graze",
-          stateTimer: 1.5 + index * .73 + herdIndex * .41,
+          stateTimer: 2.5 + random() * 5.5 + index * .31,
           phase: index * 1.7 + herdIndex,
           alertDelay: index * .22 + (herdIndex % 2) * .3,
+          awareness: .78 + random() * .48,
+          temperament: .72 + random() * .62,
+          socialDistance: (plan.species === "elephant" ? 3.8 : plan.species === "rhino" ? 3.1 : 2.35) + random() * 1.1,
+          hungerNeed: .18 + random() * .34,
+          thirstNeed: .32 + random() * .34,
           fleeX: 0,
           fleeZ: 0,
-          waterNeed: .42 + random() * .34,
+          waterNeed: .32 + random() * .34,
           waterTargetAngle: angle + (random() - .5) * .7,
         };
         herd.push(animal);
@@ -1745,6 +1752,15 @@ export default function ImpalaHuntGame() {
       const shotNoise = now - lastShot < 900;
       const movingNoise = actualSpeed > 5.6;
       alarmedHerds.clear();
+      const herdCentres = new Map<string, { x: number; z: number; count: number }>();
+      herd.forEach((member) => {
+        if (member.userData.hunted) return;
+        const key = member.userData.herdId as string;
+        const centre = herdCentres.get(key) || { x: 0, z: 0, count: 0 };
+        centre.x += member.position.x; centre.z += member.position.z; centre.count += 1;
+        herdCentres.set(key, centre);
+      });
+      herdCentres.forEach((centre) => { if (centre.count) { centre.x /= centre.count; centre.z /= centre.count; } });
       for (let herdIndex = 0; herdIndex < herd.length; herdIndex++) {
         const herdAnimal = herd[herdIndex];
         if (herdAnimal.userData.state === "alarm" || herdAnimal.userData.state === "flee") alarmedHerds.add(herdAnimal.userData.herdId as string);
@@ -1799,12 +1815,29 @@ export default function ImpalaHuntGame() {
         const speedBySpecies: Record<HerdSpecies, number> = { impala: 9.2, zebra: 8.2, wildebeest: 7.1, kudu: 7.8, elephant: 4.1, rhino: 5.2, giraffe: 6.3 };
         const detectionBySpecies: Record<HerdSpecies, number> = { impala: 28, zebra: 31, wildebeest: 26, kudu: 24, elephant: 34, rhino: 30, giraffe: 31 };
         const distance = animal.position.distanceTo(hunter.position);
-        data.waterNeed = Math.min(1, (data.waterNeed as number) + dt * .008);
+        const thirst = typeof data.thirstNeed === "number" ? data.thirstNeed as number : data.waterNeed as number;
+        data.thirstNeed = Math.min(1, thirst + dt * (.0055 + (data.awareness as number) * .001));
+        data.waterNeed = data.thirstNeed;
+        data.hungerNeed = Math.min(1, (data.hungerNeed as number) + dt * (.0022 + (data.temperament as number) * .0008));
         const herdAlarm = alarmedHerds.has(data.herdId);
-        const noiseRadius = detectionBySpecies[species] + (movingNoise ? 12 : 0);
-        const lionThreat = lionLoaded && animal.position.distanceTo(lion.position) < 12.5;
-        const detected = (distance < noiseRadius && (distance < detectionBySpecies[species] || movingNoise || shotNoise)) || lionThreat;
-        if ((data.state === "graze" || data.state === "rest") && data.waterNeed > .76 && !detected && !herdAlarm) {
+        const noiseRadius = detectionBySpecies[species] * (data.awareness as number) + (movingNoise ? 12 : 0);
+        const lionDistance = lionLoaded ? animal.position.distanceTo(lion.position) : Infinity;
+        const lionThreat = lionLoaded && lionDistance < 12.5 * (data.awareness as number);
+        const detected = (distance < noiseRadius && (distance < detectionBySpecies[species] * (data.awareness as number) || movingNoise || shotNoise)) || lionThreat;
+        const herdCentre = herdCentres.get(data.herdId as string) || { x: data.herdOriginX as number, z: data.herdOriginZ as number, count: 1 };
+        let separationX = 0, separationZ = 0;
+        herd.forEach((other) => {
+          if (other === animal || other.userData.hunted || other.userData.herdId !== data.herdId) return;
+          const dx = animal.position.x - other.position.x, dz = animal.position.z - other.position.z;
+          const d2 = dx * dx + dz * dz;
+          const minGap = data.socialDistance as number;
+          if (d2 > .001 && d2 < minGap * minGap) {
+            const strength = (minGap - Math.sqrt(d2)) / minGap;
+            separationX += dx / Math.sqrt(d2) * strength;
+            separationZ += dz / Math.sqrt(d2) * strength;
+          }
+        });
+        if ((data.state === "graze" || data.state === "rest") && data.thirstNeed > .76 && !detected && !herdAlarm) {
           data.state = "waterApproach";
           data.stateTimer = 0;
         } else if ((data.state === "graze" || data.state === "rest") && (detected || herdAlarm)) {
@@ -1832,7 +1865,8 @@ export default function ImpalaHuntGame() {
           else {
             data.stateTimer -= dt;
             if (data.stateTimer <= 0) {
-              data.waterNeed = .08; data.state = "graze"; data.stateTimer = 5 + (i % 4) * 1.1;
+              data.thirstNeed = .08; data.waterNeed = .08; data.hungerNeed = Math.max(.12, (data.hungerNeed as number) - .08);
+              data.state = "graze"; data.stateTimer = 4.5 + random() * 5.5;
               data.waterTargetAngle = (data.waterTargetAngle as number) + Math.PI * (.72 + random() * .55);
             }
           }
@@ -1855,8 +1889,10 @@ export default function ImpalaHuntGame() {
             if (away.lengthSq() < .01) away.set(Math.cos(data.phase), 0, Math.sin(data.phase));
             away.normalize();
             // A slight herd-centre bias keeps the group moving together without stacking.
-            const cohesion = new THREE.Vector3(data.homeX - animal.position.x, 0, data.homeZ - animal.position.z).normalize();
-            away.addScaledVector(cohesion, .18).normalize();
+            const cohesion = new THREE.Vector3(herdCentre.x - animal.position.x, 0, herdCentre.z - animal.position.z);
+            if (cohesion.lengthSq() > .01) away.addScaledVector(cohesion.normalize(), .22);
+            if (separationX || separationZ) away.add(new THREE.Vector3(separationX, 0, separationZ).normalize().multiplyScalar(.16));
+            away.normalize();
             data.fleeX = away.x;
             data.fleeZ = away.z;
           }
@@ -1874,28 +1910,40 @@ export default function ImpalaHuntGame() {
           }
         } else if (data.state === "recover") {
           data.stateTimer -= dt;
-          const toHomeX = (data.homeX as number) - animal.position.x;
-          const toHomeZ = (data.homeZ as number) - animal.position.z;
+          const slotX = (data.homeX as number) - (data.herdOriginX as number);
+          const slotZ = (data.homeZ as number) - (data.herdOriginZ as number);
+          const targetX = herdCentre.x + slotX * .42;
+          const targetZ = herdCentre.z + slotZ * .42;
+          const toHomeX = targetX - animal.position.x;
+          const toHomeZ = targetZ - animal.position.z;
           const homeDistance = Math.hypot(toHomeX, toHomeZ);
           if (homeDistance > 1.2) {
-            const directionX = toHomeX / homeDistance, directionZ = toHomeZ / homeDistance;
-            moveActorWithWorldCollision(animal.position, directionX * dt * speedBySpecies[species] * .38, directionZ * dt * speedBySpecies[species] * .38, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 4.2 : species === "rhino" ? 1.95 : 1.72);
+            const directionX = toHomeX / homeDistance + separationX * .22, directionZ = toHomeZ / homeDistance + separationZ * .22;
+            const directionLength = Math.hypot(directionX, directionZ) || 1;
+            moveActorWithWorldCollision(animal.position, directionX / directionLength * dt * speedBySpecies[species] * .38, directionZ / directionLength * dt * speedBySpecies[species] * .38, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 4.2 : species === "rhino" ? 1.95 : 1.72);
             animal.rotation.y = damp(animal.rotation.y, Math.atan2(-directionX, -directionZ), 3, dt);
           }
-          if (data.stateTimer <= 0 || Math.hypot(toHomeX, toHomeZ) < 1.5) {
+          if (data.stateTimer <= 0 || homeDistance < 1.5) {
             data.state = "graze";
-            data.stateTimer = 4 + (i % 5) * 1.1;
+            data.stateTimer = 4 + random() * 6;
           }
         } else {
           data.stateTimer -= dt;
           if (data.stateTimer <= 0) {
-            data.state = data.state === "graze" ? "rest" : "graze";
-            data.stateTimer = data.state === "rest" ? 2.2 + (i % 3) * .8 : 5 + (i % 4) * 1.2;
+            if (data.state === "graze") {
+              data.hungerNeed = Math.max(.08, (data.hungerNeed as number) - .34);
+              data.state = "rest";
+              data.stateTimer = 2 + random() * 3.5;
+            } else {
+              data.state = (data.hungerNeed as number) > .42 ? "graze" : "rest";
+              data.stateTimer = data.state === "graze" ? 5 + random() * 6 : 2 + random() * 3;
+            }
           }
-          // Quiet, small local wandering makes each animal feel independently alive.
-          if (data.state === "graze" && i % 3 === 0) {
-            const wanderX = Math.sin(now * .00017 + data.phase) * .18;
-            const wanderZ = Math.cos(now * .00015 + data.phase) * .14;
+          // Each animal forages around its own patch while maintaining space and
+          // a loose relationship with its herd rather than standing shoulder-to-shoulder.
+          if (data.state === "graze") {
+            const wanderX = Math.sin(now * (.00012 + (data.temperament as number) * .00004) + data.phase) * .24 + separationX * .12;
+            const wanderZ = Math.cos(now * (.00011 + (data.awareness as number) * .00003) + data.phase) * .2 + separationZ * .12;
             moveActorWithWorldCollision(animal.position, wanderX * dt, wanderZ * dt, species === "elephant" ? .78 : .48, species === "elephant" ? 2.55 : 1.72);
           }
         }
