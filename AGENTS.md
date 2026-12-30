@@ -6320,11 +6320,14 @@ The spear throw is the immediate implementation checkpoint. The following work i
 - Elephant: improve mass, shoulder/back/head silhouette, feet and ear proportions; articulate legs; add a multi-segment flexible trunk with restrained sway/feeding motion and independent ear flaps. Ensure foot contact and weighty gait; never let a static model slide.
 - Keep geometry/material counts bounded for mobile and preserve Botswana species identity.
 
-### Next 5 — Individual wildlife behaviour and flowing herd states
-- Give each animal deterministic personality/timing offsets, awareness radius, preferred spacing, stamina, hunger/thirst and state timers while retaining shared species rules.
-- Make grazing, drinking, resting, attention, alert, alarm, flee, regroup, recover and downed/carcass states transition coherently. Downed/carried animals must never resume AI.
-- Use local neighbour queries and staggered/throttled updates; avoid expensive full-herd scans every frame.
-- Add species-appropriate movement and group cohesion without synchronised turns or abrupt teleporting.
+### Wildlife behaviour checkpoint — implemented; owner gameplay QA pending
+- Each animal now has independently seeded awareness, temperament, preferred social spacing, hunger/thirst needs and state timing while retaining shared species movement rules.
+- Hunger rises gradually and grazing reduces it; thirst rises at an individual rate, prompts travel to the existing waterhole and is reduced by drinking.
+- Animals transition through grazing, resting, water approach, drinking, alert, alarm, flee and recovery. Alert reactions are staggered; lion proximity and player/noise detection influence awareness.
+- Fleeing responds to the nearer threat (lion or hunter), maintains loose herd cohesion and separation, and recovery regroups animals around their moving herd centre while retaining their individual home-slot offsets.
+- A per-frame spatial cell index limits social-spacing checks to nearby herd-mates rather than scanning the full population for every animal.
+- Downed/carried animals remain outside the living wildlife state machine.
+- Automated build/CI is supporting evidence only. Owner must still verify the behaviour visually in gameplay, including drinking, threat response, regrouping and mobile performance.
 
 ### Next 6 — Bounded population and natural repopulation
 - Define a hard per-species population cap and target population range for each habitat/region. Count living, downed and carried individuals correctly so carcasses do not permit over-spawning.
@@ -6346,4 +6349,4 @@ The spear throw is the immediate implementation checkpoint. The following work i
 - Verify the complete hunt loop, predator/prey loop, population recovery, flight escape, terrain/water collision, offline loading and installed PWA behaviour on desktop and phone.
 - Report automated tests/build, deployment status and actual device gameplay QA separately. Never infer device performance from a successful build.
 
-**Roadmap status:** Next 1 is this code checkpoint. Next 2–8 are documented future work, not completed features. Owner gameplay acceptance remains required at each gate.
+**Roadmap status:** The spear presentation checkpoint and individual wildlife behaviour implementation are on `main`; owner gameplay acceptance remains pending. Mixamo/flight presentation, wildlife model upgrades, bounded population/repopulation, lion predator ecosystem and full performance/gameplay verification remain future work.
