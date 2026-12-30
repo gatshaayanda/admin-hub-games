@@ -654,10 +654,10 @@ export default function ImpalaHuntGame() {
         const mesh = object as THREE.Mesh;
         if (!mesh.isMesh) return;
         mesh.castShadow = mesh.receiveShadow = !isTouchDevice;
-        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        materials.forEach((material) => Object.values(material).forEach((value) => {
-          if (value && typeof value === "object" && "isTexture" in value && (value as THREE.Texture).isTexture) {
-            (value as THREE.Texture).anisotropy = Math.min(2, renderer.capabilities.getMaxAnisotropy());
+        const materials: any[] = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        materials.forEach((material: any) => Object.values(material).forEach((value: any) => {
+          if (value && typeof value === "object" && value.isTexture === true) {
+            value.anisotropy = Math.min(2, renderer.capabilities.getMaxAnisotropy());
           }
         }));
       });
@@ -695,11 +695,11 @@ export default function ImpalaHuntGame() {
     const addInstancedModelGrid = (source: THREE.Object3D, placements: StaticModelPlacement[], target: THREE.Group | THREE.Scene = scene) => {
       source.updateMatrixWorld(true);
       const transform = new THREE.Object3D();
-      const combined = new THREE.Matrix4();
+      const combined = new (THREE as any).Matrix4();
       source.traverse((object: THREE.Object3D) => {
         const mesh = object as THREE.Mesh;
         if (!mesh.isMesh) return;
-        const instances = new THREE.InstancedMesh(mesh.geometry, mesh.material, placements.length);
+        const instances = new (THREE as any).InstancedMesh(mesh.geometry, mesh.material, placements.length);
         placements.forEach((placement, index) => {
           transform.position.set(placement.x, placement.y, placement.z);
           transform.rotation.set(0, placement.rotationY || 0, 0);
