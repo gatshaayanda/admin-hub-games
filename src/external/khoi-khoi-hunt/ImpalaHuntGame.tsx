@@ -354,14 +354,12 @@ export default function ImpalaHuntGame() {
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: !isTouchDevice, alpha: false, powerPreference: "high-performance" });
-      // Bound the GPU pixel workload on high-density mobile displays.
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.35 : 1.75));
     } catch {
       host.dataset.webgl = "unavailable";
       return;
     }
-    // Avoid multiplying mobile GPU fill-rate by the device's full 2.8–3x DPR.
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.1 : 1.35));
+    // Lower the raster workload on handhelds and keep a modest cap on desktop.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.0 : 1.25));
     renderer.setSize(host.clientWidth || 900, host.clientHeight || 560);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2446,374 +2444,379 @@ export default function ImpalaHuntGame() {
         savedWildlifeAt = 0; carcassPopulationChanged = true;
       }
       if (carcassPopulationChanged) persistWildlifePopulation();
-      // Wildlife state machine: graze/rest -> alert -> alarm/flee -> regroup.
-      // Reactions are staggered by animal, while alarmed herd-mates cascade into flight.
-      const shotNoise = now - lastShot < 900;
-      const movingNoise = actualSpeed > 5.6;
-      alarmedHerds.clear();
-      const herdCentres = new Map<string, { x: number; z: number; count: number }>();
-      herd.forEach((member) => {
-        if (member.userData.hunted) return;
-        const key = member.userData.herdId as string;
-        const centre = herdCentres.get(key) || { x: 0, z: 0, count: 0 };
-        centre.x += member.position.x; centre.z += member.position.z; centre.count += 1;
-        herdCentres.set(key, centre);
-      });
-      herdCentres.forEach((centre) => { if (centre.count) { centre.x /= centre.count; centre.z /= centre.count; } });
-      // Build a small spatial index once per frame so each animal only checks
-      // nearby herd-mates instead of scanning the entire population.
-      const wildlifeCellSize = 8;
-      const wildlifeCells = new Map<string, THREE.Group[]>();
-      herd.forEach((member) => {
-        if (member.userData.hunted) return;
-        const cellX = Math.floor(member.position.x / wildlifeCellSize);
-        const cellZ = Math.floor(member.position.z / wildlifeCellSize);
-        const key = `${member.userData.herdId}:${cellX}:${cellZ}`;
-        const bucket = wildlifeCells.get(key) || [];
-        bucket.push(member);
-        wildlifeCells.set(key, bucket);
-      });
-      for (let herdIndex = 0; herdIndex < herd.length; herdIndex++) {
-        const herdAnimal = herd[herdIndex];
-        if (herdAnimal.userData.state === "alarm" || herdAnimal.userData.state === "flee") alarmedHerds.add(herdAnimal.userData.herdId as string);
-      }
-      herd.forEach((animal, i) => {
-        const data = animal.userData;
-        if (data.hunted) {
-          if (data.populationRetired) return;
-          if (data.fallComplete === true && !data.carried && carriedAnimals.length < 3 && animal.position.distanceTo(hunter.position) < 2.35 && flightMotion.height < 1.2) {
-            data.carried = true;
-            carriedAnimals.push(animal);
-            setCarriedCount(carriedAnimals.length);
-            setMessage(`CARCASS COLLECTED · ${carriedAnimals.length}/3 · Return to camp to unload.`);
-          }
-          if (data.carried) {
-            const carryIndex = carriedAnimals.indexOf(animal);
-            if (carryIndex >= 0) {
-              const localOffset = new THREE.Vector3((carryIndex - 1) * .62, 1.08 + carryIndex * .18, .48).applyAxisAngle(new THREE.Vector3(0, 1, 0), hunter.rotation.y);
-              animal.position.set(hunter.position.x + localOffset.x, hunter.position.y + localOffset.y, hunter.position.z + localOffset.z);
-              animal.rotation.y = hunter.rotation.y;
-              animal.rotation.z = Math.PI / 2;
-            }
-          } else {
-            const hitElapsed = now - (data.hitStart as number);
-            const hitOrigin = data.hitOrigin as THREE.Vector3;
-            const hitDirection = data.hitDirection as THREE.Vector3;
-            if (hitElapsed < 160) {
-              const recoil = Math.sin(clamp(hitElapsed / 160, 0, 1) * Math.PI) * 0.22;
-              animal.position.x = hitOrigin.x - hitDirection.x * recoil;
-              animal.position.z = hitOrigin.z - hitDirection.z * recoil;
-              animal.rotation.y = data.fallRotationY as number;
-              animal.rotation.x = Math.sin(hitElapsed * 0.035) * 0.055;
-              animal.rotation.z = (data.fallRotation as number) + Math.sin(hitElapsed * 0.04) * 0.035;
-              animal.position.y = 0.035 + Math.sin(hitElapsed * 0.045) * 0.025;
-            } else {
-              const fallProgress = clamp((now - (data.fallStart as number)) / 820, 0, 1);
-              const easedFall = fallProgress * fallProgress * (3 - 2 * fallProgress);
-              const fallDirection = data.fallDirection as number;
-              animal.rotation.z = (data.fallRotation as number) + fallDirection * (Math.PI / 2) * easedFall;
-              animal.rotation.x = damp(animal.rotation.x, 0, 9, dt);
-              animal.position.x = damp(animal.position.x, hitOrigin.x - hitDirection.x * 0.22, 8, dt);
-              animal.position.z = damp(animal.position.z, hitOrigin.z - hitDirection.z * 0.22, 8, dt);
-              animal.position.y = 0.025;
-              if (fallProgress >= 1) {
-                data.fallComplete = true;
-                animal.rotation.z = (data.fallRotation as number) + fallDirection * Math.PI / 2;
-              }
-            }
-          }
-          return;
-        }
-        const species = data.species as HerdSpecies;
-        const speedBySpecies: Record<HerdSpecies, number> = { impala: 9.2, zebra: 8.2, wildebeest: 7.1, kudu: 7.8, elephant: 4.1, rhino: 5.2, giraffe: 6.3 };
-        const detectionBySpecies: Record<HerdSpecies, number> = { impala: 28, zebra: 31, wildebeest: 26, kudu: 24, elephant: 34, rhino: 30, giraffe: 31 };
-        const distance = animal.position.distanceTo(hunter.position);
-        const thirst = typeof data.thirstNeed === "number" ? data.thirstNeed as number : data.waterNeed as number;
-        data.thirstNeed = Math.min(1, thirst + dt * (.0055 + (data.awareness as number) * .001));
-        data.waterNeed = data.thirstNeed;
-        data.hungerNeed = Math.min(1, (data.hungerNeed as number) + dt * (.0022 + (data.temperament as number) * .0008));
-        const herdAlarm = alarmedHerds.has(data.herdId);
-        const lionDistance = lionLoaded ? animal.position.distanceTo(lion.position) : Infinity;
-        const lionThreat = lionLoaded && lionDistance < 12.5 * (data.awareness as number);
-        const hunterEyeHeight = flightMotion.height + 1.55;
-        const animalEyeHeight = species === "giraffe" ? 2.85 : species === "elephant" ? 2.15 : species === "rhino" ? 1.62 : 1.42;
-        const sightRange = detectionBySpecies[species] * (data.awareness as number);
-        // Visibility is sampled at 4–5 Hz per animal rather than ray-sampling
-        // dozens of obstacle cells on every rendered frame. The short cache keeps
-        // reactions responsive while removing repeated collision work.
-        if (now - (data.lineOfSightCheckedAt as number || 0) >= 220 || typeof data.lineOfSightCache !== "boolean") {
-          let visible = false;
-          if (hunterEyeHeight <= 7.5 && distance <= sightRange) {
-            const dx = hunter.position.x - animal.position.x;
-            const dz = hunter.position.z - animal.position.z;
-            const samples = Math.max(2, Math.ceil(distance / 2.4));
-            visible = true;
-            for (let sample = 1; sample < samples; sample++) {
-              const t = sample / samples;
-              const sampleX = animal.position.x + dx * t;
-              const sampleZ = animal.position.z + dz * t;
-              const sampleY = animalEyeHeight + (hunterEyeHeight - animalEyeHeight) * t;
-              const obstacles = nearbyColliders(sampleX, sampleZ);
-              for (let obstacleIndex = 0; obstacleIndex < obstacles.length; obstacleIndex++) {
-                const obstacle = obstacles[obstacleIndex];
-                if (sampleY <= obstacle.minY || sampleY >= obstacle.maxY) continue;
-                const ox = (sampleX - obstacle.x) / obstacle.radiusX;
-                const oz = (sampleZ - obstacle.z) / obstacle.radiusZ;
-                if (ox * ox + oz * oz < 1) {
-                  visible = false;
-                  break;
-                }
-              }
-              if (!visible) break;
-            }
-          }
-          data.lineOfSightCache = visible;
-          data.lineOfSightCheckedAt = now;
-        }
-        const clearLineOfSight = data.lineOfSightCache === true;
-        const awareness = evaluateWildlifeAwareness({
-          distance,
-          detectionRange: detectionBySpecies[species],
-          awareness: data.awareness as number,
-          hunterHeight: flightMotion.height,
-          lineOfSight: clearLineOfSight,
-          movingNoise,
-          shotNoise,
-          lionThreat,
+      wildlifeSimulationAccumulator += dt;
+      if (wildlifeSimulationAccumulator >= 1 / 12) {
+        const wildlifeStepDt = Math.min(.18, wildlifeSimulationAccumulator);
+        wildlifeSimulationAccumulator = 0;
+        // Wildlife state machine: graze/rest -> alert -> alarm/flee -> regroup.
+        // Reactions are staggered by animal, while alarmed herd-mates cascade into flight.
+        const shotNoise = now - lastShot < 900;
+        const movingNoise = actualSpeed > 5.6;
+        alarmedHerds.clear();
+        const herdCentres = new Map<string, { x: number; z: number; count: number }>();
+        herd.forEach((member) => {
+          if (member.userData.hunted) return;
+          const key = member.userData.herdId as string;
+          const centre = herdCentres.get(key) || { x: 0, z: 0, count: 0 };
+          centre.x += member.position.x; centre.z += member.position.z; centre.count += 1;
+          herdCentres.set(key, centre);
         });
-        const detected = awareness.detected;
-        const herdCentre = herdCentres.get(data.herdId as string) || { x: data.herdOriginX as number, z: data.herdOriginZ as number, count: 1 };
-        let separationX = 0, separationZ = 0;
-        const animalCellX = Math.floor(animal.position.x / wildlifeCellSize);
-        const animalCellZ = Math.floor(animal.position.z / wildlifeCellSize);
-        for (let cellX = animalCellX - 1; cellX <= animalCellX + 1; cellX++) {
-          for (let cellZ = animalCellZ - 1; cellZ <= animalCellZ + 1; cellZ++) {
-            const neighbours = wildlifeCells.get(`${data.herdId}:${cellX}:${cellZ}`) || [];
-            neighbours.forEach((other) => {
-              if (other === animal) return;
-              const dx = animal.position.x - other.position.x, dz = animal.position.z - other.position.z;
-              const d2 = dx * dx + dz * dz;
-              const minGap = data.socialDistance as number;
-              if (d2 > .001 && d2 < minGap * minGap) {
-                const strength = (minGap - Math.sqrt(d2)) / minGap;
-                separationX += dx / Math.sqrt(d2) * strength;
-                separationZ += dz / Math.sqrt(d2) * strength;
-              }
-            });
-          }
+        herdCentres.forEach((centre) => { if (centre.count) { centre.x /= centre.count; centre.z /= centre.count; } });
+        // Build a small spatial index once per frame so each animal only checks
+        // nearby herd-mates instead of scanning the entire population.
+        const wildlifeCellSize = 8;
+        const wildlifeCells = new Map<string, THREE.Group[]>();
+        herd.forEach((member) => {
+          if (member.userData.hunted) return;
+          const cellX = Math.floor(member.position.x / wildlifeCellSize);
+          const cellZ = Math.floor(member.position.z / wildlifeCellSize);
+          const key = `${member.userData.herdId}:${cellX}:${cellZ}`;
+          const bucket = wildlifeCells.get(key) || [];
+          bucket.push(member);
+          wildlifeCells.set(key, bucket);
+        });
+        for (let herdIndex = 0; herdIndex < herd.length; herdIndex++) {
+          const herdAnimal = herd[herdIndex];
+          if (herdAnimal.userData.state === "alarm" || herdAnimal.userData.state === "flee") alarmedHerds.add(herdAnimal.userData.herdId as string);
         }
-        if ((data.state === "graze" || data.state === "rest") && data.thirstNeed > .76 && !detected && !herdAlarm) {
-          data.state = "waterApproach";
-          data.stateTimer = 0;
-        } else if ((data.state === "graze" || data.state === "rest") && (detected || herdAlarm)) {
-          data.state = "alert";
-          data.stateTimer = Math.max(.55, 1.35 + data.alertDelay);
-          data.alertDelay = 0;
-        } else if (data.state === "waterApproach") {
-          if (detected || herdAlarm) {
-            data.state = "alert"; data.stateTimer = .7 + data.alertDelay;
-          } else {
-            const targetX = waterhole.x + Math.cos(data.waterTargetAngle as number) * (waterhole.radius + 1.1);
-            const targetZ = waterhole.z + Math.sin(data.waterTargetAngle as number) * (waterhole.radius + 1.1);
-            const toWater = new THREE.Vector3(targetX - animal.position.x, 0, targetZ - animal.position.z);
-            const remaining = toWater.length();
-            if (remaining < .85) {
-              data.state = "drink"; data.stateTimer = 4.5 + (i % 4) * 1.25;
-              animal.rotation.y = Math.atan2(-Math.cos(data.waterTargetAngle as number), Math.sin(data.waterTargetAngle as number));
-            } else {
-              const bodyRadius = species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48;
-              const bodyHeight = species === "elephant" ? 2.55 : species === "giraffe" ? 4.2 : species === "rhino" ? 1.95 : 1.72;
-              data.waterRouteTimer = Math.max(0,(data.waterRouteTimer as number || 0)-dt);
-              let route = data.waterRoute as NavigationPoint[] | undefined;
-              const routeTargetChanged = Math.hypot((data.waterRouteTargetX as number ?? Infinity)-targetX,(data.waterRouteTargetZ as number ?? Infinity)-targetZ) > 1;
-              if(!route?.length || data.waterRouteTimer<=0 || routeTargetChanged){
-                route=findWildlifePath(animal.position.x,animal.position.z,targetX,targetZ,
-                  (x,z)=>wildlifeCanOccupy(x,z,bodyRadius,bodyHeight),2.2,6500) || undefined;
-                data.waterRoute=route || [];
-                data.waterRouteTargetX=targetX;data.waterRouteTargetZ=targetZ;
-                data.waterRouteTimer=3.2;
+        herd.forEach((animal, i) => {
+          const data = animal.userData;
+          if (data.hunted) {
+            if (data.populationRetired) return;
+            if (data.fallComplete === true && !data.carried && carriedAnimals.length < 3 && animal.position.distanceTo(hunter.position) < 2.35 && flightMotion.height < 1.2) {
+              data.carried = true;
+              carriedAnimals.push(animal);
+              setCarriedCount(carriedAnimals.length);
+              setMessage(`CARCASS COLLECTED · ${carriedAnimals.length}/3 · Return to camp to unload.`);
+            }
+            if (data.carried) {
+              const carryIndex = carriedAnimals.indexOf(animal);
+              if (carryIndex >= 0) {
+                const localOffset = new THREE.Vector3((carryIndex - 1) * .62, 1.08 + carryIndex * .18, .48).applyAxisAngle(new THREE.Vector3(0, 1, 0), hunter.rotation.y);
+                animal.position.set(hunter.position.x + localOffset.x, hunter.position.y + localOffset.y, hunter.position.z + localOffset.z);
+                animal.rotation.y = hunter.rotation.y;
+                animal.rotation.z = Math.PI / 2;
               }
-              if(route?.length){
-                const waypoint=route[0];
-                const waypointX=waypoint.x-animal.position.x,waypointZ=waypoint.z-animal.position.z;
-                const waypointDistance=Math.hypot(waypointX,waypointZ);
-                if(waypointDistance<1.15)route.shift();
-                if(!route.length){
-                  // A* may end at the nearest safe shore cell when the ideal
-                  // approach point is covered by a terrain collider.
-                  data.state="drink";data.stateTimer=4.5+(i%4)*1.25;
-                } else {
-                  const next=route[0];
-                  const nextX=next.x-animal.position.x,nextZ=next.z-animal.position.z;
-                  const nextDistance=Math.hypot(nextX,nextZ)||1;
-                  const beforeX=animal.position.x,beforeZ=animal.position.z;
-                  moveActorWithWorldCollision(animal.position,nextX/nextDistance*dt*speedBySpecies[species]*.32,nextZ/nextDistance*dt*speedBySpecies[species]*.32,bodyRadius,bodyHeight,true);
-                  if(Math.hypot(animal.position.x-beforeX,animal.position.z-beforeZ)<.015)data.waterRouteTimer=0;
-                  animal.rotation.y=damp(animal.rotation.y,Math.atan2(-nextX,-nextZ),4,dt);
-                }
+            } else {
+              const hitElapsed = now - (data.hitStart as number);
+              const hitOrigin = data.hitOrigin as THREE.Vector3;
+              const hitDirection = data.hitDirection as THREE.Vector3;
+              if (hitElapsed < 160) {
+                const recoil = Math.sin(clamp(hitElapsed / 160, 0, 1) * Math.PI) * 0.22;
+                animal.position.x = hitOrigin.x - hitDirection.x * recoil;
+                animal.position.z = hitOrigin.z - hitDirection.z * recoil;
+                animal.rotation.y = data.fallRotationY as number;
+                animal.rotation.x = Math.sin(hitElapsed * 0.035) * 0.055;
+                animal.rotation.z = (data.fallRotation as number) + Math.sin(hitElapsed * 0.04) * 0.035;
+                animal.position.y = 0.035 + Math.sin(hitElapsed * 0.045) * 0.025;
               } else {
-                // If the search budget cannot find a route, pause and retry rather
-                // than repeatedly walking into the same terrain face.
-                data.waterRouteTimer=.8;
+                const fallProgress = clamp((now - (data.fallStart as number)) / 820, 0, 1);
+                const easedFall = fallProgress * fallProgress * (3 - 2 * fallProgress);
+                const fallDirection = data.fallDirection as number;
+                animal.rotation.z = (data.fallRotation as number) + fallDirection * (Math.PI / 2) * easedFall;
+                animal.rotation.x = damp(animal.rotation.x, 0, 9, wildlifeStepDt);
+                animal.position.x = damp(animal.position.x, hitOrigin.x - hitDirection.x * 0.22, 8, wildlifeStepDt);
+                animal.position.z = damp(animal.position.z, hitOrigin.z - hitDirection.z * 0.22, 8, wildlifeStepDt);
+                animal.position.y = 0.025;
+                if (fallProgress >= 1) {
+                  data.fallComplete = true;
+                  animal.rotation.z = (data.fallRotation as number) + fallDirection * Math.PI / 2;
+                }
               }
             }
+            return;
           }
-        } else if (data.state === "drink") {
-          if (detected || herdAlarm) { data.state = "alert"; data.stateTimer = .55 + data.alertDelay; }
-          else {
-            data.stateTimer -= dt;
-            if (data.stateTimer <= 0) {
-              data.thirstNeed = .08; data.waterNeed = .08; data.hungerNeed = Math.max(.12, (data.hungerNeed as number) - .08);
-              data.state = "graze"; data.stateTimer = 4.5 + random() * 5.5;
-              data.waterTargetAngle = (data.waterTargetAngle as number) + Math.PI * (.72 + random() * .55);
+          const species = data.species as HerdSpecies;
+          const speedBySpecies: Record<HerdSpecies, number> = { impala: 9.2, zebra: 8.2, wildebeest: 7.1, kudu: 7.8, elephant: 4.1, rhino: 5.2, giraffe: 6.3 };
+          const detectionBySpecies: Record<HerdSpecies, number> = { impala: 28, zebra: 31, wildebeest: 26, kudu: 24, elephant: 34, rhino: 30, giraffe: 31 };
+          const distance = animal.position.distanceTo(hunter.position);
+          const thirst = typeof data.thirstNeed === "number" ? data.thirstNeed as number : data.waterNeed as number;
+          data.thirstNeed = Math.min(1, thirst + wildlifeStepDt * (.0055 + (data.awareness as number) * .001));
+          data.waterNeed = data.thirstNeed;
+          data.hungerNeed = Math.min(1, (data.hungerNeed as number) + wildlifeStepDt * (.0022 + (data.temperament as number) * .0008));
+          const herdAlarm = alarmedHerds.has(data.herdId);
+          const lionDistance = lionLoaded ? animal.position.distanceTo(lion.position) : Infinity;
+          const lionThreat = lionLoaded && lionDistance < 12.5 * (data.awareness as number);
+          const hunterEyeHeight = flightMotion.height + 1.55;
+          const animalEyeHeight = species === "giraffe" ? 2.85 : species === "elephant" ? 2.15 : species === "rhino" ? 1.62 : 1.42;
+          const sightRange = detectionBySpecies[species] * (data.awareness as number);
+          // Visibility is sampled at 4–5 Hz per animal rather than ray-sampling
+          // dozens of obstacle cells on every rendered frame. The short cache keeps
+          // reactions responsive while removing repeated collision work.
+          if (now - (data.lineOfSightCheckedAt as number || 0) >= 220 || typeof data.lineOfSightCache !== "boolean") {
+            let visible = false;
+            if (hunterEyeHeight <= 7.5 && distance <= sightRange) {
+              const dx = hunter.position.x - animal.position.x;
+              const dz = hunter.position.z - animal.position.z;
+              const samples = Math.max(2, Math.ceil(distance / 2.4));
+              visible = true;
+              for (let sample = 1; sample < samples; sample++) {
+                const t = sample / samples;
+                const sampleX = animal.position.x + dx * t;
+                const sampleZ = animal.position.z + dz * t;
+                const sampleY = animalEyeHeight + (hunterEyeHeight - animalEyeHeight) * t;
+                const obstacles = nearbyColliders(sampleX, sampleZ);
+                for (let obstacleIndex = 0; obstacleIndex < obstacles.length; obstacleIndex++) {
+                  const obstacle = obstacles[obstacleIndex];
+                  if (sampleY <= obstacle.minY || sampleY >= obstacle.maxY) continue;
+                  const ox = (sampleX - obstacle.x) / obstacle.radiusX;
+                  const oz = (sampleZ - obstacle.z) / obstacle.radiusZ;
+                  if (ox * ox + oz * oz < 1) {
+                    visible = false;
+                    break;
+                  }
+                }
+                if (!visible) break;
+              }
             }
+            data.lineOfSightCache = visible;
+            data.lineOfSightCheckedAt = now;
           }
-        } else if (data.state === "alert") {
-          data.stateTimer -= dt;
-          if (detected || herdAlarm) {
-            const look = hunter.position.clone().sub(animal.position).setY(0);
-            animal.rotation.y = damp(animal.rotation.y, Math.atan2(-look.x, -look.z), 5, dt);
-          }
-          if (data.stateTimer <= 0) {
-            data.state = "alarm";
-            data.stateTimer = .42 + (i % 3) * .12;
-          }
-        } else if (data.state === "alarm") {
-          data.stateTimer -= dt;
-          if (data.stateTimer <= 0) {
-            data.state = "flee";
-            data.stateTimer = 3.8 + (i % 4) * .55;
-            const threatPosition = lionThreat && lionDistance < distance ? lion.position : hunter.position;
-            const away = animal.position.clone().sub(threatPosition).setY(0);
-            if (away.lengthSq() < .01) away.set(Math.cos(data.phase), 0, Math.sin(data.phase));
-            away.normalize();
-            // A slight herd-centre bias keeps the group moving together without stacking.
-            const cohesion = new THREE.Vector3(herdCentre.x - animal.position.x, 0, herdCentre.z - animal.position.z);
-            if (cohesion.lengthSq() > .01) away.addScaledVector(cohesion.normalize(), .22);
-            if (separationX || separationZ) away.add(new THREE.Vector3(separationX, 0, separationZ).normalize().multiplyScalar(.16));
-            away.normalize();
-            data.fleeX = away.x;
-            data.fleeZ = away.z;
-          }
-        } else if (data.state === "flee") {
-          data.stateTimer -= dt;
-          const directionX = data.fleeX as number, directionZ = data.fleeZ as number;
-          const speed = speedBySpecies[species] * (species === "elephant" ? 1 : 1 + Math.sin(now * .012 + data.phase) * .08);
-          moveActorWithWorldCollision(animal.position, directionX * speed * dt, directionZ * speed * dt, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 4.2 : species === "rhino" ? 1.95 : 1.72, true);
-          animal.rotation.y = damp(animal.rotation.y, Math.atan2(-directionX, -directionZ), 8, dt);
-          if (data.stateTimer <= 0 && distance > detectionBySpecies[species] + 18) {
-            data.state = "recover";
-            data.stateTimer = 2.5 + (i % 3) * .5;
-          } else if (distance < 7) {
-            data.stateTimer = Math.max(data.stateTimer, 2.5);
-          }
-        } else if (data.state === "recover") {
-          data.stateTimer -= dt;
-          const slotX = (data.homeX as number) - (data.herdOriginX as number);
-          const slotZ = (data.homeZ as number) - (data.herdOriginZ as number);
-          const targetX = herdCentre.x + slotX * .42;
-          const targetZ = herdCentre.z + slotZ * .42;
-          const toHomeX = targetX - animal.position.x;
-          const toHomeZ = targetZ - animal.position.z;
-          const homeDistance = Math.hypot(toHomeX, toHomeZ);
-          if (homeDistance > 1.2) {
-            const directionX = toHomeX / homeDistance + separationX * .22, directionZ = toHomeZ / homeDistance + separationZ * .22;
-            const directionLength = Math.hypot(directionX, directionZ) || 1;
-            moveActorWithWorldCollision(animal.position, directionX / directionLength * dt * speedBySpecies[species] * .38, directionZ / directionLength * dt * speedBySpecies[species] * .38, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 4.2 : species === "rhino" ? 1.95 : 1.72, true);
-            animal.rotation.y = damp(animal.rotation.y, Math.atan2(-directionX, -directionZ), 3, dt);
-          }
-          if (data.stateTimer <= 0 || homeDistance < 1.5) {
-            data.state = "graze";
-            data.stateTimer = 4 + random() * 6;
-          }
-        } else {
-          data.stateTimer -= dt;
-          if (data.stateTimer <= 0) {
-            if (data.state === "graze") {
-              data.hungerNeed = Math.max(.08, (data.hungerNeed as number) - .34);
-              data.state = "rest";
-              data.stateTimer = 2 + random() * 3.5;
-            } else {
-              data.state = (data.hungerNeed as number) > .42 ? "graze" : "rest";
-              data.stateTimer = data.state === "graze" ? 5 + random() * 6 : 2 + random() * 3;
-            }
-          }
-          // Each animal forages around its own patch while maintaining space and
-          // a loose relationship with its herd rather than standing shoulder-to-shoulder.
-          if (data.state === "graze") {
-            const wanderX = Math.sin(now * (.00012 + (data.temperament as number) * .00004) + data.phase) * .24 + separationX * .12;
-            const wanderZ = Math.cos(now * (.00011 + (data.awareness as number) * .00003) + data.phase) * .2 + separationZ * .12;
-            moveActorWithWorldCollision(animal.position, wanderX * dt, wanderZ * dt, species === "elephant" ? .78 : .48, species === "elephant" ? 2.55 : 1.72, true);
-          }
-        }
-
-        const parts = herdFallbacks[i]?.userData.parts as { legs: THREE.Group[]; head: THREE.Group; body: THREE.Mesh } | undefined;
-        const moving = data.state === "flee" || data.state === "recover";
-        const stride = moving ? (data.state === "flee" ? 1 : .42) : 0;
-        if (!data.modelLoaded && parts) {
-          parts.legs.forEach((leg, legIndex) => {
-            const phase = now * (moving ? .012 : .002) + data.phase + (legIndex % 2) * Math.PI;
-            leg.rotation.x = Math.sin(phase) * stride * .62;
+          const clearLineOfSight = data.lineOfSightCache === true;
+          const awareness = evaluateWildlifeAwareness({
+            distance,
+            detectionRange: detectionBySpecies[species],
+            awareness: data.awareness as number,
+            hunterHeight: flightMotion.height,
+            lineOfSight: clearLineOfSight,
+            movingNoise,
+            shotNoise,
+            lionThreat,
           });
-          const grazing = data.state === "graze" ? Math.max(0, Math.sin(now * .0018 + data.phase)) : data.state === "drink" ? .72 : 0;
-          parts.head.rotation.x = damp(parts.head.rotation.x, grazing * .34 + (data.state === "alert" || data.state === "alarm" ? -.12 : 0), 4, dt);
-          parts.body.position.y = damp(parts.body.position.y, (species === "elephant" ? 1.35 : species === "rhino" ? 1.08 : .98) - (data.state === "rest" ? .08 : 0) + (moving ? Math.abs(Math.sin(now * .012 + data.phase)) * .08 : 0), 5, dt);
-        }
-        const mixer = data.mixer as any;
-        const actions = data.animationActions as Record<string, any> | undefined;
-        if (mixer && actions) {
-          const requested = data.state === "flee" ? "run"
-            : data.state === "recover" || data.state === "waterApproach" ? "walk"
-            : data.state === "graze" ? "eat"
-            : data.state === "rest" ? "sleep" : "idle";
-          const desired = actions[requested] ? requested : actions.idle ? "idle" : actions.walk ? "walk" : Object.keys(actions)[0] || "idle";
-          const next = actions[desired];
-          if (next && data.currentAnimation !== desired) {
-            next.reset().fadeIn(.18).play();
-            (data.currentAnimationAction as any)?.fadeOut(.18);
-            data.currentAnimation = desired;
-            data.currentAnimationAction = next;
+          const detected = awareness.detected;
+          const herdCentre = herdCentres.get(data.herdId as string) || { x: data.herdOriginX as number, z: data.herdOriginZ as number, count: 1 };
+          let separationX = 0, separationZ = 0;
+          const animalCellX = Math.floor(animal.position.x / wildlifeCellSize);
+          const animalCellZ = Math.floor(animal.position.z / wildlifeCellSize);
+          for (let cellX = animalCellX - 1; cellX <= animalCellX + 1; cellX++) {
+            for (let cellZ = animalCellZ - 1; cellZ <= animalCellZ + 1; cellZ++) {
+              const neighbours = wildlifeCells.get(`${data.herdId}:${cellX}:${cellZ}`) || [];
+              neighbours.forEach((other) => {
+                if (other === animal) return;
+                const dx = animal.position.x - other.position.x, dz = animal.position.z - other.position.z;
+                const d2 = dx * dx + dz * dz;
+                const minGap = data.socialDistance as number;
+                if (d2 > .001 && d2 < minGap * minGap) {
+                  const strength = (minGap - Math.sqrt(d2)) / minGap;
+                  separationX += dx / Math.sqrt(d2) * strength;
+                  separationZ += dz / Math.sqrt(d2) * strength;
+                }
+              });
+            }
           }
-          const activeAction = data.currentAnimationAction as any;
-          if (desired === "run") activeAction?.setEffectiveTimeScale(clamp(speedBySpecies[species] / 6.8, .72, 1.28));
-          else if (desired === "walk") activeAction?.setEffectiveTimeScale(clamp(speedBySpecies[species] * .38 / 3.2, .7, 1.25));
-          const animationDistanceSq = animal.position.distanceToSquared(hunter.position);
-          if (animationDistanceSq <= 58 * 58) {
-            const lastAnimationUpdate = typeof data.lastAnimationUpdate === "number" ? data.lastAnimationUpdate as number : now - 50;
-            if (now - lastAnimationUpdate >= 50) {
-              mixer.update(Math.min(.08, Math.max(0, (now - lastAnimationUpdate) / 1000)));
+          if ((data.state === "graze" || data.state === "rest") && data.thirstNeed > .76 && !detected && !herdAlarm) {
+            data.state = "waterApproach";
+            data.stateTimer = 0;
+          } else if ((data.state === "graze" || data.state === "rest") && (detected || herdAlarm)) {
+            data.state = "alert";
+            data.stateTimer = Math.max(.55, 1.35 + data.alertDelay);
+            data.alertDelay = 0;
+          } else if (data.state === "waterApproach") {
+            if (detected || herdAlarm) {
+              data.state = "alert"; data.stateTimer = .7 + data.alertDelay;
+            } else {
+              const targetX = waterhole.x + Math.cos(data.waterTargetAngle as number) * (waterhole.radius + 1.1);
+              const targetZ = waterhole.z + Math.sin(data.waterTargetAngle as number) * (waterhole.radius + 1.1);
+              const toWater = new THREE.Vector3(targetX - animal.position.x, 0, targetZ - animal.position.z);
+              const remaining = toWater.length();
+              if (remaining < .85) {
+                data.state = "drink"; data.stateTimer = 4.5 + (i % 4) * 1.25;
+                animal.rotation.y = Math.atan2(-Math.cos(data.waterTargetAngle as number), Math.sin(data.waterTargetAngle as number));
+              } else {
+                const bodyRadius = species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48;
+                const bodyHeight = species === "elephant" ? 2.55 : species === "giraffe" ? 4.2 : species === "rhino" ? 1.95 : 1.72;
+                data.waterRouteTimer = Math.max(0,(data.waterRouteTimer as number || 0)-wildlifeStepDt);
+                let route = data.waterRoute as NavigationPoint[] | undefined;
+                const routeTargetChanged = Math.hypot((data.waterRouteTargetX as number ?? Infinity)-targetX,(data.waterRouteTargetZ as number ?? Infinity)-targetZ) > 1;
+                if(!route?.length || data.waterRouteTimer<=0 || routeTargetChanged){
+                  route=findWildlifePath(animal.position.x,animal.position.z,targetX,targetZ,
+                    (x,z)=>wildlifeCanOccupy(x,z,bodyRadius,bodyHeight),2.2,6500) || undefined;
+                  data.waterRoute=route || [];
+                  data.waterRouteTargetX=targetX;data.waterRouteTargetZ=targetZ;
+                  data.waterRouteTimer=3.2;
+                }
+                if(route?.length){
+                  const waypoint=route[0];
+                  const waypointX=waypoint.x-animal.position.x,waypointZ=waypoint.z-animal.position.z;
+                  const waypointDistance=Math.hypot(waypointX,waypointZ);
+                  if(waypointDistance<1.15)route.shift();
+                  if(!route.length){
+                    // A* may end at the nearest safe shore cell when the ideal
+                    // approach point is covered by a terrain collider.
+                    data.state="drink";data.stateTimer=4.5+(i%4)*1.25;
+                  } else {
+                    const next=route[0];
+                    const nextX=next.x-animal.position.x,nextZ=next.z-animal.position.z;
+                    const nextDistance=Math.hypot(nextX,nextZ)||1;
+                    const beforeX=animal.position.x,beforeZ=animal.position.z;
+                    moveActorWithWorldCollision(animal.position,nextX/nextDistance*wildlifeStepDt*speedBySpecies[species]*.32,nextZ/nextDistance*wildlifeStepDt*speedBySpecies[species]*.32,bodyRadius,bodyHeight,true);
+                    if(Math.hypot(animal.position.x-beforeX,animal.position.z-beforeZ)<.015)data.waterRouteTimer=0;
+                    animal.rotation.y=damp(animal.rotation.y,Math.atan2(-nextX,-nextZ),4,wildlifeStepDt);
+                  }
+                } else {
+                  // If the search budget cannot find a route, pause and retry rather
+                  // than repeatedly walking into the same terrain face.
+                  data.waterRouteTimer=.8;
+                }
+              }
+            }
+          } else if (data.state === "drink") {
+            if (detected || herdAlarm) { data.state = "alert"; data.stateTimer = .55 + data.alertDelay; }
+            else {
+              data.stateTimer -= wildlifeStepDt;
+              if (data.stateTimer <= 0) {
+                data.thirstNeed = .08; data.waterNeed = .08; data.hungerNeed = Math.max(.12, (data.hungerNeed as number) - .08);
+                data.state = "graze"; data.stateTimer = 4.5 + random() * 5.5;
+                data.waterTargetAngle = (data.waterTargetAngle as number) + Math.PI * (.72 + random() * .55);
+              }
+            }
+          } else if (data.state === "alert") {
+            data.stateTimer -= wildlifeStepDt;
+            if (detected || herdAlarm) {
+              const look = hunter.position.clone().sub(animal.position).setY(0);
+              animal.rotation.y = damp(animal.rotation.y, Math.atan2(-look.x, -look.z), 5, wildlifeStepDt);
+            }
+            if (data.stateTimer <= 0) {
+              data.state = "alarm";
+              data.stateTimer = .42 + (i % 3) * .12;
+            }
+          } else if (data.state === "alarm") {
+            data.stateTimer -= wildlifeStepDt;
+            if (data.stateTimer <= 0) {
+              data.state = "flee";
+              data.stateTimer = 3.8 + (i % 4) * .55;
+              const threatPosition = lionThreat && lionDistance < distance ? lion.position : hunter.position;
+              const away = animal.position.clone().sub(threatPosition).setY(0);
+              if (away.lengthSq() < .01) away.set(Math.cos(data.phase), 0, Math.sin(data.phase));
+              away.normalize();
+              // A slight herd-centre bias keeps the group moving together without stacking.
+              const cohesion = new THREE.Vector3(herdCentre.x - animal.position.x, 0, herdCentre.z - animal.position.z);
+              if (cohesion.lengthSq() > .01) away.addScaledVector(cohesion.normalize(), .22);
+              if (separationX || separationZ) away.add(new THREE.Vector3(separationX, 0, separationZ).normalize().multiplyScalar(.16));
+              away.normalize();
+              data.fleeX = away.x;
+              data.fleeZ = away.z;
+            }
+          } else if (data.state === "flee") {
+            data.stateTimer -= wildlifeStepDt;
+            const directionX = data.fleeX as number, directionZ = data.fleeZ as number;
+            const speed = speedBySpecies[species] * (species === "elephant" ? 1 : 1 + Math.sin(now * .012 + data.phase) * .08);
+            moveActorWithWorldCollision(animal.position, directionX * speed * wildlifeStepDt, directionZ * speed * wildlifeStepDt, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 4.2 : species === "rhino" ? 1.95 : 1.72, true);
+            animal.rotation.y = damp(animal.rotation.y, Math.atan2(-directionX, -directionZ), 8, wildlifeStepDt);
+            if (data.stateTimer <= 0 && distance > detectionBySpecies[species] + 18) {
+              data.state = "recover";
+              data.stateTimer = 2.5 + (i % 3) * .5;
+            } else if (distance < 7) {
+              data.stateTimer = Math.max(data.stateTimer, 2.5);
+            }
+          } else if (data.state === "recover") {
+            data.stateTimer -= wildlifeStepDt;
+            const slotX = (data.homeX as number) - (data.herdOriginX as number);
+            const slotZ = (data.homeZ as number) - (data.herdOriginZ as number);
+            const targetX = herdCentre.x + slotX * .42;
+            const targetZ = herdCentre.z + slotZ * .42;
+            const toHomeX = targetX - animal.position.x;
+            const toHomeZ = targetZ - animal.position.z;
+            const homeDistance = Math.hypot(toHomeX, toHomeZ);
+            if (homeDistance > 1.2) {
+              const directionX = toHomeX / homeDistance + separationX * .22, directionZ = toHomeZ / homeDistance + separationZ * .22;
+              const directionLength = Math.hypot(directionX, directionZ) || 1;
+              moveActorWithWorldCollision(animal.position, directionX / directionLength * wildlifeStepDt * speedBySpecies[species] * .38, directionZ / directionLength * wildlifeStepDt * speedBySpecies[species] * .38, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 4.2 : species === "rhino" ? 1.95 : 1.72, true);
+              animal.rotation.y = damp(animal.rotation.y, Math.atan2(-directionX, -directionZ), 3, wildlifeStepDt);
+            }
+            if (data.stateTimer <= 0 || homeDistance < 1.5) {
+              data.state = "graze";
+              data.stateTimer = 4 + random() * 6;
+            }
+          } else {
+            data.stateTimer -= wildlifeStepDt;
+            if (data.stateTimer <= 0) {
+              if (data.state === "graze") {
+                data.hungerNeed = Math.max(.08, (data.hungerNeed as number) - .34);
+                data.state = "rest";
+                data.stateTimer = 2 + random() * 3.5;
+              } else {
+                data.state = (data.hungerNeed as number) > .42 ? "graze" : "rest";
+                data.stateTimer = data.state === "graze" ? 5 + random() * 6 : 2 + random() * 3;
+              }
+            }
+            // Each animal forages around its own patch while maintaining space and
+            // a loose relationship with its herd rather than standing shoulder-to-shoulder.
+            if (data.state === "graze") {
+              const wanderX = Math.sin(now * (.00012 + (data.temperament as number) * .00004) + data.phase) * .24 + separationX * .12;
+              const wanderZ = Math.cos(now * (.00011 + (data.awareness as number) * .00003) + data.phase) * .2 + separationZ * .12;
+              moveActorWithWorldCollision(animal.position, wanderX * wildlifeStepDt, wanderZ * wildlifeStepDt, species === "elephant" ? .78 : .48, species === "elephant" ? 2.55 : 1.72, true);
+            }
+          }
+  
+          const parts = herdFallbacks[i]?.userData.parts as { legs: THREE.Group[]; head: THREE.Group; body: THREE.Mesh } | undefined;
+          const moving = data.state === "flee" || data.state === "recover";
+          const stride = moving ? (data.state === "flee" ? 1 : .42) : 0;
+          if (!data.modelLoaded && parts) {
+            parts.legs.forEach((leg, legIndex) => {
+              const phase = now * (moving ? .012 : .002) + data.phase + (legIndex % 2) * Math.PI;
+              leg.rotation.x = Math.sin(phase) * stride * .62;
+            });
+            const grazing = data.state === "graze" ? Math.max(0, Math.sin(now * .0018 + data.phase)) : data.state === "drink" ? .72 : 0;
+            parts.head.rotation.x = damp(parts.head.rotation.x, grazing * .34 + (data.state === "alert" || data.state === "alarm" ? -.12 : 0), 4, wildlifeStepDt);
+            parts.body.position.y = damp(parts.body.position.y, (species === "elephant" ? 1.35 : species === "rhino" ? 1.08 : .98) - (data.state === "rest" ? .08 : 0) + (moving ? Math.abs(Math.sin(now * .012 + data.phase)) * .08 : 0), 5, wildlifeStepDt);
+          }
+          const mixer = data.mixer as any;
+          const actions = data.animationActions as Record<string, any> | undefined;
+          if (mixer && actions) {
+            const requested = data.state === "flee" ? "run"
+              : data.state === "recover" || data.state === "waterApproach" ? "walk"
+              : data.state === "graze" ? "eat"
+              : data.state === "rest" ? "sleep" : "idle";
+            const desired = actions[requested] ? requested : actions.idle ? "idle" : actions.walk ? "walk" : Object.keys(actions)[0] || "idle";
+            const next = actions[desired];
+            if (next && data.currentAnimation !== desired) {
+              next.reset().fadeIn(.18).play();
+              (data.currentAnimationAction as any)?.fadeOut(.18);
+              data.currentAnimation = desired;
+              data.currentAnimationAction = next;
+            }
+            const activeAction = data.currentAnimationAction as any;
+            if (desired === "run") activeAction?.setEffectiveTimeScale(clamp(speedBySpecies[species] / 6.8, .72, 1.28));
+            else if (desired === "walk") activeAction?.setEffectiveTimeScale(clamp(speedBySpecies[species] * .38 / 3.2, .7, 1.25));
+            const animationDistanceSq = animal.position.distanceToSquared(hunter.position);
+            if (animationDistanceSq <= 58 * 58) {
+              const lastAnimationUpdate = typeof data.lastAnimationUpdate === "number" ? data.lastAnimationUpdate as number : now - 50;
+              if (now - lastAnimationUpdate >= 50) {
+                mixer.update(Math.min(.08, Math.max(0, (now - lastAnimationUpdate) / 1000)));
+                data.lastAnimationUpdate = now;
+              }
+            } else {
+              // Keep distant mixers paused without accumulating a catch-up delta.
               data.lastAnimationUpdate = now;
             }
-          } else {
-            // Keep distant mixers paused without accumulating a catch-up delta.
-            data.lastAnimationUpdate = now;
           }
-        }
-        const modelVisual = data.modelVisual as THREE.Object3D | undefined;
-        if (modelVisual && !mixer) {
-          const baseY = typeof data.modelBaseY === "number" ? data.modelBaseY : 0;
-          const bob = moving ? Math.abs(Math.sin(now * .014 + data.phase)) * (species === "elephant" || species === "rhino" ? .035 : .055)
-            : data.state === "graze" ? Math.sin(now * .0015 + data.phase) * .008 : 0;
-          modelVisual.position.y = baseY + bob;
-          modelVisual.rotation.x = moving ? Math.sin(now * .012 + data.phase) * .012 : 0;
-        }
-        animal.position.y = moving && data.state === "flee" && species !== "elephant" && species !== "rhino" && !mixer
-          ? Math.abs(Math.sin(now * .014 + data.phase)) * .16
-          : damp(animal.position.y, 0, 5, dt);
-
-        if (trackingModeRef.current && flightMotion.height < 1.2 && data.state !== "hunted") {
-          const dx = animal.position.x - (data.trackLastX as number);
-          const dz = animal.position.z - (data.trackLastZ as number);
-          data.trackDistance = (data.trackDistance as number) + Math.hypot(dx, dz);
-          data.trackLastX = animal.position.x;
-          data.trackLastZ = animal.position.z;
-          if ((data.trackDistance as number) >= (species === "elephant" ? 2.8 : species === "rhino" ? 2.35 : species === "giraffe" ? 2.0 : 1.75)) {
-            addTrackStamp(animal, animal.position.x, animal.position.z, Math.atan2(-dx, -dz));
-            data.trackDistance = 0;
+          const modelVisual = data.modelVisual as THREE.Object3D | undefined;
+          if (modelVisual && !mixer) {
+            const baseY = typeof data.modelBaseY === "number" ? data.modelBaseY : 0;
+            const bob = moving ? Math.abs(Math.sin(now * .014 + data.phase)) * (species === "elephant" || species === "rhino" ? .035 : .055)
+              : data.state === "graze" ? Math.sin(now * .0015 + data.phase) * .008 : 0;
+            modelVisual.position.y = baseY + bob;
+            modelVisual.rotation.x = moving ? Math.sin(now * .012 + data.phase) * .012 : 0;
           }
-        }
-        if (trackingModeRef.current) (data.trackStamps as THREE.Group[] | undefined)?.forEach((stamp) => { stamp.visible = true; });
-      });
+          animal.position.y = moving && data.state === "flee" && species !== "elephant" && species !== "rhino" && !mixer
+            ? Math.abs(Math.sin(now * .014 + data.phase)) * .16
+            : damp(animal.position.y, 0, 5, wildlifeStepDt);
+  
+          if (trackingModeRef.current && flightMotion.height < 1.2 && data.state !== "hunted") {
+            const dx = animal.position.x - (data.trackLastX as number);
+            const dz = animal.position.z - (data.trackLastZ as number);
+            data.trackDistance = (data.trackDistance as number) + Math.hypot(dx, dz);
+            data.trackLastX = animal.position.x;
+            data.trackLastZ = animal.position.z;
+            if ((data.trackDistance as number) >= (species === "elephant" ? 2.8 : species === "rhino" ? 2.35 : species === "giraffe" ? 2.0 : 1.75)) {
+              addTrackStamp(animal, animal.position.x, animal.position.z, Math.atan2(-dx, -dz));
+              data.trackDistance = 0;
+            }
+          }
+          if (trackingModeRef.current) (data.trackStamps as THREE.Group[] | undefined)?.forEach((stamp) => { stamp.visible = true; });
+        });
+      }
       uiTimer += dt;
       if (uiTimer > .8) {
         setSpeed(Math.round(actualSpeed * 3.6));
