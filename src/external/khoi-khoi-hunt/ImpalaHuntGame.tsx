@@ -999,13 +999,44 @@ export default function ImpalaHuntGame() {
         if (lionActions.idle) { lionActions.idle.play(); activeLionAction = "idle"; }
       }
     };
+    const mountLionFallback = () => {
+      // Keep the predator gameplay-critical even if its optional remote GLB fails.
+      const root = new THREE.Group();
+      const coat = new THREE.MeshStandardMaterial({ color: "#b77c37", roughness: .94 });
+      const mane = new THREE.MeshStandardMaterial({ color: "#593923", roughness: .98 });
+      const muzzle = new THREE.MeshStandardMaterial({ color: "#d7b98b", roughness: .96 });
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(.31, .5, 5, 8), coat);
+      body.rotation.x = Math.PI / 2; body.position.set(0, .82, .02); body.scale.set(1, 1, 1.25); root.add(body);
+      const maneShape = new THREE.Mesh(new THREE.SphereGeometry(.38, 12, 9), mane);
+      maneShape.position.set(0, 1.13, -.36); maneShape.scale.set(1.05, 1.08, .92); root.add(maneShape);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(.21, 10, 8), coat);
+      head.position.set(0, 1.19, -.68); root.add(head);
+      const snout = new THREE.Mesh(new THREE.SphereGeometry(.12, 9, 7), muzzle);
+      snout.position.set(0, 1.1, -.86); snout.scale.set(1, .72, 1.15); root.add(snout);
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(.075, 8, 6), mane);
+        ear.position.set(side * .17, 1.36, -.62); ear.scale.set(.8, 1.15, .65); root.add(ear);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(.065, .085, .7, 7), coat);
+        leg.position.set(side * .22, .36, -.28); root.add(leg);
+        const farLeg = leg.clone(); farLeg.position.z = .38; root.add(farLeg);
+      }
+      const tail = new THREE.Mesh(new THREE.CylinderGeometry(.025, .04, .62, 6), coat);
+      tail.position.set(0, .92, .58); tail.rotation.x = -.72; root.add(tail);
+      const tailTuft = new THREE.Mesh(new THREE.ConeGeometry(.075, .2, 6), mane);
+      tailTuft.position.set(0, 1.19, .8); tailTuft.rotation.x = -.72; root.add(tailTuft);
+      root.traverse((object) => {
+        const mesh = object as THREE.Mesh;
+        if (mesh.isMesh) mesh.castShadow = mesh.receiveShadow = !isTouchDevice;
+      });
+      lionVisual = root;
+      lionVisualBaseY = 0;
+      lion.add(root);
+      lionLoaded = true;
+    };
     const loadLion = () => {
       if (lionRequested) return;
       lionRequested = true;
-      modelLoader.load(ASSET_URLS.lowPolyLion, mountLion, undefined, () => {
-        // The optional predator can fail gracefully; never fall back to a 30 MB model on phones.
-        lionMode = "patrol";
-      });
+      modelLoader.load(ASSET_URLS.lowPolyLion, mountLion, undefined, mountLionFallback);
     };
     let hunterMixer: any = null;
     let hunterActions: Record<string, any> = {};
@@ -1736,7 +1767,7 @@ export default function ImpalaHuntGame() {
               data.state = "drink"; data.stateTimer = 4.5 + (i % 4) * 1.25;
               animal.rotation.y = Math.atan2(-Math.cos(data.waterTargetAngle as number), Math.sin(data.waterTargetAngle as number));
             } else {
-              toWater.normalize(); moveActorWithWorldCollision(animal.position, toWater.x * dt * speedBySpecies[species] * .32, toWater.z * dt * speedBySpecies[species] * .32, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 2.45 : species === "rhino" ? 1.95 : 1.72);
+              toWater.normalize(); moveActorWithWorldCollision(animal.position, toWater.x * dt * speedBySpecies[species] * .32, toWater.z * dt * speedBySpecies[species] * .32, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 4.2 : species === "rhino" ? 1.95 : 1.72);
               animal.rotation.y = damp(animal.rotation.y, Math.atan2(-toWater.x, -toWater.z), 4, dt);
             }
           }
@@ -1777,7 +1808,7 @@ export default function ImpalaHuntGame() {
           data.stateTimer -= dt;
           const directionX = data.fleeX as number, directionZ = data.fleeZ as number;
           const speed = speedBySpecies[species] * (species === "elephant" ? 1 : 1 + Math.sin(now * .012 + data.phase) * .08);
-          moveActorWithWorldCollision(animal.position, directionX * speed * dt, directionZ * speed * dt, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 2.45 : species === "rhino" ? 1.95 : 1.72);
+          moveActorWithWorldCollision(animal.position, directionX * speed * dt, directionZ * speed * dt, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 4.2 : species === "rhino" ? 1.95 : 1.72);
           animal.rotation.y = damp(animal.rotation.y, Math.atan2(-directionX, -directionZ), 8, dt);
           if (data.stateTimer <= 0 && distance > detectionBySpecies[species] + 18) {
             data.state = "recover";
@@ -1792,7 +1823,7 @@ export default function ImpalaHuntGame() {
           const homeDistance = Math.hypot(toHomeX, toHomeZ);
           if (homeDistance > 1.2) {
             const directionX = toHomeX / homeDistance, directionZ = toHomeZ / homeDistance;
-            moveActorWithWorldCollision(animal.position, directionX * dt * speedBySpecies[species] * .38, directionZ * dt * speedBySpecies[species] * .38, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 2.45 : species === "rhino" ? 1.95 : 1.72);
+            moveActorWithWorldCollision(animal.position, directionX * dt * speedBySpecies[species] * .38, directionZ * dt * speedBySpecies[species] * .38, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 4.2 : species === "rhino" ? 1.95 : 1.72);
             animal.rotation.y = damp(animal.rotation.y, Math.atan2(-directionX, -directionZ), 3, dt);
           }
           if (data.stateTimer <= 0 || Math.hypot(toHomeX, toHomeZ) < 1.5) {
