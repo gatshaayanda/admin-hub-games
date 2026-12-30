@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
-import { chooseWildlifeDetour } from "./wildlife-navigation";
+import { chooseWildlifeDetour, findWildlifePath, type NavigationPoint } from "./wildlife-navigation";
 import { evaluateWildlifeAwareness } from "./wildlife-awareness";
 import { updateFlightMotion, type FlightMotion } from "./flight-state";
 import { getSpearThrowPose, SPEAR_THROW_DURATION, SPEAR_THROW_RELEASE_AT } from "./spear-throw-state";
@@ -912,14 +912,70 @@ export default function ImpalaHuntGame() {
       root.position.y -= fitted.min.y;
       root.updateMatrixWorld(true);
     };
-    const loadGrab3D = (url: string, onReady: (root: THREE.Group, animations: any[]) => void, onError: () => void = () => {}) => {
+    const addGrab3DFallback = (url: string) => {
+      console.warn("[Khoi Hunt] Grab3D asset failed; using visible camp fallback:", url);
+      const slug = url.split("/").filter(Boolean).slice(-2, -1)[0] || "";
+      const straw = new THREE.MeshStandardMaterial({ color: "#9a8152", roughness: 1 });
+      const thatch = new THREE.MeshStandardMaterial({ color: "#75613c", roughness: 1 });
+      const stone = new THREE.MeshStandardMaterial({ color: "#77705f", roughness: 1 });
+      const wood = new THREE.MeshStandardMaterial({ color: "#69482d", roughness: 1 });
+      const dark = new THREE.MeshStandardMaterial({ color: "#30251b", roughness: 1 });
+      const placeHut = (x: number, z: number, rotation: number) => {
+        const hut = new THREE.Group();
+        const walls = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.95, 2.45, 9, 1, true), straw);
+        walls.position.y = 1.22; hut.add(walls);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(2.35, 1.75, 9), thatch);
+        roof.position.y = 3.25; hut.add(roof);
+        const door = new THREE.Mesh(new THREE.BoxGeometry(.72,1.45,.12),dark);
+        door.position.set(0,.72,1.82); hut.add(door);
+        hut.position.set(x,0,z); hut.rotation.y=rotation; scene.add(hut);
+        addCollider(x,z,1.8,4.2); addProjectileBlocker(x,z,1.8,4.2);
+      };
+      const placeFire = (x: number,z: number) => {
+        const fire = new THREE.Group();
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(.82,.18,6,16),stone);
+        ring.rotation.x=Math.PI/2; ring.position.y=.16; fire.add(ring);
+        for(let i=0;i<5;i++){const log=new THREE.Mesh(new THREE.CylinderGeometry(.09,.11,1.15,6),wood);log.rotation.z=Math.PI/2;log.rotation.y=i*.63;log.position.y=.22;fire.add(log);}
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(.34,1.05,7),new THREE.MeshBasicMaterial({color:"#ef8a32"}));
+        flame.position.y=.78; fire.add(flame); fire.position.set(x,0,z); scene.add(fire);
+      };
+      const placeTable = (x:number,z:number) => {
+        const table=new THREE.Group();
+        const top=new THREE.Mesh(new THREE.BoxGeometry(2.1,.2,1.15),wood);top.position.y=1.05;table.add(top);
+        for(const dx of [-.82,.82])for(const dz of [-.38,.38]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.14,1,.14),wood);leg.position.set(dx,.5,dz);table.add(leg);}
+        table.position.set(x,0,z);scene.add(table);addCollider(x,z,.85,1.2);
+      };
+      const placeLogs = (x:number,z:number) => {
+        for(let i=0;i<7;i++){const log=new THREE.Mesh(new THREE.CylinderGeometry(.13,.15,1.5,6),wood);log.rotation.z=Math.PI/2;log.rotation.y=(i%3)*.16;log.position.set(x+(i%2)*.12,.18+Math.floor(i/2)*.16,z+(i%3)*.12);scene.add(log);}
+      };
+      if (slug === "straw-hut") {
+        placeHut(-2.7,-2.1,Math.PI/4);
+        [[-12,-8],[0,-15],[12,-8],[-12,9],[12,9]].forEach(([x,z],i)=>placeHut(villageCenter.x+x,villageCenter.z+z,i*Math.PI/2));
+      } else if (slug === "campfire") {
+        placeFire(2.35,1.65); placeFire(villageCenter.x,villageCenter.z+8.5);
+      } else if (slug === "crafting-table") {
+        placeTable(3.1,-1); placeTable(villageCenter.x-8,villageCenter.z+5);
+      } else if (slug === "firewood-pile" || slug === "wood-log-bundle") {
+        placeLogs(slug === "firewood-pile" ? -4.7 : 4.45,slug === "firewood-pile" ? 1.8 : 2.65);
+        placeLogs(villageCenter.x+(slug === "firewood-pile"?5.5:-5.5),villageCenter.z+9.2);
+      } else if (slug === "village-well") {
+        const well=new THREE.Group();
+        const base=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.18,.85,12),stone);base.position.y=.42;well.add(base);
+        const hole=new THREE.Mesh(new THREE.CylinderGeometry(.68,.68,.12,12),dark);hole.position.y=.88;well.add(hole);
+        for(let i=0;i<4;i++){const post=new THREE.Mesh(new THREE.BoxGeometry(.12,2,.12),wood);post.position.set(i<2?-.9:.9,1.45,i%2?-.9:.9);well.add(post);}
+        const beam=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,2.1,6),wood);beam.rotation.z=Math.PI/2;beam.position.y=2.45;well.add(beam);
+        well.position.set(villageCenter.x,0,villageCenter.z-2.4);scene.add(well);
+        addCollider(well.position.x,well.position.z,1.15,2.5);addProjectileBlocker(well.position.x,well.position.z,1.15,2.5);
+      }
+    };
+    const loadGrab3D = (url: string, onReady: (root: THREE.Group, animations: any[]) => void, onError?: () => void) => {
       modelLoader.load(url, (gltf) => {
         const root = gltf.scene as THREE.Group;
         prepareGrab3D(root);
         onReady(root, gltf.animations || []);
       }, undefined, () => {
-        // Keep procedural fallbacks active if an optional model cannot load.
-        onError();
+        if (onError) onError();
+        else addGrab3DFallback(url);
       });
     };
     type StaticModelPlacement = { x: number; y: number; z: number; rotationY?: number; scale?: number };
@@ -1712,19 +1768,20 @@ export default function ImpalaHuntGame() {
     camera.position.set(hunter.position.x - forward.x * 12.5, 6.2, hunter.position.z - forward.z * 12.5);
     camera.lookAt(hunter.position.x + forward.x * 14, 1.6, hunter.position.z + forward.z * 14);
     cameraLookTarget.set(hunter.position.x + forward.x * 14, 1.6, hunter.position.z + forward.z * 14);
+    const wildlifeCanOccupy = (x: number,z: number,radius: number,height: number) => {
+      if(x<worldBounds.west||x>worldBounds.east||z>worldBounds.north||z<worldBounds.south)return false;
+      const nearby=nearbyColliders(x,z);
+      for(let i=0;i<nearby.length;i++){
+        const obstacle=nearby[i];
+        if(height<=obstacle.minY||0>=obstacle.maxY)continue;
+        const ox=(x-obstacle.x)/(obstacle.radiusX+radius),oz=(z-obstacle.z)/(obstacle.radiusZ+radius);
+        if(ox*ox+oz*oz<1)return false;
+      }
+      return true;
+    };
     const moveActorWithWorldCollision = (position: THREE.Vector3, dx: number, dz: number, radius: number, height: number, allowDetour = false) => {
       const startX = position.x, startZ = position.z;
-      const clearAt = (x: number, z: number) => {
-        if (x < worldBounds.west || x > worldBounds.east || z > worldBounds.north || z < worldBounds.south) return false;
-        const nearby = nearbyColliders(x, z);
-        for (let i = 0; i < nearby.length; i++) {
-          const obstacle = nearby[i];
-          if (height <= obstacle.minY || 0 >= obstacle.maxY) continue;
-          const ox = (x - obstacle.x) / (obstacle.radiusX + radius), oz = (z - obstacle.z) / (obstacle.radiusZ + radius);
-          if (ox * ox + oz * oz < 1) return false;
-        }
-        return true;
-      };
+      const clearAt = (x: number, z: number) => wildlifeCanOccupy(x,z,radius,height);
       const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / .22));
       const sx = dx / steps, sz = dz / steps;
       for (let i = 0; i < steps; i++) {
@@ -2539,8 +2596,35 @@ export default function ImpalaHuntGame() {
               data.state = "drink"; data.stateTimer = 4.5 + (i % 4) * 1.25;
               animal.rotation.y = Math.atan2(-Math.cos(data.waterTargetAngle as number), Math.sin(data.waterTargetAngle as number));
             } else {
-              toWater.normalize(); moveActorWithWorldCollision(animal.position, toWater.x * dt * speedBySpecies[species] * .32, toWater.z * dt * speedBySpecies[species] * .32, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 4.2 : species === "rhino" ? 1.95 : 1.72, true);
-              animal.rotation.y = damp(animal.rotation.y, Math.atan2(-toWater.x, -toWater.z), 4, dt);
+              const bodyRadius = species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48;
+              const bodyHeight = species === "elephant" ? 2.55 : species === "giraffe" ? 4.2 : species === "rhino" ? 1.95 : 1.72;
+              data.waterRouteTimer = Math.max(0,(data.waterRouteTimer as number || 0)-dt);
+              let route = data.waterRoute as NavigationPoint[] | undefined;
+              const routeTargetChanged = Math.hypot((data.waterRouteTargetX as number ?? Infinity)-targetX,(data.waterRouteTargetZ as number ?? Infinity)-targetZ) > 1;
+              if(!route?.length || data.waterRouteTimer<=0 || routeTargetChanged){
+                route=findWildlifePath(animal.position.x,animal.position.z,targetX,targetZ,
+                  (x,z)=>wildlifeCanOccupy(x,z,bodyRadius,bodyHeight),2.2,6500) || undefined;
+                data.waterRoute=route || [];
+                data.waterRouteTargetX=targetX;data.waterRouteTargetZ=targetZ;
+                data.waterRouteTimer=3.2;
+              }
+              if(route?.length){
+                const waypoint=route[0];
+                const waypointX=waypoint.x-animal.position.x,waypointZ=waypoint.z-animal.position.z;
+                const waypointDistance=Math.hypot(waypointX,waypointZ);
+                if(waypointDistance<1.15)route.shift();
+                const next=route[0] || {x:targetX,z:targetZ};
+                const nextX=next.x-animal.position.x,nextZ=next.z-animal.position.z;
+                const nextDistance=Math.hypot(nextX,nextZ)||1;
+                const beforeX=animal.position.x,beforeZ=animal.position.z;
+                moveActorWithWorldCollision(animal.position,nextX/nextDistance*dt*speedBySpecies[species]*.32,nextZ/nextDistance*dt*speedBySpecies[species]*.32,bodyRadius,bodyHeight,true);
+                if(Math.hypot(animal.position.x-beforeX,animal.position.z-beforeZ)<.015)data.waterRouteTimer=0;
+                animal.rotation.y=damp(animal.rotation.y,Math.atan2(-nextX,-nextZ),4,dt);
+              } else {
+                // If the search budget cannot find a route, pause and retry rather
+                // than repeatedly walking into the same terrain face.
+                data.waterRouteTimer=.8;
+              }
             }
           }
         } else if (data.state === "drink") {
