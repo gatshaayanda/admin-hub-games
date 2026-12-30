@@ -564,21 +564,34 @@ export default function ImpalaHuntGame() {
     // Downloaded lightweight models replace the zebra, elephant, rhino and giraffe
     // fallbacks when available; kudu and wildebeest retain their procedural silhouettes.
     const herdPlans: Array<{ species: HerdSpecies; count: number; center: [number, number]; radius: number }> = [
-      { species: "impala", count: 7, center: [22, -42], radius: 12 },
-      { species: "zebra", count: 6, center: [-38, -88], radius: 14 },
-      { species: "wildebeest", count: 5, center: [66, -118], radius: 13 },
-      { species: "kudu", count: 4, center: [-72, -148], radius: 12 },
-      { species: "elephant", count: 3, center: [36, -190], radius: 10 },
-      { species: "impala", count: 5, center: [22, -265], radius: 15 },
-      { species: "kudu", count: 4, center: [-112, -315], radius: 14 },
-      { species: "zebra", count: 4, center: [112, -322], radius: 14 },
-      { species: "rhino", count: 2, center: [-126, -255], radius: 9 },
-      { species: "giraffe", count: 3, center: [122, -172], radius: 14 },
+      { species: "impala", count: 10, center: [22, -42], radius: 17 },
+      { species: "zebra", count: 8, center: [-38, -88], radius: 18 },
+      { species: "wildebeest", count: 7, center: [66, -118], radius: 17 },
+      { species: "kudu", count: 6, center: [-72, -148], radius: 17 },
+      { species: "elephant", count: 4, center: [36, -190], radius: 14 },
+      { species: "impala", count: 8, center: [22, -265], radius: 19 },
+      { species: "kudu", count: 6, center: [-112, -315], radius: 18 },
+      { species: "zebra", count: 7, center: [112, -322], radius: 18 },
+      { species: "rhino", count: 3, center: [-126, -255], radius: 12 },
+      { species: "giraffe", count: 5, center: [122, -172], radius: 18 },
     ];
     const herd: THREE.Group[] = [];
     const herdFallbacks: THREE.Group[] = [];
     const carriedAnimals: THREE.Group[] = [];
     const alarmedHerds = new Set<string>();
+    const populationRules: Record<HerdSpecies, { target: number; cap: number; recoveryThreshold: number }> = {
+      impala: { target: 18, cap: 26, recoveryThreshold: 15 },
+      zebra: { target: 15, cap: 22, recoveryThreshold: 12 },
+      wildebeest: { target: 9, cap: 14, recoveryThreshold: 7 },
+      kudu: { target: 12, cap: 18, recoveryThreshold: 9 },
+      elephant: { target: 5, cap: 8, recoveryThreshold: 4 },
+      rhino: { target: 3, cap: 5, recoveryThreshold: 2 },
+      giraffe: { target: 5, cap: 8, recoveryThreshold: 4 },
+    };
+    const populationRecoveryClock: Record<HerdSpecies, number> = {
+      impala: 0, zebra: 0, wildebeest: 0, kudu: 0, elephant: 0, rhino: 0, giraffe: 0,
+    };
+    let attachWildlifeModel: (animal: THREE.Group, fallback: THREE.Group, species: HerdSpecies) => void = () => {};
     herdPlans.forEach((plan, herdIndex) => {
       for (let index = 0; index < plan.count; index++) {
         const fallback = makeHerdAnimal(plan.species, index + herdIndex * 11);
@@ -657,6 +670,7 @@ export default function ImpalaHuntGame() {
       animal.userData.trackDistance = 0;
       addTrackStamp(animal, animal.position.x, animal.position.z, animal.rotation.y);
     });
+    const wildlifeModelTemplates = new Map<HerdSpecies, { source: THREE.Group; animations: any[] }>();
     const modelLoader = new GLTFLoader();
     const prepareGrab3D = (root: THREE.Object3D) => {
       // GLB/glTF 2.0 is Y-up. Keep authored transforms and cap texture filtering
@@ -1147,48 +1161,55 @@ export default function ImpalaHuntGame() {
       undefined,
       () => { loadStatus.hunter = "fallback"; },
     );
+    attachWildlifeModel = (animal, fallback, species) => {
+      const template = wildlifeModelTemplates.get(species);
+      if (!template || animal.userData.modelLoaded) return;
+      const visual = SkeletonUtils.clone(template.source) as THREE.Group;
+      animal.remove(fallback); animal.add(visual);
+      const mixer = new (THREE as any).AnimationMixer(visual);
+      const find = (pattern: RegExp) => template.animations.find((clip: any) => pattern.test(clip.name));
+      const clips: Record<string, any> = { eat: find(/eat|graze|feed/i), idle: find(/idle|stand/i), run: find(/run|gallop/i), sleep: find(/sleep|rest/i), walk: find(/walk/i) };
+      const actions: Record<string, any> = {};
+      Object.entries(clips).forEach(([name, clip]) => { if (clip) actions[name] = mixer.clipAction(clip); });
+      const initialName = actions.idle ? "idle" : actions.walk ? "walk" : actions.run ? "run" : Object.keys(actions)[0] || "idle";
+      const initialAction = actions[initialName]; if (initialAction) initialAction.play();
+      animal.userData.modelLoaded = true; animal.userData.modelVisual = visual; animal.userData.modelBaseY = visual.position.y;
+      animal.userData.mixer = mixer; animal.userData.animationActions = actions;
+      animal.userData.currentAnimation = initialName; animal.userData.currentAnimationAction = initialAction;
+    };
     const loadAnimatedHerdModel = (url: string, species: HerdSpecies, height: number) => {
       loadGrab3D(url, (source, animations) => {
         if (!animations.length) { if (species === "impala") loadStatus.impala = "fallback"; return; }
-        fitModelHeight(source, height);
-        source.rotation.y = Math.PI; // Animundo animal rigs face +Z; gameplay forward is -Z.
-        herd.forEach((animal, index) => {
-          if (animal.userData.species !== species) return;
-          const visual = SkeletonUtils.clone(source) as THREE.Group;
-          animal.remove(herdFallbacks[index]);
-          animal.add(visual);
-          const mixer = new (THREE as any).AnimationMixer(visual);
-          const find = (pattern: RegExp) => animations.find((clip: any) => pattern.test(clip.name));
-          const clips: Record<string, any> = {
-            eat: find(/eat|graze|feed/i),
-            idle: find(/idle|stand/i),
-            run: find(/run|gallop/i),
-            sleep: find(/sleep|rest/i),
-            walk: find(/walk/i),
-          };
-          const actions: Record<string, any> = {};
-          Object.entries(clips).forEach(([name, clip]) => { if (clip) actions[name] = mixer.clipAction(clip); });
-          const initialName = actions.idle ? "idle" : actions.walk ? "walk" : actions.run ? "run" : Object.keys(actions)[0] || "idle";
-          const initialAction = actions[initialName];
-          if (initialAction) initialAction.play();
-          animal.userData.modelLoaded = true;
-          animal.userData.modelVisual = visual;
-          animal.userData.modelBaseY = visual.position.y;
-          animal.userData.mixer = mixer;
-          animal.userData.animationActions = actions;
-          animal.userData.currentAnimation = initialName;
-          animal.userData.currentAnimationAction = initialAction;
-        });
+        fitModelHeight(source, height); source.rotation.y = Math.PI;
+        wildlifeModelTemplates.set(species, { source, animations });
+        herd.forEach((animal, index) => { if (animal.userData.species === species) attachWildlifeModel(animal, herdFallbacks[index], species); });
         if (species === "impala") loadStatus.impala = "loaded";
-      }, () => {
-        if (species === "impala") loadStatus.impala = "fallback";
-      });
+      }, () => { if (species === "impala") loadStatus.impala = "fallback"; });
     };
     loadAnimatedHerdModel(ASSET_URLS.animatedImpala, "impala", 1.32);
     loadAnimatedHerdModel(ASSET_URLS.animatedZebra, "zebra", 1.72);
     loadAnimatedHerdModel(ASSET_URLS.animatedWildebeest, "wildebeest", 1.86);
     loadAnimatedHerdModel(ASSET_URLS.animatedRhino, "rhino", 1.78);
     loadAnimatedHerdModel(ASSET_URLS.animatedGiraffe, "giraffe", 4.35);
+    const spawnWildlife = (species: HerdSpecies, x: number, z: number, seedOffset: number) => {
+      const fallback = makeHerdAnimal(species, 900 + seedOffset);
+      const animal = new THREE.Group(); animal.add(fallback);
+      const bodyWidth = species === "elephant" ? 1.18 : species === "rhino" ? 1.12 : species === "giraffe" ? 1.04 : 1.16;
+      animal.scale.set(bodyWidth, species === "giraffe" ? 1.04 : 1.1, bodyWidth);
+      animal.position.set(x, 0, z);
+      const phase = random() * Math.PI * 2;
+      animal.userData = { ...animal.userData, species, herdId: species, homeX: x, homeZ: z, herdOriginX: x, herdOriginZ: z,
+        state: "graze", stateTimer: 3 + random() * 7, phase, alertDelay: random() * .8,
+        awareness: .78 + random() * .48, temperament: .72 + random() * .62,
+        socialDistance: (species === "elephant" ? 3.8 : species === "rhino" ? 3.1 : 2.35) + random() * 1.1,
+        hungerNeed: .18 + random() * .34, thirstNeed: .32 + random() * .34, fleeX: 0, fleeZ: 0,
+        waterNeed: .32 + random() * .34, waterTargetAngle: phase, trackStamps: [],
+        trackLastX: x, trackLastZ: z, trackDistance: 0 };
+      herd.push(animal); herdFallbacks.push(fallback); scene.add(animal);
+      attachWildlifeModel(animal, fallback, species);
+      addTrackStamp(animal, x, z, animal.rotation.y);
+    };
+    let populationClock = 0;
     herd.forEach((animal) => animal.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = !isTouchDevice; }));
 
     const arrows: Array<{ mesh: THREE.Group; velocity: THREE.Vector3; age: number }> = [];
@@ -1747,6 +1768,37 @@ export default function ImpalaHuntGame() {
       camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * 8.5));
       cameraLookTarget.lerp(target, 1 - Math.exp(-dt * 10));
       camera.lookAt(cameraLookTarget);
+      // Gradual recovery: carcasses remain counted against the species cap
+      // until they naturally age out, preventing kills from bypassing limits.
+      populationClock += dt;
+      if (populationClock >= 8) {
+        const elapsed = populationClock; populationClock = 0;
+        (Object.keys(populationRules) as HerdSpecies[]).forEach((species) => {
+          const rule = populationRules[species];
+          const members = herd.filter((a) => a.userData.species === species && !a.userData.populationRetired);
+          const living = members.filter((a) => !a.userData.hunted).length;
+          if (living >= rule.recoveryThreshold || members.length >= rule.cap) { populationRecoveryClock[species] = 0; return; }
+          populationRecoveryClock[species] += elapsed;
+          if (populationRecoveryClock[species] < 48 || living >= rule.target) return;
+          const habitats = herdPlans.filter((p) => p.species === species);
+          for (let attempt = 0; attempt < 12; attempt++) {
+            const habitat = habitats[Math.floor(random() * habitats.length)];
+            const angle = random() * Math.PI * 2, radius = habitat.radius + 12 + random() * 20;
+            const x = habitat.center[0] + Math.cos(angle) * radius, z = habitat.center[1] + Math.sin(angle) * radius;
+            if (Math.hypot(x - hunter.position.x, z - hunter.position.z) < 65 ||
+                Math.hypot(x - camp.position.x, z - camp.position.z) < 32 ||
+                Math.hypot(x - waterhole.x, z - waterhole.z) < waterhole.radius + 7) continue;
+            if (herd.some((a) => !a.userData.populationRetired && Math.hypot(a.position.x - x, a.position.z - z) < 4.5)) continue;
+            spawnWildlife(species, x, z, Math.floor(now + attempt + herd.length * 17));
+            populationRecoveryClock[species] = 0; break;
+          }
+        });
+      }
+      herd.forEach((animal) => {
+        if (!animal.userData.hunted || animal.userData.populationRetired || animal.userData.carried) return;
+        if (now - (animal.userData.hitStart as number) < 180000) return;
+        scene.remove(animal); animal.userData.populationRetired = true;
+      });
       // Wildlife state machine: graze/rest -> alert -> alarm/flee -> regroup.
       // Reactions are staggered by animal, while alarmed herd-mates cascade into flight.
       const shotNoise = now - lastShot < 900;
@@ -1781,6 +1833,7 @@ export default function ImpalaHuntGame() {
       herd.forEach((animal, i) => {
         const data = animal.userData;
         if (data.hunted) {
+          if (data.populationRetired) return;
           if (data.fallComplete === true && !data.carried && carriedAnimals.length < 3 && animal.position.distanceTo(hunter.position) < 2.35 && flightMotion.height < 1.2) {
             data.carried = true;
             carriedAnimals.push(animal);
