@@ -290,6 +290,7 @@ export default function ImpalaHuntGame() {
   const inputRef = useRef<InputState>({ steer: 0, throttle: 0, sprint: false, fire: false, lift: 0, aimX: 0, aimY: 0 });
   const touchOriginRef = useRef<TouchOrigin | null>(null);
   const [started, setStarted] = useState(false);
+  const startedRef = useRef(false);
   const [hunterName, setHunterName] = useState(() => {
     try { return typeof window !== "undefined" ? (window.localStorage.getItem("khoi-hunt-player-name") || "Hunter").slice(0, 18) : "Hunter"; }
     catch { return "Hunter"; }
@@ -360,6 +361,13 @@ export default function ImpalaHuntGame() {
     }
     // Lower the raster workload on handhelds and keep a modest cap on desktop.
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.0 : 1.25));
+    const targetFrameMs = isTouchDevice ? 1000 / 30 : 1000 / 60;
+    let lastPresentedFrame = 0;
+    let measuredFrames = 0, measuredFrameMs = 0, diagnosticAt = performance.now();
+    const diagnostics = document.createElement("div");
+    diagnostics.setAttribute("aria-live", "off");
+    diagnostics.style.cssText = "position:absolute;left:8px;bottom:8px;z-index:7;padding:5px 7px;border-radius:5px;background:#101810c9;color:#e8f0d8;font:9px/1.35 monospace;pointer-events:none;display:none";
+    diagnostics.textContent = "PERF · measuring"; host.appendChild(diagnostics);
     renderer.setSize(host.clientWidth || 900, host.clientHeight || 560);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1633,7 +1641,14 @@ export default function ImpalaHuntGame() {
       const template = wildlifeModelTemplates.get(species);
       if (!template || animal.userData.modelLoaded) return;
       const visual = SkeletonUtils.clone(template.source) as THREE.Group;
-      animal.remove(fallback); animal.add(visual);
+      animal.remove(fallback);
+      fallback.traverse((object: THREE.Object3D) => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry?.dispose();
+        (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((material: THREE.Material) => material.dispose());
+      });
+      animal.add(visual);
       const mixer = new (THREE as any).AnimationMixer(visual);
       const find = (pattern: RegExp) => template.animations.find((clip: any) => pattern.test(clip.name));
       const clips: Record<string, any> = { eat: find(/eat|graze|feed/i), idle: find(/idle|stand/i), run: find(/run|gallop/i), sleep: find(/sleep|rest/i), walk: find(/walk/i) };
@@ -1818,6 +1833,13 @@ export default function ImpalaHuntGame() {
     // Wildlife brain/navigation runs at 12 Hz; RAF remains continuous for camera and scene rendering.
     let wildlifeSimulationAccumulator = 0;
     const render = (now: number) => {
+      if (now - lastPresentedFrame < targetFrameMs) { raf = requestAnimationFrame(render); return; }
+      const rawFrameMs = lastPresentedFrame ? now - lastPresentedFrame : targetFrameMs;
+      lastPresentedFrame = now; measuredFrames++; measuredFrameMs += rawFrameMs;
+      if (now - diagnosticAt >= 1000) {
+        diagnostics.textContent = `PERF · ${Math.round(measuredFrames * 1000 / measuredFrameMs)} FPS · ${Math.round(measuredFrameMs / measuredFrames)} ms · ${isTouchDevice ? "30 FPS MOBILE CAP" : "60 FPS CAP"}`;
+        diagnostics.style.display = startedRef.current ? "block" : "none"; measuredFrames = 0; measuredFrameMs = 0; diagnosticAt = now;
+      }
       const dt = Math.min(.04, Math.max(.001, (now - last) / 1000)); last = now;
       const elapsed = now / 1000;
       const sunPhase = (elapsed % dayCycleSeconds) / dayCycleSeconds * Math.PI * 2 - Math.PI / 2;
@@ -2439,15 +2461,20 @@ export default function ImpalaHuntGame() {
         if (!animal.userData.hunted || animal.userData.populationRetired || animal.userData.carried) return;
         const decayStart = Math.max(animal.userData.hitStart as number, (animal.userData.carcassStoredAt as number) || 0);
         if (now - decayStart < 180000) return;
-        scene.remove(animal); animal.userData.populationRetired = true; carcassPopulationChanged = true;
+        scene.remove(animal);
+        const mixer = animal.userData.mixer as THREE.AnimationMixer | undefined;
+        if (mixer) { mixer.stopAllAction(); const visual = animal.userData.modelVisual as THREE.Object3D | undefined; if (visual) mixer.uncacheRoot(visual); }
+        animal.userData.mixer = null; animal.userData.animationActions = null; animal.userData.currentAnimationAction = null;
+        animal.userData.populationRetired = true; carcassPopulationChanged = true;
       });
       if (savedWildlifeAt && Date.now() - savedWildlifeAt >= 180000) {
         (Object.keys(savedWildlifeCarcassDebt) as HerdSpecies[]).forEach((species) => { savedWildlifeCarcassDebt[species] = 0; });
         savedWildlifeAt = 0; carcassPopulationChanged = true;
       }
       if (carcassPopulationChanged) persistWildlifePopulation();
-      wildlifeSimulationAccumulator += dt;
-      if (wildlifeSimulationAccumulator >= 1 / 12) {
+      if (startedRef.current) wildlifeSimulationAccumulator += dt;
+      else wildlifeSimulationAccumulator = 0;
+      if (startedRef.current && wildlifeSimulationAccumulator >= 1 / 12) {
         const wildlifeStepDt = Math.min(.18, wildlifeSimulationAccumulator);
         wildlifeSimulationAccumulator = 0;
         // Wildlife state machine: graze/rest -> alert -> alarm/flee -> regroup.
@@ -2847,7 +2874,7 @@ export default function ImpalaHuntGame() {
     const resize = () => { const w = host.clientWidth || 900, h = host.clientHeight || 560; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const observer = new ResizeObserver(resize); observer.observe(host); resize();
     raf = requestAnimationFrame(render);
-    return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener("khoi-hunt-name-update", updateHunterNameTag); scene.traverse((o: THREE.Object3D) => { const mesh = o as THREE.Mesh; if (mesh.geometry) mesh.geometry.dispose(); if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m: THREE.Material) => m.dispose()); }); renderer.dispose(); if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement); };
+    return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener("khoi-hunt-name-update", updateHunterNameTag); if (diagnostics.parentElement === host) host.removeChild(diagnostics); scene.traverse((o: THREE.Object3D) => { const mesh = o as THREE.Mesh; if (mesh.geometry) mesh.geometry.dispose(); if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m: THREE.Material) => m.dispose()); }); renderer.dispose(); if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement); };
   }, []);
 
   useEffect(() => {
@@ -2936,7 +2963,7 @@ export default function ImpalaHuntGame() {
         <div className="impala-stick" style={{ ["--sx" as string]: `${stick.x * 40}px`, ["--sy" as string]: `${stick.y * 40}px` } as React.CSSProperties} onPointerDown={beginStick} onPointerMove={updateStick} onPointerUp={endStick} onPointerCancel={endStick} aria-label="Movement joystick"><div className="impala-stick-label">MOVE / TURN</div></div>
         <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onPointerDown={() => { inputRef.current.fire = true; }} onPointerUp={() => { inputRef.current.fire = false; }} onPointerCancel={() => { inputRef.current.fire = false; }} onPointerLeave={() => { inputRef.current.fire = false; }}>HOLD SPEAR · RELEASE TO THROW</button><div className="impala-flight" aria-label="Flight controls"><button type="button" onPointerDown={() => { inputRef.current.lift = 1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↑ ASCEND</button><button type="button" onPointerDown={() => { inputRef.current.lift = -1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↓ DESCEND</button></div>{nearbyInteraction && <button type="button" className="impala-interact" onClick={() => { interactionRequestRef.current = true; }}>{nearbyInteraction === "spears" ? "INTERACT · PICK UP SPEARS" : "INTERACT · DROP OFF RESOURCES"}</button>}</div>
       </div></>}
-      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">BOTSWANA · FIELD RECORD</div><h1>IMPALA HUNT</h1><p style={{margin:"0 0 16px"}}>Start at your original field camp or continue your saved field record.</p><label htmlFor="impala-hunter-name" style={{display:"block",textAlign:"left",fontSize:11,fontWeight:900,letterSpacing:".08em",marginTop:8,color:"#dce8c3"}}>HUNTER NAME</label><input id="impala-hunter-name" value={hunterName} maxLength={18} onChange={(event) => setHunterName(event.target.value)} placeholder="Enter your name" style={{width:"100%",boxSizing:"border-box",marginTop:7,minHeight:44,padding:"10px 12px",borderRadius:7,border:"1px solid #d4e2b6",background:"#0f1b13",color:"#f5f1df",fontSize:16}}/><div style={{display:"flex",gap:8,marginTop:14}}><button type="button" style={{marginTop:0,flex:1}} onClick={() => { const name = hunterName.trim().slice(0, 18) || "Hunter"; try { window.localStorage.setItem("khoi-hunt-player-name", name); window.localStorage.setItem("khoi-hunt-camp-progress", JSON.stringify({hunts:0,deaths:0,spears:10})); } catch { /* progress can continue in this session */ } setHunterName(name); setHunts(0); setDeaths(0); setSpearCount(10); spearCountRef.current = 10; setHasSavedGame(false); setStarted(true); setMessage("NEW FIELD RECORD · Your village supplies include 10 complimentary spears. Visit the village rack to resupply."); }}>NEW GAME</button><button type="button" disabled={!hasSavedGame} style={{marginTop:0,flex:1,background:hasSavedGame?"#e4e9d8":"#6b7564",color:hasSavedGame?"#17251b":"#e0e4dc",opacity:hasSavedGame?1:.55}} onClick={() => { try { const record = JSON.parse(window.localStorage.getItem("khoi-hunt-camp-progress") || "{}"); setHunts(Number.isFinite(record.hunts)?Math.max(0,Math.floor(record.hunts)):0); setDeaths(Number.isFinite(record.deaths)?Math.max(0,Math.floor(record.deaths)):0); const loadedSpears=Number.isFinite(record.spears)?Math.max(0,Math.min(10,Math.floor(record.spears))):10; setSpearCount(loadedSpears); spearCountRef.current=loadedSpears; const savedName=(window.localStorage.getItem("khoi-hunt-player-name")||hunterName||"Hunter").slice(0,18); setHunterName(savedName); } catch { /* existing in-memory progress is retained */ } setStarted(true); setMessage("FIELD RECORD LOADED · Resuming at your original field camp with your saved hunt record."); }}>LOAD GAME</button></div><p style={{fontSize:10,opacity:.78,marginBottom:0}}>Your name stays above the hunter. Begin at camp with 10 complimentary spears. The village is a separate destination for resupply and deliveries. Field records save on this device.</p></div></div>}
+      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">BOTSWANA · FIELD RECORD</div><h1>IMPALA HUNT</h1><p style={{margin:"0 0 16px"}}>Start at your original field camp or continue your saved field record.</p><label htmlFor="impala-hunter-name" style={{display:"block",textAlign:"left",fontSize:11,fontWeight:900,letterSpacing:".08em",marginTop:8,color:"#dce8c3"}}>HUNTER NAME</label><input id="impala-hunter-name" value={hunterName} maxLength={18} onChange={(event) => setHunterName(event.target.value)} placeholder="Enter your name" style={{width:"100%",boxSizing:"border-box",marginTop:7,minHeight:44,padding:"10px 12px",borderRadius:7,border:"1px solid #d4e2b6",background:"#0f1b13",color:"#f5f1df",fontSize:16}}/><div style={{display:"flex",gap:8,marginTop:14}}><button type="button" style={{marginTop:0,flex:1}} onClick={() => { const name = hunterName.trim().slice(0, 18) || "Hunter"; try { window.localStorage.setItem("khoi-hunt-player-name", name); window.localStorage.setItem("khoi-hunt-camp-progress", JSON.stringify({hunts:0,deaths:0,spears:10})); } catch { /* progress can continue in this session */ } setHunterName(name); setHunts(0); setDeaths(0); setSpearCount(10); spearCountRef.current = 10; setHasSavedGame(false); startedRef.current = true; setStarted(true); setMessage("NEW FIELD RECORD · Your village supplies include 10 complimentary spears. Visit the village rack to resupply."); }}>NEW GAME</button><button type="button" disabled={!hasSavedGame} style={{marginTop:0,flex:1,background:hasSavedGame?"#e4e9d8":"#6b7564",color:hasSavedGame?"#17251b":"#e0e4dc",opacity:hasSavedGame?1:.55}} onClick={() => { try { const record = JSON.parse(window.localStorage.getItem("khoi-hunt-camp-progress") || "{}"); setHunts(Number.isFinite(record.hunts)?Math.max(0,Math.floor(record.hunts)):0); setDeaths(Number.isFinite(record.deaths)?Math.max(0,Math.floor(record.deaths)):0); const loadedSpears=Number.isFinite(record.spears)?Math.max(0,Math.min(10,Math.floor(record.spears))):10; setSpearCount(loadedSpears); spearCountRef.current=loadedSpears; const savedName=(window.localStorage.getItem("khoi-hunt-player-name")||hunterName||"Hunter").slice(0,18); setHunterName(savedName); } catch { /* existing in-memory progress is retained */ } startedRef.current = true; setStarted(true); setMessage("FIELD RECORD LOADED · Resuming at your original field camp with your saved hunt record."); }}>LOAD GAME</button></div><p style={{fontSize:10,opacity:.78,marginBottom:0}}>Your name stays above the hunter. Begin at camp with 10 complimentary spears. The village is a separate destination for resupply and deliveries. Field records save on this device.</p></div></div>}
     </section>
   </main>;
 }
