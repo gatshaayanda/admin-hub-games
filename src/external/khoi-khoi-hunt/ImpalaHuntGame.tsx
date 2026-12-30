@@ -1655,6 +1655,19 @@ export default function ImpalaHuntGame() {
         (puff.material as THREE.MeshBasicMaterial).opacity = .25 + strength * .06;
       }
     };
+    // Soft white air-gust puffs trail the hunter only while sprint-flying.
+    // A small pooled set avoids allocating particles every frame on mobile.
+    const flightGustPool: THREE.Mesh[] = [];
+    const flightGustGeometry = new THREE.SphereGeometry(.34, 8, 6);
+    const flightGustMaterial = new THREE.MeshBasicMaterial({ color: "#f2f4ed", transparent: true, opacity: .3, depthWrite: false });
+    for (let i = 0; i < 18; i += 1) {
+      const gust = new THREE.Mesh(flightGustGeometry, flightGustMaterial.clone());
+      gust.visible = false;
+      gust.userData.life = 0;
+      scene.add(gust);
+      flightGustPool.push(gust);
+    }
+    let flightGustClock = 0;
     const impactParticles: THREE.Mesh[] = [];
     const impactGeometry = new (THREE as any).OctahedronGeometry(0.055, 0);
     for (let i = 0; i < 18; i += 1) {
@@ -1905,9 +1918,15 @@ export default function ImpalaHuntGame() {
         else if (flightState === "landing") spawnDustBurst(16, 1.7, 1.4);
         previousFlightState = flightState;
       }
-      hunter.rotation.x = flightState === "takeoff" || flightState === "ascending" ? -0.13
-        : flightState === "descending" ? 0.12 : flightState === "landing" ? 0.2 : 0;
       const actualSpeed = Math.hypot(vx, vz);
+      // Pitch the avatar into the air stream so flight reads as forward motion,
+      // not an upright character being translated vertically.
+      const airborne = flightMotion.height > 1.35;
+      const flightLean = airborne
+        ? clamp(-0.34 - actualSpeed * 0.018 + (flightState === "descending" ? 0.08 : 0), -0.58, -0.2)
+        : flightState === "takeoff" || flightState === "ascending" ? -0.18
+          : flightState === "landing" ? 0.12 : 0;
+      hunter.rotation.x = damp(hunter.rotation.x, flightLean, airborne ? 5.5 : 8, dt);
       // Character, aim and chase camera all share the joystick heading.
       // Collision response may reduce speed, but must never rotate the view.
       const facingDelta = Math.atan2(Math.sin(moveYaw - hunter.rotation.y), Math.cos(moveYaw - hunter.rotation.y));
@@ -2272,6 +2291,38 @@ export default function ImpalaHuntGame() {
         }
       }
       dustPool.forEach(puff => { if (!puff.visible) return; const life = (puff.userData.life as number) - dt; puff.userData.life = life; puff.position.y += dt * ((puff.userData.riseSpeed as number) || .65); puff.scale.multiplyScalar(1 + dt * 1.8); (puff.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / .65) * .3; if (life <= 0) puff.visible = false; });
+      const sprintFlying = flightMotion.height > 1.35 && boosting && moving;
+      if (sprintFlying) {
+        flightGustClock += dt;
+        if (flightGustClock >= .055) {
+          flightGustClock = 0;
+          const gust = flightGustPool.find(particle => !particle.visible);
+          if (gust) {
+            gust.visible = true;
+            const side = (Math.random() - .5) * .9;
+            gust.position.set(
+              hunter.position.x - movementForward.x * (1.15 + Math.random() * .55) + movementForward.z * side,
+              hunter.position.y + .2 + (Math.random() - .5) * .45,
+              hunter.position.z - movementForward.z * (1.15 + Math.random() * .55) - movementForward.x * side,
+            );
+            gust.scale.set(.65 + Math.random() * .55, .48 + Math.random() * .35, .65 + Math.random() * .55);
+            gust.userData.life = .42 + Math.random() * .18;
+            gust.userData.drift = movementForward.clone().multiplyScalar(-1.5 - actualSpeed * .12);
+            (gust.material as THREE.MeshBasicMaterial).opacity = .22 + Math.random() * .12;
+          }
+        }
+      } else {
+        flightGustClock = 0;
+      }
+      flightGustPool.forEach(gust => {
+        if (!gust.visible) return;
+        const life = (gust.userData.life as number) - dt;
+        gust.userData.life = life;
+        gust.position.addScaledVector(gust.userData.drift as THREE.Vector3, dt);
+        gust.scale.multiplyScalar(1 + dt * 1.5);
+        (gust.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / .6) * .3;
+        if (life <= 0) gust.visible = false;
+      });
 
       // Preserve GGL Space's actual chase-camera relationship: rear offset
       // and look-ahead are both driven by the hunter's facing vector.
