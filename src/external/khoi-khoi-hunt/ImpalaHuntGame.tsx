@@ -6,6 +6,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { chooseWildlifeDetour } from "./wildlife-navigation";
+import { evaluateWildlifeAwareness } from "./wildlife-awareness";
 import { updateFlightMotion, type FlightMotion } from "./flight-state";
 import { getSpearThrowPose, SPEAR_THROW_DURATION, SPEAR_THROW_RELEASE_AT } from "./spear-throw-state";
 
@@ -2380,10 +2381,47 @@ export default function ImpalaHuntGame() {
         data.waterNeed = data.thirstNeed;
         data.hungerNeed = Math.min(1, (data.hungerNeed as number) + dt * (.0022 + (data.temperament as number) * .0008));
         const herdAlarm = alarmedHerds.has(data.herdId);
-        const noiseRadius = detectionBySpecies[species] * (data.awareness as number) + (movingNoise ? 12 : 0);
         const lionDistance = lionLoaded ? animal.position.distanceTo(lion.position) : Infinity;
         const lionThreat = lionLoaded && lionDistance < 12.5 * (data.awareness as number);
-        const detected = (distance < noiseRadius && (distance < detectionBySpecies[species] * (data.awareness as number) || movingNoise || shotNoise)) || lionThreat;
+        const hunterEyeHeight = flightMotion.height + 1.55;
+        const animalEyeHeight = species === "giraffe" ? 2.85 : species === "elephant" ? 2.15 : species === "rhino" ? 1.62 : 1.42;
+        const sightRange = detectionBySpecies[species] * (data.awareness as number);
+        let clearLineOfSight = false;
+        if (hunterEyeHeight <= 7.5 && distance <= sightRange) {
+          const dx = hunter.position.x - animal.position.x;
+          const dz = hunter.position.z - animal.position.z;
+          const samples = Math.max(2, Math.ceil(distance / 2.4));
+          clearLineOfSight = true;
+          for (let sample = 1; sample < samples; sample++) {
+            const t = sample / samples;
+            const sampleX = animal.position.x + dx * t;
+            const sampleZ = animal.position.z + dz * t;
+            const sampleY = animalEyeHeight + (hunterEyeHeight - animalEyeHeight) * t;
+            const obstacles = nearbyColliders(sampleX, sampleZ);
+            for (let obstacleIndex = 0; obstacleIndex < obstacles.length; obstacleIndex++) {
+              const obstacle = obstacles[obstacleIndex];
+              if (sampleY <= obstacle.minY || sampleY >= obstacle.maxY) continue;
+              const ox = (sampleX - obstacle.x) / obstacle.radiusX;
+              const oz = (sampleZ - obstacle.z) / obstacle.radiusZ;
+              if (ox * ox + oz * oz < 1) {
+                clearLineOfSight = false;
+                break;
+              }
+            }
+            if (!clearLineOfSight) break;
+          }
+        }
+        const awareness = evaluateWildlifeAwareness({
+          distance,
+          detectionRange: detectionBySpecies[species],
+          awareness: data.awareness as number,
+          hunterHeight: flightMotion.height,
+          lineOfSight: clearLineOfSight,
+          movingNoise,
+          shotNoise,
+          lionThreat,
+        });
+        const detected = awareness.detected;
         const herdCentre = herdCentres.get(data.herdId as string) || { x: data.herdOriginX as number, z: data.herdOriginZ as number, count: 1 };
         let separationX = 0, separationZ = 0;
         const animalCellX = Math.floor(animal.position.x / wildlifeCellSize);
