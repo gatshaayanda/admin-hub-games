@@ -6174,21 +6174,21 @@ This is the active checkpoint. Priority 2 must not begin until the product owner
 
 **Priority 1 acceptance gate:** the owner tests the real game and accepts the rear chase-camera behaviour, walking, turning, stopping, jogging/sprinting, character facing and phone controls. A source change or successful build alone does not close Priority 1. The directional camera restoration is committed, but this roadmap remains at Priority 1 until the remaining camera-and-walking result is accepted by the owner.
 
-### Priority 2 — Bow-and-arrow hunting, impact feedback and animal encounters
+### Priority 2 — Spear hunting, impact feedback and animal encounters
 
-**Owner-approved weapon direction:** bow and arrow supersede the earlier spear-only proposal. The supplied bow, arrow and quiver GLBs are the intended equipment. Keep the spear asset as an optional future weapon only; do not silently switch the active controls back to spear throwing.
+**Current owner-approved weapon direction:** the active weapon is a thrown spear. Keep the existing spear presentation and throwing interaction. Bow-and-arrow is a possible future weapon-swap milestone only; do not implement or substitute a bow, arrow, quiver, draw mechanic or second aim joystick during the current work.
 
-- Use a distinct draw-and-release bow action with the right-hand touch stick controlling aim direction and elevation.
-- Use the supplied bow, arrow and quiver models when available; retain a lightweight local fallback if a remote asset fails.
-- Keep projectile motion ballistic and use swept collision so fast arrows cannot pass through an impala between frames.
-- On a valid hit, show clear non-graphic impact feedback, stop the projectile, and transition the impala into its existing persistent collapse/downed state. A miss must remain a miss; an animal already downed must not be hit repeatedly.
-- Keep the existing herd recognisably alive: staggered grazing/alert/flee/recover responses rather than synchronised movement.
-- Add a Botswana-appropriate predator encounter. A lion should patrol, notice a nearby grounded hunter, approach, and attack only at close range. The player must be able to escape vertically by flying; flight is a meaningful survival mechanic, not just a movement novelty.
-- Add the supplied crested porcupine as a defensive wildlife encounter if its model loads; it should retreat/bristle when approached rather than be misrepresented as a predator.
-- Keep non-native assets such as the grizzly bear and golden hamster out of the Botswana wild-herd population. The dromedary camel is not native Botswana wildlife; only use it later in an explicitly contextualised domestic/trade scene, not as a wild species.
-- Keep the depiction non-graphic. No gore, wounds or graphic animal suffering.
+- Preserve the current phone control contract: one movement joystick at bottom left and the existing action buttons at bottom right. Never add a second joystick or place action buttons in the middle of the gameplay view.
+- Keep spear throwing responsive and predictable. The current aim follows the hunter's facing/movement heading; independent weapon aiming and weapon swapping are future design work, not part of this checkpoint.
+- Keep projectile motion coherent and use swept collision along the complete previous-to-current projectile segment. Check every spatial cell crossed by the segment, and make blocker geometry correspond to visible terrain/props so clear gaps remain shootable.
+- On a valid hit, show clear non-graphic impact feedback, stop the spear, and transition the animal into its persistent collapse/downed state. A miss must remain a miss; a downed animal must not be hit repeatedly.
+- Give species appropriate hit regions and responses rather than applying one identical hit sphere to every animal. Keep the depiction non-graphic: no gore, wounds or graphic animal suffering.
+- Keep the herd recognisably alive: staggered grazing/alert/flee/recover responses rather than synchronised movement.
+- Retain Botswana-appropriate predator encounters. A lion should patrol, notice a nearby grounded hunter, approach and attack only at close range. The player must be able to escape vertically by flying; flight is a meaningful survival mechanic, not just a movement novelty.
+- Keep the crested porcupine as a defensive wildlife encounter, not a predator. Keep non-native assets such as the grizzly bear and golden hamster out of Botswana wild-herd populations; do not present a dromedary camel as native wild Botswana wildlife.
+- Make carcass collection deliberate and readable, preserve the three-animal carry limit, show the carried count clearly, and make returning to camp a reliable completion loop.
 
-**Priority 2 acceptance gate:** verify bow grip/aim/release on desktop and phone, arrow hits/misses and impact feedback, impala collapse, herd alarm/flee response, predator approach/attack, and successful escape by flight. Build success alone does not close this gate.
+**Priority 2 acceptance gate:** verify spear throws through visible gaps and around terrain on desktop and phone; confirm hits, misses, impact feedback, species-appropriate collapse, herd alarm/flee response, predator approach/attack, flight escape, pickup, three-carcass capacity and camp drop-off. Build success alone does not close this gate.
 
 ### Priority 2B — Bushveld world dressing and environmental interaction
 
@@ -6233,10 +6233,62 @@ This is the active checkpoint. Priority 2 must not begin until the product owner
 - The user-provided mobile screenshot remains the visual reference for the current game HUD and overlay problem.
 
 
-## Khoi Khoi Hunt — owner-approved bow-and-arrow direction (2026-12-29)
+## Khoi Khoi Hunt — current owner-approved spear direction (2026-12-30)
 
-The product owner has explicitly changed the weapon direction for the protagonist milestone: **use a bow and arrow, not the previously specified thrown spear**. This instruction supersedes the older Priority 2 spear-only language above for the current Khoi Khoi Hunt development direction. Do not reintroduce spear throwing unless the owner changes the decision again.
+The product owner has confirmed that **the spear remains the active weapon**. The previous bow-and-arrow direction recorded on 2026-12-29 is superseded. A weapon swap may be explored in a separate future milestone; it is not part of the current scope. Do not change the active weapon to a bow or introduce bow-specific controls unless the owner explicitly requests that later.
 
-The current milestone adds a bow presentation, draw-and-release firing, a right-hand touch aim joystick, and a closer third-person follow/aim camera. Movement heading and weapon aim must remain separate: the left control moves/steers the hunter while the right control determines horizontal aim and elevation. Projectiles must travel along the computed aim vector, not a fixed world direction or an unchanging character-forward vector. Keep the actual rigged Grab3D protagonist and existing gameplay integration; do not replace the character or rewrite the game.
+Keep the current single-stick mobile control arrangement: one movement joystick on the lower left and the existing action buttons on the lower right. Do not add a second joystick or centre-screen action buttons. The current spear throw follows the hunter's facing/movement heading. Independent aim controls, weapon swapping and additional weapon systems are future work.
 
-Status: implementation in progress on feat/khoi-khoi-bow-aim-camera-v2; awaiting TypeScript/build verification and owner gameplay QA. No Vercel project is currently linked to this repository, and no successful local build or live gameplay verification has been recorded. A source commit is not proof that the bow sits correctly in the character's hands, that a firing animation looks natural, or that analog aiming/camera behaviour works on a phone. Those visual/runtime checks remain open. Do not mark the milestone accepted until the owner tests it in the actual game.
+## Khoi Khoi Hunt — revised product direction and audit priorities (2026-12-30)
+
+The game should evolve from a playable third-person Botswana bushveld prototype into a cohesive hunting experience. Improve the systems that already exist and make them interact reliably; do not replace the game with an unrelated walking simulator, redesign working controls, or expand the feature list before the core hunt works.
+
+### Development order
+
+1. **Reliable complete hunt loop — first priority**
+   - Make spotting, approaching, throwing the spear, projectile/terrain collision, animal hit response, collapse, deliberate carcass pickup, carrying up to three animals, and returning to camp work as one dependable loop.
+   - Use swept projectile collision over the entire segment and query every crossed spatial cell. Match projectile blockers to visible terrain and props; a visually clear passage must remain a valid shot.
+   - Give each species appropriate hit geometry and impact response. Preserve clear miss behaviour and prevent repeated hits on downed animals.
+   - Display useful state feedback, including carried-animal count, available actions and successful camp drop-off.
+   - Fix demonstrated interaction defects before adding more systems. Test the actual gameplay flow, not just isolated functions.
+
+2. **Living wildlife and readable tracking**
+   - Strengthen species-specific and individual animal behaviour: grazing/resting, attention, alert, alarm, flee, regroup and recovery.
+   - Make herd reactions staggered and directional, not synchronised.
+   - Improve tracking beyond a nearest-herd readout: track direction/freshness and useful signs should help players interpret where animals have moved.
+   - Improve predator encounters and defensive wildlife behaviour without allowing them to override downed/carcass states.
+
+3. **Believable Botswana bushveld and terrain**
+   - Improve terrain height/slope handling, vegetation variety, water/pond interaction, rock formations, routes, sightlines and environmental collision.
+   - Ensure visible geometry, player collision and projectile collision agree. Check trees, rocks, hills, arches, water edges and narrow mountain passages.
+   - Keep water surfaces/ponds and other impassable areas consistent with their intended gameplay; do not create invisible movement barriers or unexpected steering changes.
+   - Preserve the recognisable Botswana setting and use wildlife/assets appropriately for that setting.
+
+4. **Hunting progression and purpose**
+   - Once the complete hunt loop is reliable, add meaningful equipment progression, field records, trophies, objectives and camp development.
+   - Keep these features understandable and connected to player actions. Do not add progression systems that merely create menus or grind without improving the hunt.
+
+5. **Immersion, observation and mobile optimisation**
+   - Make Observe a genuine camera/gameplay mode.
+   - Add environmental audio and feedback where useful: wind, wildlife calls, footsteps, spear throw/impact and ambient activity.
+   - Improve asset reliability with local fallbacks and graceful loading failures; do not let optional remote GLBs silently remove essential gameplay elements.
+   - Profile representative Android performance and verify the installed/offline experience before making offline or device-performance claims.
+
+### Weapon and control boundary
+
+- Spear remains the active weapon for this development phase.
+- Do not implement bow-and-arrow, weapon swapping, a right-hand aim joystick or independent weapon aiming in this phase.
+- Preserve one movement joystick and the existing bottom-right action controls. No second joystick; no action buttons in the centre of the screen.
+- A future weapon-swap milestone must be separately scoped and owner-approved, with its own control design and acceptance tests.
+
+### Change and verification discipline
+
+- Work one bounded issue at a time, starting with the highest-priority defect in the complete hunt loop.
+- Inspect the current main source and this contract before changing code. Make only the requested/scope-necessary changes; do not redesign unrelated systems.
+- Push a coherent checkpoint to main when requested/appropriate, then verify the exact commit and CI/build result.
+- Report source inspection, automated tests/build, deployment verification and real desktop/Android gameplay QA as separate evidence. Never claim a device test that was not performed.
+- For collision changes, test representative paths through narrow gaps and around rocks/hills, plus hits and misses. For gameplay changes, test the full player-facing sequence.
+- Do not begin broad progression or immersion work while a blocking core-hunt defect remains.
+- Preserve Hall, the shared game shell and unrelated games.
+
+Status: the spear and single-joystick control direction is confirmed by the owner. The current development focus is the complete hunting loop, followed by living wildlife, environment, progression, and immersion/optimisation. Each stage remains subject to actual owner gameplay QA; source changes and CI alone do not mark it accepted.
