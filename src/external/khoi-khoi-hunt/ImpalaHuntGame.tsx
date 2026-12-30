@@ -2640,7 +2640,7 @@ export default function ImpalaHuntGame() {
         setSpeed(Math.round(actualSpeed * 3.6));
         setFlightStatus(flightMotion.state.toUpperCase());
         setHealth(Math.round(playerHealth));
-        if (worldMapOpen) setWorldMapPlayer({ x: hunter.position.x, z: hunter.position.z });
+        setWorldMapPlayer({ x: hunter.position.x, z: hunter.position.z });
         if (trackingModeRef.current) {
           const nearest = herd.filter((animal) => !animal.userData.hunted)
             .map((animal) => ({ animal, species: animal.userData.species as HerdSpecies, distance: animal.position.distanceTo(hunter.position) }))
