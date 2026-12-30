@@ -175,8 +175,43 @@ export class PublisherIntroScene extends Phaser.Scene {
     });
 
     const car = carAsset.scene;
-    fit(car, 5.1);
+    // Source listing dimensions: 1.76 m wide × 4.36 m long × 1.11 m high.
+    fit(car, 4.36);
     prepare(car);
+    car.position.set(0, 0, 0);
+    car.rotation.y = 0;
+    car.updateMatrixWorld(true);
+
+    // Identify the steering wheel and select its nearest seat mesh. The seat's
+    // local X side is the driver's side; no guessed side offsets.
+    const carBoundsLocal = new THREE.Box3().setFromObject(car);
+    let steeringWheel: THREE.Object3D | undefined;
+    car.traverse((node) => {
+      if (!steeringWheel && /steering.?wheel|steeringwheel/i.test(node.name)) steeringWheel = node;
+    });
+    const seatMeshes: THREE.Object3D[] = [];
+    car.traverse((node) => {
+      if ((node as THREE.Mesh).isMesh && /seat/i.test(node.name)) seatMeshes.push(node);
+    });
+    if (!steeringWheel || seatMeshes.length === 0) {
+      throw new Error('Roadster driver seat could not be resolved from steering-wheel and seat meshes');
+    }
+    const steeringCenter = new THREE.Box3().setFromObject(steeringWheel).getCenter(new THREE.Vector3());
+    const driverSeat = seatMeshes
+      .map((mesh) => {
+        const bounds = new THREE.Box3().setFromObject(mesh);
+        return { bounds, center: bounds.getCenter(new THREE.Vector3()) };
+      })
+      .sort((left, right) =>
+        Math.hypot(left.center.x - steeringCenter.x, left.center.z - steeringCenter.z)
+        - Math.hypot(right.center.x - steeringCenter.x, right.center.z - steeringCenter.z),
+      )[0];
+    const seatCenter = driverSeat.center;
+    const carCenter = carBoundsLocal.getCenter(new THREE.Vector3());
+    const driverSide = Math.sign(seatCenter.x - carCenter.x)
+      || Math.sign(steeringCenter.x - carCenter.x);
+    if (!driverSide) throw new Error('Roadster driver-side orientation is ambiguous');
+
     car.position.set(-22, 0, 3.4);
     car.rotation.y = Math.PI / 2;
     scene.add(car);
@@ -193,22 +228,61 @@ export class PublisherIntroScene extends Phaser.Scene {
     baobab.position.set(-11, 0, -17);
     scene.add(baobab);
 
-    // Keep the supplied character visible and attached to the roadster while
-    // it drives in. The model is normalized to a compact cabin-height scale and
-    // placed at the driver-seat area in the car's local coordinate frame.
+    // Match the documented 1.80 m human reference; scale uniformly to preserve
+    // the supplied character's proportions rather than shrinking it to cabin height.
     const character = personAsset.scene;
-    fitHeight(character, 1.12);
+    fitHeight(character, 1.8);
     prepare(character);
-    character.position.set(-0.32, 0.28, 0.12);
-    character.rotation.y = 0;
     character.visible = true;
-    car.add(character);
+
+    let hips: THREE.Bone | undefined;
+    character.traverse((node) => {
+      if ((node as THREE.Bone).isBone && /hips|pelvis/i.test(node.name)) hips = node as THREE.Bone;
+    });
+    character.updateMatrixWorld(true);
+    const hipPosition = hips?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3(0, 0.9, 0);
+    const actor = new THREE.Group();
+    actor.name = 'RoadsterDriver';
+    actor.add(character);
+    actor.position.set(seatCenter.x, driverSeat.bounds.max.y + 0.10 - hipPosition.y, seatCenter.z);
+    car.add(actor);
+
+    const characterBounds = new THREE.Box3().setFromObject(character);
+    const characterSize = characterBounds.getSize(new THREE.Vector3());
+    const characterWidth = Math.max(characterSize.x, characterSize.z);
+    const restPose = new Map<THREE.Bone, THREE.Euler>();
+    character.traverse((node) => {
+      if ((node as THREE.Bone).isBone) {
+        const bone = node as THREE.Bone;
+        restPose.set(bone, bone.rotation.clone());
+      }
+    });
+    const applySeatedPose = () => {
+      let posedLegs = 0;
+      character.traverse((node) => {
+        if (!(node as THREE.Bone).isBone) return;
+        const bone = node as THREE.Bone;
+        const name = bone.name.toLowerCase().replace(/[^a-z]/g, '');
+        if (/^(mixamorig)?(left|right)(upleg|thigh)$/.test(name)) {
+          bone.rotation.x = -1.20;
+          posedLegs += 1;
+        } else if (/^(mixamorig)?(left|right)(leg|calf)$/.test(name)) {
+          bone.rotation.x = 1.15;
+        }
+      });
+      return posedLegs >= 2;
+    };
+    const restoreRestPose = () => {
+      restPose.forEach((rotation, bone) => bone.rotation.copy(rotation));
+    };
 
     const mixer = new THREE.AnimationMixer(character);
     const clips = personAsset.animations;
     const LOOP_ONCE = 2200;
     const LOOP_REPEAT = 2201;
     const findClip = (...patterns: RegExp[]) => clips.find((clip: any) => patterns.some((pattern) => pattern.test(clip.name)));
+    const sitClip = findClip(/sit|sitting|seated|driv(e|ing)/i);
+    const standClip = findClip(/stand.?up|standing.?up|rise|exit/i);
     const walkClip = findClip(/walk|locomot/i);
     const idleClip = findClip(/idle|stand/i);
     let activeAction: ReturnType<THREE.AnimationMixer['clipAction']> | null = null;
@@ -222,29 +296,29 @@ export class PublisherIntroScene extends Phaser.Scene {
       if (activeAction && activeAction !== next) activeAction.fadeOut(fade);
       activeAction = next;
     };
+    if (sitClip) playClip(sitClip, 0.15, LOOP_REPEAT);
+    else if (!applySeatedPose()) {
+      console.warn('[PublisherIntro] Character rig has no seated clip or recognizable humanoid leg bones.');
+    }
 
-    const clock = new THREE.Clock();
-    const start = performance.now();
     const parkedCarX = -1.5;
-    const parkedBounds = new THREE.Box3();
-    const characterBounds = new THREE.Box3().setFromObject(character);
-    const characterWidth = Math.max(0.45, characterBounds.getSize(new THREE.Vector3()).x);
-    // Character exits onto the camera-facing side after the roadster has
-    // stopped. Bounds are refreshed at the parked transform, not at spawn.
-    car.position.set(parkedCarX, 0, 3.4);
-    car.updateMatrixWorld(true);
-    parkedBounds.setFromObject(car);
-    const revealPosition = new THREE.Vector3(
-      parkedCarX - 0.15,
-      0,
-      parkedBounds.max.z + characterWidth * 0.5 + 0.35,
-    );
-    // Three.js character forward is local +Z. Match the facing rotation to the
-    // walk vector so the avatar no longer walks backward/sideways.
-    const walkDirection = new THREE.Vector3(0, 0, 1).applyAxisAngle(
+    const exitLocalX = driverSide > 0
+      ? carBoundsLocal.max.x + characterWidth * 0.55 + 0.18
+      : carBoundsLocal.min.x - characterWidth * 0.55 - 0.18;
+    const exitLocal = new THREE.Vector3(exitLocalX, 0, seatCenter.z);
+    const walkForward = new THREE.Vector3(0, 0, 1).applyAxisAngle(
       new THREE.Vector3(0, 1, 0), car.rotation.y,
     ).normalize();
-    const walkEnd = revealPosition.clone().add(walkDirection.multiplyScalar(1.1));
+    let exitStart = new THREE.Vector3();
+    const exitPoint = new THREE.Vector3();
+    const walkEnd = new THREE.Vector3();
+    car.position.set(parkedCarX, 0, 3.4);
+    car.updateMatrixWorld(true);
+    car.localToWorld(exitPoint.copy(exitLocal));
+    walkEnd.copy(exitPoint).add(walkForward.clone().multiplyScalar(0.95));
+    const exitFacing = Math.atan2(exitPoint.x - car.position.x, exitPoint.z - car.position.z);
+    const clock = new THREE.Clock();
+    const start = performance.now();
     let revealed = false;
     let completed = false;
 
@@ -269,30 +343,40 @@ export class PublisherIntroScene extends Phaser.Scene {
       } else if (elapsed < 7.0) {
         if (!revealed) {
           revealed = true;
-          // Detach from the car only once it is fully parked, preserving a
-          // world transform before placing the character at the exit reveal.
-          car.remove(character);
-          scene.add(character);
-          character.position.copy(revealPosition);
-          character.rotation.y = car.rotation.y;
-          character.visible = true;
-          if (walkClip) playClip(walkClip, 0.18, LOOP_REPEAT);
-          else playClip(idleClip, 0.18, LOOP_REPEAT);
+          // Preserve the driver's world transform, then exit on the side
+          // established from the actual steering-wheel/seat relationship.
+          actor.getWorldPosition(exitStart);
+          const worldQuaternion = actor.getWorldQuaternion(new THREE.Quaternion());
+          car.remove(actor);
+          scene.add(actor);
+          actor.position.copy(exitStart);
+          actor.quaternion.copy(worldQuaternion);
+          actor.rotation.y = exitFacing;
+          restoreRestPose();
+          if (standClip) playClip(standClip, 0.12, LOOP_ONCE);
+          else if (walkClip) playClip(walkClip, 0.18, LOOP_REPEAT);
+          else if (idleClip) playClip(idleClip, 0.18, LOOP_REPEAT);
         }
-        const t = THREE.MathUtils.clamp((elapsed - 5.1) / 1.9, 0, 1);
-        // Only advance the character if the supplied rig actually has a walk
-        // clip. Without one, hold a grounded idle pose rather than sliding.
-        if (walkClip) {
-          character.position.lerpVectors(revealPosition, walkEnd, t * t * (3 - 2 * t));
-          mixer.update(dt);
+        const progress = THREE.MathUtils.clamp((elapsed - 5.1) / 1.9, 0, 1);
+        const riseEnd = new THREE.Vector3(exitStart.x, 0, exitStart.z);
+        if (progress < 0.34) {
+          actor.position.lerpVectors(exitStart, riseEnd, THREE.MathUtils.smoothstep(progress, 0, 0.34));
+        } else if (progress < 0.72) {
+          const sideT = THREE.MathUtils.smoothstep(progress, 0.34, 0.72);
+          actor.position.lerpVectors(riseEnd, exitPoint, sideT);
+          if (walkClip && (!standClip || progress > 0.55) && activeAction?.getClip() !== walkClip) {
+            playClip(walkClip, 0.16, LOOP_REPEAT);
+          }
+        } else {
+          const forwardT = THREE.MathUtils.smoothstep(progress, 0.72, 1);
+          actor.position.lerpVectors(exitPoint, walkEnd, forwardT);
         }
+        if (progress >= 0.72) actor.rotation.y = car.rotation.y;
+        mixer.update(dt);
         camera.position.lerp(new THREE.Vector3(1.8, 4.2, 12.8), 0.025);
-        camera.lookAt(character.position.x, 1.0, character.position.z);
+        camera.lookAt(actor.position.x, 1.0, actor.position.z);
       } else {
-        if (walkClip && elapsed >= 7.0) {
-          character.position.copy(walkEnd);
-          if (idleClip && activeAction?.getClip() !== idleClip) playClip(idleClip, 0.25, LOOP_REPEAT);
-        }
+        if (idleClip && activeAction?.getClip() !== idleClip) playClip(idleClip, 0.25, LOOP_REPEAT);
         if (!completed) {
           completed = true;
           this.introReady = true;
