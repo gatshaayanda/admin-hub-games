@@ -51,9 +51,9 @@ export class PublisherIntroScene extends Phaser.Scene {
     });
 
     this.startCinematic(width, height).catch((error) => {
-      console.error('[PublisherIntro] Supplied GLB intro could not load; restoring the previous intro.', error);
+      console.error('[PublisherIntro] Workstation intro could not initialize.', error);
       this.destroy3d();
-      this.startLegacyIntro(this.scale.width, this.scale.height);
+      this.showAssetLoadFailure(this.scale.width, this.scale.height);
     });
   }
 
@@ -76,11 +76,18 @@ export class PublisherIntroScene extends Phaser.Scene {
       plant: 'https://grab3d.com/dl/monstera-plant/monstera-plant.glb',
     };
     const loader = new GLTFLoader();
-    const loaded = await Promise.all(Object.entries(urls).map(async ([key, url]) => {
-      const gltf = await loader.loadAsync(url);
-      return [key, gltf.scene] as const;
+    const loaded: Array<readonly [string, THREE.Group]> = [];
+    await Promise.all(Object.entries(urls).map(async ([key, url]) => {
+      try {
+        const gltf = await loader.loadAsync(url);
+        loaded.push([key, gltf.scene]);
+      } catch (error) {
+        // A single third-party asset failure must not discard the other supplied models.
+        console.warn(`[PublisherIntro] Could not load workstation model: ${key}`, error);
+      }
     }));
     if (this.leaving || !this.game.canvas.parentElement) return;
+    if (loaded.length === 0) throw new Error('None of the workstation GLB assets could be loaded');
 
     const models = Object.fromEntries(loaded) as Record<string, THREE.Group>;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -170,18 +177,18 @@ export class PublisherIntroScene extends Phaser.Scene {
 
     // Desk and chair are fitted from their measured model bounds, not guessed
     // global scale multipliers. All other pieces are placed relative to desk height.
-    placeModel(models.desk, { x: 1.60, y: 0.74, z: 0.80 }, { x: 0, y: 0, z: 0 });
-    placeModel(models.chair, { x: 0.70, y: 1.08, z: 0.67 }, { x: 0, y: 0, z: -0.88 });
-    placeModel(models.shelf, { x: 1.21, y: 1.10, z: 0.41 }, { x: -1.75, y: 0, z: -1.28 });
-    placeModel(models.plant, { x: 0.76, y: 1.09, z: 0.76 }, { x: 1.78, y: 0, z: -1.18 });
+    if (models.desk) placeModel(models.desk, { x: 1.60, y: 0.74, z: 0.80 }, { x: 0, y: 0, z: 0 });
+    if (models.chair) placeModel(models.chair, { x: 0.70, y: 1.08, z: 0.67 }, { x: 0, y: 0, z: -0.88 });
+    if (models.shelf) placeModel(models.shelf, { x: 1.21, y: 1.10, z: 0.41 }, { x: -1.75, y: 0, z: -1.28 });
+    if (models.plant) placeModel(models.plant, { x: 0.76, y: 1.09, z: 0.76 }, { x: 1.78, y: 0, z: -1.18 });
 
     // Desktop setup sits on the 0.74 m desk. Keep each object independent so
     // we can animate the monitor and light without altering the source GLBs.
-    placeModel(models.monitor, { x: 0.56, y: 0.45, z: 0.17 }, { x: -0.10, y: 0.74, z: -0.20 });
-    placeModel(models.pc, { x: 0.20, y: 0.45, z: 0.44 }, { x: 0.60, y: 0.74, z: -0.10 });
-    placeModel(models.keyboard, { x: 0.37, y: 0.04, z: 0.21 }, { x: -0.06, y: 0.75, z: 0.23 });
-    placeModel(models.mouse, { x: 0.06, y: 0.04, z: 0.12 }, { x: 0.25, y: 0.75, z: 0.23 });
-    placeModel(models.lamp, { x: 0.22, y: 0.55, z: 0.60 }, { x: -0.62, y: 0.74, z: -0.12 });
+    if (models.monitor) placeModel(models.monitor, { x: 0.56, y: 0.45, z: 0.17 }, { x: -0.10, y: 0.74, z: -0.20 });
+    if (models.pc) placeModel(models.pc, { x: 0.20, y: 0.45, z: 0.44 }, { x: 0.60, y: 0.74, z: -0.10 });
+    if (models.keyboard) placeModel(models.keyboard, { x: 0.37, y: 0.04, z: 0.21 }, { x: -0.06, y: 0.75, z: 0.23 });
+    if (models.mouse) placeModel(models.mouse, { x: 0.06, y: 0.04, z: 0.12 }, { x: 0.25, y: 0.75, z: 0.23 });
+    if (models.lamp) placeModel(models.lamp, { x: 0.22, y: 0.55, z: 0.60 }, { x: -0.62, y: 0.74, z: -0.12 });
 
     // A clean, readable portfolio display on the monitor. The three panels
     // name real playable projects rather than inventing fake game footage.
@@ -222,17 +229,19 @@ export class PublisherIntroScene extends Phaser.Scene {
       ctx.font = '18px system-ui, sans-serif';
       ctx.fillText('IDEA  →  BUILD  →  TEST  →  IMPROVE', 60, 530);
     }
-    const screenTexture = new THREE.CanvasTexture(screenCanvas);
-    screenTexture.colorSpace = THREE.SRGBColorSpace;
-    const screen = new THREE.Mesh(
+    const screenTexture = models.monitor ? new THREE.CanvasTexture(screenCanvas) : undefined;
+    if (screenTexture) screenTexture.colorSpace = THREE.SRGBColorSpace;
+    const screen = screenTexture ? new THREE.Mesh(
       new THREE.PlaneGeometry(0.43, 0.27),
       new THREE.MeshBasicMaterial({ map: screenTexture, transparent: false }),
-    );
-    screen.position.set(-0.10, 1.025, -0.105);
-    screen.rotation.y = 0;
-    scene.add(screen);
-    screen.scale.setScalar(0.92);
-    screen.visible = false;
+    ) : undefined;
+    if (screen) {
+      screen.position.set(-0.10, 1.025, -0.105);
+      screen.rotation.y = 0;
+      scene.add(screen);
+      screen.scale.setScalar(0.92);
+      screen.visible = false;
+    }
 
 
     const clock = new THREE.Clock();
@@ -250,7 +259,7 @@ export class PublisherIntroScene extends Phaser.Scene {
       camera.position.lerpVectors(initialCamera, closeCamera, approach);
       camera.lookAt(target);
       if (elapsed > 2.0) {
-        screen.visible = true;
+        if (screen) screen.visible = true;
       }
       if (elapsed > 5.8 && !revealed) {
         revealed = true;
@@ -268,7 +277,7 @@ export class PublisherIntroScene extends Phaser.Scene {
 
     this.cleanup3d = () => {
       cancelAnimationFrame(this.frameId);
-      screenTexture.dispose();
+      screenTexture?.dispose();
       renderer.domElement.removeEventListener('pointerdown', pointerSkip);
       renderer.dispose();
       renderer.domElement.remove();
@@ -278,6 +287,27 @@ export class PublisherIntroScene extends Phaser.Scene {
       this.camera = undefined;
       this.game.canvas.style.visibility = 'visible';
     };
+  }
+
+  private showAssetLoadFailure(width: number, height: number) {
+    // Never disguise a failed 3D asset load by silently replaying the retired intro.
+    this.game.canvas.style.visibility = 'visible';
+    this.cameras.main.setBackgroundColor('#17231f');
+    this.add.text(width / 2, height * 0.34, 'ADMIN HUB GAMES', {
+      fontFamily: 'system-ui, sans-serif', fontSize: '12px', fontStyle: 'bold',
+      color: '#c7d99a', letterSpacing: 3, align: 'center',
+    }).setOrigin(0.5).setDepth(80);
+    this.add.text(width / 2, height * 0.47, 'WORKSPACE SCENE UNAVAILABLE', {
+      fontFamily: 'system-ui, sans-serif', fontSize: Math.max(16, Math.min(25, width * 0.045)) + 'px',
+      fontStyle: 'bold', color: '#fbf8ec', align: 'center', wordWrap: { width: width * 0.82 },
+    }).setOrigin(0.5).setDepth(80);
+    this.add.text(width / 2, height * 0.57, 'The 3D assets could not be reached. Please try again.', {
+      fontFamily: 'system-ui, sans-serif', fontSize: '12px',
+      color: '#d6e1bd', align: 'center', wordWrap: { width: width * 0.82 },
+    }).setOrigin(0.5).setDepth(80);
+    this.time.delayedCall(2400, () => {
+      if (!this.leaving) this.showPublisherCard(this.ambientBrand!, width, height);
+    });
   }
 
   private startLegacyIntro(width: number, height: number) {
