@@ -582,9 +582,9 @@ export default function ImpalaHuntGame() {
     const populationRules: Record<HerdSpecies, { target: number; cap: number; recoveryThreshold: number }> = {
       impala: { target: 18, cap: 26, recoveryThreshold: 15 },
       zebra: { target: 15, cap: 22, recoveryThreshold: 12 },
-      wildebeest: { target: 9, cap: 14, recoveryThreshold: 7 },
+      wildebeest: { target: 9, cap: 14, recoveryThreshold: 8 },
       kudu: { target: 12, cap: 18, recoveryThreshold: 9 },
-      elephant: { target: 5, cap: 8, recoveryThreshold: 4 },
+      elephant: { target: 5, cap: 8, recoveryThreshold: 5 },
       rhino: { target: 3, cap: 5, recoveryThreshold: 2 },
       giraffe: { target: 5, cap: 8, recoveryThreshold: 4 },
     };
