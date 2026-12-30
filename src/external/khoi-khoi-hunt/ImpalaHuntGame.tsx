@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { updateFlightMotion, type FlightMotion } from "./flight-state";
 import { getSpearThrowPose, SPEAR_THROW_DURATION, SPEAR_THROW_RELEASE_AT } from "./spear-throw-state";
@@ -1327,7 +1328,7 @@ export default function ImpalaHuntGame() {
         const walk = gltf.animations.find((clip: any) => /walk/i.test(clip.name));
         const run = gltf.animations.find((clip: any) => /run/i.test(clip.name));
         const fly = gltf.animations.find((clip: any) => /fly|flight|hover|airborne|glide/i.test(clip.name));
-        const takeoff = gltf.animations.find((clip: any) => /take.?off|jump.?start|launch/i.test(clip.name));
+        const takeoff = gltf.animations.find((clip: any) => /take.?off|jump.?start|launch|jump/i.test(clip.name));
         const land = gltf.animations.find((clip: any) => /land(ing)?|touch.?down|fall.?to.?ground/i.test(clip.name));
         if (idle) hunterActions.idle = hunterMixer.clipAction(idle);
         if (walk) hunterActions.walk = hunterMixer.clipAction(walk);
@@ -1343,6 +1344,71 @@ export default function ImpalaHuntGame() {
         if (hunterActions.land) hunterActions.land.clampWhenFinished = true;
         const first = hunterActions.idle || hunterActions.walk || hunterActions.run;
         if (first) { first.play(); activeHunterAction = first === hunterActions.idle ? "idle" : first === hunterActions.walk ? "walk" : "run"; }
+        // Retarget the supplied animation-only Mixamo FBX clips onto the
+        // existing Grab3D skinned mesh; the hunter model/controller stay intact.
+        const targetSkins: THREE.SkinnedMesh[] = [];
+        visual.traverse((object: THREE.Object3D) => {
+          if ((object as THREE.SkinnedMesh).isSkinnedMesh) targetSkins.push(object as THREE.SkinnedMesh);
+        });
+        const targetSkin = targetSkins[0];
+        if (targetSkin) {
+          const fbxLoader = new FBXLoader();
+          const targetToMixamo: Record<string, string> = {
+            hips: "mixamorig9:Hips", spine: "mixamorig9:Spine", chest: "mixamorig9:Spine2",
+            neck: "mixamorig9:Neck", head: "mixamorig9:Head",
+            "shoulder.L": "mixamorig9:LeftShoulder", "upperArm.L": "mixamorig9:LeftArm",
+            "lowerArm.L": "mixamorig9:LeftForeArm", "hand.L": "mixamorig9:LeftHand",
+            "shoulder.R": "mixamorig9:RightShoulder", "upperArm.R": "mixamorig9:RightArm",
+            "lowerArm.R": "mixamorig9:RightForeArm", "hand.R": "mixamorig9:RightHand",
+            "upperLeg.L": "mixamorig9:LeftUpLeg", "lowerLeg.L": "mixamorig9:LeftLeg", "foot.L": "mixamorig9:LeftFoot",
+            "upperLeg.R": "mixamorig9:RightUpLeg", "lowerLeg.R": "mixamorig9:RightLeg", "foot.R": "mixamorig9:RightFoot",
+          };
+          const loadMixamoAction = (actionName: string, url: string, repeats: boolean) => {
+            fbxLoader.load(url, (fbx) => {
+              const sourceClip = fbx.animations?.[0];
+              if (!sourceClip) return;
+              const sourceHelper = new THREE.SkeletonHelper(fbx);
+              if (!sourceHelper.bones.length) { sourceHelper.dispose(); return; }
+              try {
+                const sourceSkeleton = new THREE.Skeleton(sourceHelper.bones);
+                const retargeted = SkeletonUtils.retargetClip(targetSkin, sourceSkeleton, sourceClip, {
+                  names: targetToMixamo,
+                  hip: "mixamorig9:Hips",
+                  hipInfluence: new THREE.Vector3(0, 1, 0),
+                  preserveBoneMatrix: true,
+                  preserveBonePositions: true,
+                  useFirstFramePosition: false,
+                  scale: 1,
+                });
+                const tracks = retargeted.tracks.filter((track: any) =>
+                  !(track.name.toLowerCase().includes("hips") && track.name.toLowerCase().endsWith(".position")),
+                );
+                const clip = new THREE.AnimationClip(`mixamo-${actionName}`, retargeted.duration, tracks);
+                const action = hunterMixer.clipAction(clip);
+                action.setLoop(repeats ? (THREE as any).LoopRepeat : (THREE as any).LoopOnce, repeats ? Infinity : 1);
+                action.clampWhenFinished = !repeats;
+                const previous = hunterActions[actionName];
+                hunterActions[actionName] = action;
+                if (activeHunterAction === actionName) {
+                  action.reset().fadeIn(.16).play();
+                  previous?.fadeOut(.16);
+                }
+              } catch {
+                // Keep the embedded Grab3D animation if retargeting this clip fails.
+              } finally {
+                sourceHelper.dispose();
+              }
+            }, undefined, () => {
+              // Dropbox/network failure leaves the embedded Grab3D animation intact.
+            });
+          };
+          const dropbox = "https://www.dropbox.com/scl/fi/";
+          loadMixamoAction("death", `${dropbox}26vicb5s4y7b1fixnan5i/Dying.fbx?rlkey=e4290o4off7vstis6bmeu78cn&dl=1`, false);
+          loadMixamoAction("land", `${dropbox}3qlehfrj59l8rglg4b56y/Hard-Landing.fbx?rlkey=4vwnxuyfqjrh5q6xy9q69xcj5&dl=1`, false);
+          loadMixamoAction("run", `${dropbox}otkwaxjkohqqgani5nvj4/Running.fbx?rlkey=p7kirornty2sn5m93hsigd7zo&dl=1`, true);
+          loadMixamoAction("fly", `${dropbox}rqsefxvburq4znl0mc9kt/Stand-To-Freehang.fbx?rlkey=hd1p3f3zopg0xlvmlb8aty3c2&dl=1`, true);
+          loadMixamoAction("throw", `${dropbox}7x883bl2p27ta9cy9j27k/Throwing.fbx?rlkey=0freh4b6i2fiues5u4kt5ir2p&dl=1`, false);
+        }
         loadStatus.hunter = "loaded";
       },
       undefined,
@@ -1469,6 +1535,7 @@ export default function ImpalaHuntGame() {
     let dustClock = 0, lastShot = -10;
     let gaitPhase = 0;
     let yaw = 0, moveYaw = 0, throttle = 0, vx = 0, vz = 0, sprintEnergy = 100, last = performance.now(), raf = 0, uiTimer = 0;
+    let hunterDeathUntil = 0;
     let flightMotion: FlightMotion = { height: 0, verticalVelocity: 0, state: "grounded" };
     const target = new THREE.Vector3();
     const desiredCamera = new THREE.Vector3();
@@ -1545,7 +1612,9 @@ export default function ImpalaHuntGame() {
         // Thunderstorms no longer trigger a jarring full-scene white flash.
         nextLightning = weatherClock + 22 + Math.random() * 35;
       }
-      const input = inputRef.current;
+      const input = now < hunterDeathUntil
+        ? { steer: 0, throttle: 0, sprint: false, fire: false, lift: 0, aimX: 0, aimY: 0 }
+        : inputRef.current;
       const huntedTier = Math.min(3, Math.floor(totalHunted / 3));
       if (huntedTier > displayedCampTier) {
         displayedCampTier = huntedTier; shelterTier.visible = displayedCampTier >= 1; supplyTier.visible = displayedCampTier >= 2; beaconTier.visible = displayedCampTier >= 3;
@@ -1695,7 +1764,9 @@ export default function ImpalaHuntGame() {
         }
       } else {
         const airborne = flightMotion.state === "ascending" || flightMotion.state === "hovering" || flightMotion.state === "descending";
-        const desiredAction = flightMotion.state === "takeoff" ? (hunterActions.takeoff ? "takeoff" : hunterActions.fly ? "fly" : "idle")
+        const desiredAction = now < hunterDeathUntil && hunterActions.death ? "death"
+          : throwElapsed >= 0 && hunterActions.throw ? "throw"
+          : flightMotion.state === "takeoff" ? (hunterActions.takeoff ? "takeoff" : hunterActions.fly ? "fly" : "idle")
           : airborne ? (hunterActions.fly ? "fly" : hunterActions.idle ? "idle" : "run")
           : flightMotion.state === "landing" ? (hunterActions.land ? "land" : "idle")
           : sprinting && hunterActions.run ? "run" : moving && hunterActions.walk ? "walk" : hunterActions.idle ? "idle" : hunterActions.walk ? "walk" : "run";
@@ -1756,7 +1827,7 @@ export default function ImpalaHuntGame() {
         locomotion.arms[0].rotation.z = damp(locomotion.arms[0].rotation.z, -.12 * aim - throwPose.leftArm * .16, 12, dt);
         locomotion.arms[1].rotation.z = damp(locomotion.arms[1].rotation.z, .12 * aim + throwPose.rightArm * .1, 12, dt);
         locomotion.torso.rotation.x = damp(locomotion.torso.rotation.x, -.04 * aim + throwPose.torso + shotKick * .08, 10, dt);
-      } else if (archerBones.length) {
+      } else if (archerBones.length && !(throwElapsed >= 0 && hunterActions.throw)) {
         archerBones.forEach(({ bone, rest, side, forearm }) => {
           const pose = side === "left" ? archerPose.leftShoulder : archerPose.rightShoulder;
           const throwOffset = side === "right" ? throwPose.rightArm : throwPose.leftArm;
@@ -1924,6 +1995,13 @@ export default function ImpalaHuntGame() {
           desiredLionAction = lionActions.attack ? "attack" : "idle";
           setMessage("A lion is attacking — take to the air or escape!");
           if (playerHealth <= 0) {
+              const deathAction = hunterActions.death;
+              if (deathAction) {
+                deathAction.reset().fadeIn(.08).play();
+                hunterActions[activeHunterAction]?.fadeOut(.08);
+                activeHunterAction = "death";
+                hunterDeathUntil = now + Math.max(900, deathAction.getClip().duration * 1000);
+              }
             playerHealth = 100;
             carriedAnimals.forEach((animal, index) => { animal.userData.carried = false; animal.position.set(camp.position.x + (index - 1) * 1.15, .12, camp.position.z + 2); animal.rotation.z = Math.PI / 2; });
             carriedAnimals.length = 0; setCarriedCount(0);
