@@ -971,6 +971,13 @@ export default function ImpalaHuntGame() {
     const loadGrab3D = (url: string, onReady: (root: THREE.Group, animations: any[]) => void, onError?: () => void) => {
       modelLoader.load(url, (gltf) => {
         const root = gltf.scene as THREE.Group;
+        let meshCount = 0;
+        root.traverse((object: THREE.Object3D) => { if ((object as THREE.Mesh).isMesh) meshCount++; });
+        if (meshCount === 0) {
+          console.warn("[Khoi Hunt] Grab3D returned an empty scene; using visible camp fallback:", url);
+          addGrab3DFallback(url);
+          return;
+        }
         prepareGrab3D(root);
         onReady(root, gltf.animations || []);
       }, undefined, () => {
