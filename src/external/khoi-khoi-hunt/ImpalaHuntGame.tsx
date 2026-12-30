@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { updateFlightMotion, type FlightMotion } from "./flight-state";
 
 type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean; lift: number; aimX: number; aimY: number };
@@ -17,12 +18,13 @@ const ASSET_URLS = {
   tumbleweed: "https://dl.dropboxusercontent.com/scl/fi/ffsjzo016v05f42ssukti/tumbleweed.glb?rlkey=8eg7jps7r8rg7fkpa8fo09e77&dl=0",
   puddle: "https://dl.dropboxusercontent.com/scl/fi/mxuhhrmur19770et9pzqa/puddle.glb?rlkey=a0th2a223xa80esqhfsvkb3wo&dl=0",
   rockArch: "https://dl.dropboxusercontent.com/scl/fi/8ubfa70d1klyj0jsyce2l/desert-rock-arch.glb?rlkey=e09aa9hlmz828yvesj9de5xga&dl=0",
-  // Lightweight CC0 variants avoid loading the 14–31 MB high-detail basket animals.
-  lowPolyLion: "https://grab3d.com/dl/low-poly-lion/low-poly-lion.glb",
-  lowPolyElephant: "https://grab3d.com/dl/low-poly-elephant/low-poly-elephant.glb",
-  lowPolyRhino: "https://grab3d.com/dl/low-poly-rhino/low-poly-rhino.glb",
-  lowPolyZebra: "https://mint.gg/free-3d-models/download/low-poly-zebra.glb",
-  lowPolyGiraffe: "https://mint.gg/free-3d-models/download/low-poly-giraffe.glb",
+  // Locally bundled, rigged CC BY 4.0 wildlife. Small files are precached by the PWA.
+  animatedLion: "/assets/khoi-khoi-hunt/wildlife/lion.glb",
+  animatedImpala: "/assets/khoi-khoi-hunt/wildlife/impala.glb",
+  animatedZebra: "/assets/khoi-khoi-hunt/wildlife/zebra.glb",
+  animatedGiraffe: "/assets/khoi-khoi-hunt/wildlife/giraffe.glb",
+  animatedRhino: "/assets/khoi-khoi-hunt/wildlife/rhino.glb",
+  animatedWildebeest: "/assets/khoi-khoi-hunt/wildlife/wildebeest.glb",
   beachSegment: "https://grab3d.com/dl/beach-segment/beach-segment.glb",
   oceanWaveTile: "https://grab3d.com/dl/ocean-wave-tile/ocean-wave-tile.glb",
   sandDune: "https://grab3d.com/dl/sand-dune/sand-dune.glb",
@@ -682,13 +684,14 @@ export default function ImpalaHuntGame() {
       root.position.y -= fitted.min.y;
       root.updateMatrixWorld(true);
     };
-    const loadGrab3D = (url: string, onReady: (root: THREE.Group, animations: any[]) => void) => {
+    const loadGrab3D = (url: string, onReady: (root: THREE.Group, animations: any[]) => void, onError: () => void = () => {}) => {
       modelLoader.load(url, (gltf) => {
         const root = gltf.scene as THREE.Group;
         prepareGrab3D(root);
         onReady(root, gltf.animations || []);
       }, undefined, () => {
-        // The locally rendered scene remains playable if a remote asset cannot load.
+        // Keep procedural fallbacks active if an optional model cannot load.
+        onError();
       });
     };
     type StaticModelPlacement = { x: number; y: number; z: number; rotationY?: number; scale?: number };
@@ -967,7 +970,7 @@ export default function ImpalaHuntGame() {
     let lionLoaded = false, lionRequested = false;
     const mountLion = (gltf: any) => {
       const visual = gltf.scene as THREE.Group;
-      visual.rotation.y = Math.PI; // Grab3D's GLB faces +Z; the game world faces -Z.
+      visual.rotation.y = Math.PI; // Animundo's GLB faces +Z; the game world faces -Z.
       const bounds = new (THREE as any).Box3().setFromObject(visual);
       const dimensions = bounds.getSize(new THREE.Vector3());
       const scale = 1.28 / (dimensions.y || 1.56);
@@ -987,7 +990,7 @@ export default function ImpalaHuntGame() {
         const idle = find(/idle|rest/i);
         const walk = find(/walk|stalk/i);
         const run = find(/run|trot/i);
-        const attack = find(/attack|bite|pounce/i);
+        const attack = find(/attack|bite|pounce|eat/i);
         if (idle) lionActions.idle = lionMixer.clipAction(idle);
         if (walk) lionActions.walk = lionMixer.clipAction(walk);
         if (run) lionActions.run = lionMixer.clipAction(run);
@@ -1036,7 +1039,7 @@ export default function ImpalaHuntGame() {
     const loadLion = () => {
       if (lionRequested) return;
       lionRequested = true;
-      modelLoader.load(ASSET_URLS.lowPolyLion, mountLion, undefined, mountLionFallback);
+      modelLoader.load(ASSET_URLS.animatedLion, mountLion, undefined, mountLionFallback);
     };
     let hunterMixer: any = null;
     let hunterActions: Record<string, any> = {};
@@ -1113,53 +1116,48 @@ export default function ImpalaHuntGame() {
       undefined,
       () => { loadStatus.hunter = "fallback"; },
     );
-    modelLoader.load(
-      "https://mint.gg/free-3d-models/download/impala-antelope.glb",
-      (gltf) => {
-        const source = gltf.scene;
-        const bounds = new (THREE as any).Box3().setFromObject(source);
-        const dimensions = bounds.getSize(new THREE.Vector3());
-        const uniformScale = dimensions.y > 0 ? 1.12 / dimensions.y : 1;
-        herd.forEach((animal, index) => {
-          if (animal.userData.species !== "impala") return;
-          const fallback = herdFallbacks[index];
-          animal.remove(fallback);
-          const visual = source.clone(true);
-          visual.scale.setScalar(uniformScale);
-          visual.position.y = -bounds.min.y * uniformScale;
-          visual.traverse((object: THREE.Object3D) => {
-            const mesh = object as THREE.Mesh;
-            if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
-          });
-          animal.add(visual);
-          animal.userData.modelLoaded = true;
-          animal.userData.modelVisual = visual;
-          animal.userData.modelBaseY = visual.position.y;
-        });
-        loadStatus.impala = "loaded";
-      },
-      undefined,
-      () => { loadStatus.impala = "fallback"; },
-    );
-    const loadStaticHerdModel = (url: string, species: HerdSpecies, height: number) => {
-      loadGrab3D(url, (source) => {
+    const loadAnimatedHerdModel = (url: string, species: HerdSpecies, height: number) => {
+      loadGrab3D(url, (source, animations) => {
+        if (!animations.length) return;
         fitModelHeight(source, height);
-        source.rotation.y = Math.PI; // Grab3D/Mint wildlife faces +Z; gameplay forward is -Z.
+        source.rotation.y = Math.PI; // Animundo animal rigs face +Z; gameplay forward is -Z.
         herd.forEach((animal, index) => {
           if (animal.userData.species !== species) return;
+          const visual = SkeletonUtils.clone(source) as THREE.Group;
           animal.remove(herdFallbacks[index]);
-          const visual = source.clone(true) as THREE.Group;
           animal.add(visual);
+          const mixer = new (THREE as any).AnimationMixer(visual);
+          const find = (pattern: RegExp) => animations.find((clip: any) => pattern.test(clip.name));
+          const clips: Record<string, any> = {
+            eat: find(/eat|graze|feed/i),
+            idle: find(/idle|stand/i),
+            run: find(/run|gallop/i),
+            sleep: find(/sleep|rest/i),
+            walk: find(/walk/i),
+          };
+          const actions: Record<string, any> = {};
+          Object.entries(clips).forEach(([name, clip]) => { if (clip) actions[name] = mixer.clipAction(clip); });
+          const initialName = actions.idle ? "idle" : actions.walk ? "walk" : actions.run ? "run" : Object.keys(actions)[0];
+          const initialAction = actions[initialName];
+          if (initialAction) initialAction.play();
           animal.userData.modelLoaded = true;
           animal.userData.modelVisual = visual;
           animal.userData.modelBaseY = visual.position.y;
+          animal.userData.mixer = mixer;
+          animal.userData.animationActions = actions;
+          animal.userData.currentAnimation = initialName;
+          animal.userData.currentAnimationAction = initialAction;
         });
+        if (species === "impala") loadStatus.impala = "loaded";
+      }, () => {
+        if (species === "impala") loadStatus.impala = "fallback";
       });
     };
-    loadStaticHerdModel(ASSET_URLS.lowPolyElephant, "elephant", 2.85);
-    loadStaticHerdModel(ASSET_URLS.lowPolyRhino, "rhino", 1.65);
-    loadStaticHerdModel(ASSET_URLS.lowPolyZebra, "zebra", 1.52);
-    loadStaticHerdModel(ASSET_URLS.lowPolyGiraffe, "giraffe", 4.2);
+    loadAnimatedHerdModel(ASSET_URLS.animatedImpala, "impala", 1.12);
+    loadAnimatedHerdModel(ASSET_URLS.animatedZebra, "zebra", 1.52);
+    loadAnimatedHerdModel(ASSET_URLS.animatedWildebeest, "wildebeest", 1.7);
+    loadAnimatedHerdModel(ASSET_URLS.animatedRhino, "rhino", 1.65);
+    loadAnimatedHerdModel(ASSET_URLS.animatedGiraffe, "giraffe", 4.2);
     herd.forEach((animal) => animal.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = !isTouchDevice; }));
 
     const arrows: Array<{ mesh: THREE.Group; velocity: THREE.Vector3; age: number }> = [];
@@ -1856,15 +1854,35 @@ export default function ImpalaHuntGame() {
           parts.head.rotation.x = damp(parts.head.rotation.x, grazing * .34 + (data.state === "alert" || data.state === "alarm" ? -.12 : 0), 4, dt);
           parts.body.position.y = damp(parts.body.position.y, (species === "elephant" ? 1.35 : species === "rhino" ? 1.08 : .98) - (data.state === "rest" ? .08 : 0) + (moving ? Math.abs(Math.sin(now * .012 + data.phase)) * .08 : 0), 5, dt);
         }
+        const mixer = data.mixer as any;
+        const actions = data.animationActions as Record<string, any> | undefined;
+        if (mixer && actions) {
+          const requested = data.state === "flee" ? "run"
+            : data.state === "recover" || data.state === "waterApproach" ? "walk"
+            : data.state === "graze" ? "eat"
+            : data.state === "rest" ? "sleep" : "idle";
+          const desired = actions[requested] ? requested : actions.idle ? "idle" : actions.walk ? "walk" : Object.keys(actions)[0];
+          const next = actions[desired];
+          if (next && data.currentAnimation !== desired) {
+            next.reset().fadeIn(.18).play();
+            (data.currentAnimationAction as any)?.fadeOut(.18);
+            data.currentAnimation = desired;
+            data.currentAnimationAction = next;
+          }
+          const activeAction = data.currentAnimationAction as any;
+          if (desired === "run") activeAction?.setEffectiveTimeScale(clamp(speedBySpecies[species] / 6.8, .72, 1.28));
+          else if (desired === "walk") activeAction?.setEffectiveTimeScale(clamp(speedBySpecies[species] * .38 / 3.2, .7, 1.25));
+          mixer.update(dt);
+        }
         const modelVisual = data.modelVisual as THREE.Object3D | undefined;
-        if (modelVisual) {
+        if (modelVisual && !mixer) {
           const baseY = typeof data.modelBaseY === "number" ? data.modelBaseY : 0;
           const bob = moving ? Math.abs(Math.sin(now * .014 + data.phase)) * (species === "elephant" || species === "rhino" ? .035 : .055)
             : data.state === "graze" ? Math.sin(now * .0015 + data.phase) * .008 : 0;
           modelVisual.position.y = baseY + bob;
           modelVisual.rotation.x = moving ? Math.sin(now * .012 + data.phase) * .012 : 0;
         }
-        animal.position.y = moving && data.state === "flee" && species !== "elephant" && species !== "rhino"
+        animal.position.y = moving && data.state === "flee" && species !== "elephant" && species !== "rhino" && !mixer
           ? Math.abs(Math.sin(now * .014 + data.phase)) * .16
           : damp(animal.position.y, 0, 5, dt);
 
