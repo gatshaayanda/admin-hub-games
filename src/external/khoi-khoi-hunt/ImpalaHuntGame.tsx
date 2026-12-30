@@ -1972,7 +1972,8 @@ export default function ImpalaHuntGame() {
         if (activeHunterAction === "fly") hunterActions.fly?.setEffectiveTimeScale(1 + Math.sin(now * 0.002) * 0.05);
       }
       hunterMixer?.update(dt);
-      drawAmount=damp(drawAmount,input.fire?1:0,input.fire?13:18,dt);
+      const canHoldOrAimSpear = spearCountRef.current > 0;
+      drawAmount=damp(drawAmount,input.fire && canHoldOrAimSpear ? 1 : 0,input.fire && canHoldOrAimSpear ? 13 : 18,dt);
       shotKick=damp(shotKick,0,11,dt);
       if (!input.fire && wasFiring) queuedShot = true;
       if (queuedShot && throwElapsed < 0 && now - lastShot >= 180) {
@@ -2030,7 +2031,9 @@ export default function ImpalaHuntGame() {
       }
       // Release the spear at the forward beat, then hide the held copy until
       // the arm has recovered so the hunter never appears to hold two spears.
-      spearRig.visible = !(throwElapsed >= SPEAR_THROW_RELEASE_AT);
+      // No ammunition means no spear remains visibly equipped. During a throw,
+      // keep the hand empty from release until the throw animation has recovered.
+      spearRig.visible = spearCountRef.current > 0 && !(throwElapsed >= SPEAR_THROW_RELEASE_AT);
       hunter.updateMatrixWorld(true);
       if (throwElapsed >= 0 && previousThrowElapsed < SPEAR_THROW_RELEASE_AT && throwElapsed >= SPEAR_THROW_RELEASE_AT) {
         shotKick = .85;
