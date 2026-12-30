@@ -354,6 +354,8 @@ export default function ImpalaHuntGame() {
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: !isTouchDevice, alpha: false, powerPreference: "high-performance" });
+      // Bound the GPU pixel workload on high-density mobile displays.
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.35 : 1.75));
     } catch {
       host.dataset.webgl = "unavailable";
       return;
@@ -849,6 +851,8 @@ export default function ImpalaHuntGame() {
     };
     const trackGeometry = new THREE.SphereGeometry(1, 8, 6);
     const addTrackStamp = (animal: THREE.Group, x: number, z: number, heading: number) => {
+      // Tracking is an opt-in mechanic: don't allocate hidden scene objects while it is off.
+      if (!trackingModeRef.current) return;
       const species = animal.userData.species as HerdSpecies;
       const stamp = new THREE.Group();
       stamp.position.set(x, .018, z);
@@ -865,7 +869,7 @@ export default function ImpalaHuntGame() {
       scene.add(stamp);
       const trail = animal.userData.trackStamps as THREE.Group[];
       trail.push(stamp);
-      if (trail.length > 9) scene.remove(trail.shift()!);
+      if (trail.length > 5) scene.remove(trail.shift()!);
     };
     herd.forEach((animal) => {
       animal.userData.trackStamps = [];
@@ -2165,6 +2169,12 @@ export default function ImpalaHuntGame() {
         let bestImpact: THREE.Vector3 | undefined;
         herd.forEach((animal, animalIndex) => {
           if (animal.userData.hunted) return;
+          // Cheap segment-distance broad phase: most animals are nowhere near this
+          // spear's swept path, so avoid updating their world matrices and building
+          // expensive Box3 bounds unless they are plausible candidates.
+          const projectedT = lengthSq > 0 ? clamp(animal.position.clone().sub(arrowPrevious).dot(segment) / lengthSq, 0, 1) : 0;
+          const broadPhasePoint = arrowPrevious.clone().addScaledVector(segment, projectedT);
+          if (animal.position.distanceToSquared(broadPhasePoint) > 6.5 * 6.5) return;
           animal.updateMatrixWorld(true);
           const visual = (animal.userData.modelVisual as THREE.Object3D | undefined) || herdFallbacks[animalIndex];
           const bounds = new THREE.Box3().setFromObject(visual);
@@ -2528,31 +2538,39 @@ export default function ImpalaHuntGame() {
         const hunterEyeHeight = flightMotion.height + 1.55;
         const animalEyeHeight = species === "giraffe" ? 2.85 : species === "elephant" ? 2.15 : species === "rhino" ? 1.62 : 1.42;
         const sightRange = detectionBySpecies[species] * (data.awareness as number);
-        let clearLineOfSight = false;
-        if (hunterEyeHeight <= 7.5 && distance <= sightRange) {
-          const dx = hunter.position.x - animal.position.x;
-          const dz = hunter.position.z - animal.position.z;
-          const samples = Math.max(2, Math.ceil(distance / 2.4));
-          clearLineOfSight = true;
-          for (let sample = 1; sample < samples; sample++) {
-            const t = sample / samples;
-            const sampleX = animal.position.x + dx * t;
-            const sampleZ = animal.position.z + dz * t;
-            const sampleY = animalEyeHeight + (hunterEyeHeight - animalEyeHeight) * t;
-            const obstacles = nearbyColliders(sampleX, sampleZ);
-            for (let obstacleIndex = 0; obstacleIndex < obstacles.length; obstacleIndex++) {
-              const obstacle = obstacles[obstacleIndex];
-              if (sampleY <= obstacle.minY || sampleY >= obstacle.maxY) continue;
-              const ox = (sampleX - obstacle.x) / obstacle.radiusX;
-              const oz = (sampleZ - obstacle.z) / obstacle.radiusZ;
-              if (ox * ox + oz * oz < 1) {
-                clearLineOfSight = false;
-                break;
+        // Visibility is sampled at 4–5 Hz per animal rather than ray-sampling
+        // dozens of obstacle cells on every rendered frame. The short cache keeps
+        // reactions responsive while removing repeated collision work.
+        if (now - (data.lineOfSightCheckedAt as number || 0) >= 220 || typeof data.lineOfSightCache !== "boolean") {
+          let visible = false;
+          if (hunterEyeHeight <= 7.5 && distance <= sightRange) {
+            const dx = hunter.position.x - animal.position.x;
+            const dz = hunter.position.z - animal.position.z;
+            const samples = Math.max(2, Math.ceil(distance / 2.4));
+            visible = true;
+            for (let sample = 1; sample < samples; sample++) {
+              const t = sample / samples;
+              const sampleX = animal.position.x + dx * t;
+              const sampleZ = animal.position.z + dz * t;
+              const sampleY = animalEyeHeight + (hunterEyeHeight - animalEyeHeight) * t;
+              const obstacles = nearbyColliders(sampleX, sampleZ);
+              for (let obstacleIndex = 0; obstacleIndex < obstacles.length; obstacleIndex++) {
+                const obstacle = obstacles[obstacleIndex];
+                if (sampleY <= obstacle.minY || sampleY >= obstacle.maxY) continue;
+                const ox = (sampleX - obstacle.x) / obstacle.radiusX;
+                const oz = (sampleZ - obstacle.z) / obstacle.radiusZ;
+                if (ox * ox + oz * oz < 1) {
+                  visible = false;
+                  break;
+                }
               }
+              if (!visible) break;
             }
-            if (!clearLineOfSight) break;
           }
+          data.lineOfSightCache = visible;
+          data.lineOfSightCheckedAt = now;
         }
+        const clearLineOfSight = data.lineOfSightCache === true;
         const awareness = evaluateWildlifeAwareness({
           distance,
           detectionRange: detectionBySpecies[species],
@@ -2759,7 +2777,17 @@ export default function ImpalaHuntGame() {
           const activeAction = data.currentAnimationAction as any;
           if (desired === "run") activeAction?.setEffectiveTimeScale(clamp(speedBySpecies[species] / 6.8, .72, 1.28));
           else if (desired === "walk") activeAction?.setEffectiveTimeScale(clamp(speedBySpecies[species] * .38 / 3.2, .7, 1.25));
-          mixer.update(dt);
+          const animationDistanceSq = animal.position.distanceToSquared(hunter.position);
+          if (animationDistanceSq <= 58 * 58) {
+            const lastAnimationUpdate = typeof data.lastAnimationUpdate === "number" ? data.lastAnimationUpdate as number : now - 50;
+            if (now - lastAnimationUpdate >= 50) {
+              mixer.update(Math.min(.08, Math.max(0, (now - lastAnimationUpdate) / 1000)));
+              data.lastAnimationUpdate = now;
+            }
+          } else {
+            // Keep distant mixers paused without accumulating a catch-up delta.
+            data.lastAnimationUpdate = now;
+          }
         }
         const modelVisual = data.modelVisual as THREE.Object3D | undefined;
         if (modelVisual && !mixer) {
@@ -2773,7 +2801,7 @@ export default function ImpalaHuntGame() {
           ? Math.abs(Math.sin(now * .014 + data.phase)) * .16
           : damp(animal.position.y, 0, 5, dt);
 
-        if (flightMotion.height < 1.2 && data.state !== "hunted") {
+        if (trackingModeRef.current && flightMotion.height < 1.2 && data.state !== "hunted") {
           const dx = animal.position.x - (data.trackLastX as number);
           const dz = animal.position.z - (data.trackLastZ as number);
           data.trackDistance = (data.trackDistance as number) + Math.hypot(dx, dz);
@@ -2784,7 +2812,7 @@ export default function ImpalaHuntGame() {
             data.trackDistance = 0;
           }
         }
-        (data.trackStamps as THREE.Group[] | undefined)?.forEach((stamp) => { stamp.visible = trackingModeRef.current; });
+        if (trackingModeRef.current) (data.trackStamps as THREE.Group[] | undefined)?.forEach((stamp) => { stamp.visible = true; });
       });
       uiTimer += dt;
       if (uiTimer > .8) {
