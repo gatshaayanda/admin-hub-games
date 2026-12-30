@@ -25,4 +25,16 @@ describe("chooseWildlifeDetour", () => {
   it("does not invent a direction for zero movement", () => {
     expect(chooseWildlifeDetour(0, 0, 0, 0, () => true)).toBeNull();
   });
+  it("routes around a wide wall with A* waypoints", async () => {
+    const { findWildlifePath } = await import("./wildlife-navigation");
+    const path = findWildlifePath(-8, 0, 8, 0, (x,z) => !(Math.abs(x) < 2.2 && Math.abs(z) < 8), 1.5);
+    expect(path).not.toBeNull();
+    expect(path!.some(point => Math.abs(point.z) >= 8)).toBe(true);
+    expect(path!.at(-1)?.x).toBe(8);
+  });
+
+  it("returns null when a complete barrier blocks every route", async () => {
+    const { findWildlifePath } = await import("./wildlife-navigation");
+    expect(findWildlifePath(-8,0,8,0,(x) => Math.abs(x) > 1.2,1.5)).toBeNull();
+  });
 });
