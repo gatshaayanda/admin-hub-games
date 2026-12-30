@@ -16,7 +16,6 @@ const ASSET_URLS = {
   clover: "https://dl.dropboxusercontent.com/scl/fi/v0z05bg69djy3w44s83e0/clover-patch.glb?rlkey=u8n800vsrtvv1jvgslkk2xybd&dl=0",
   tumbleweed: "https://dl.dropboxusercontent.com/scl/fi/ffsjzo016v05f42ssukti/tumbleweed.glb?rlkey=8eg7jps7r8rg7fkpa8fo09e77&dl=0",
   puddle: "https://dl.dropboxusercontent.com/scl/fi/mxuhhrmur19770et9pzqa/puddle.glb?rlkey=a0th2a223xa80esqhfsvkb3wo&dl=0",
-  duckPond: "https://dl.dropboxusercontent.com/scl/fi/ow1lfss3eiwowe39781or/duck-pond.glb?rlkey=k8jtqkodyrpuvukucg8ajv4rf&dl=0",
   rockArch: "https://dl.dropboxusercontent.com/scl/fi/8ubfa70d1klyj0jsyce2l/desert-rock-arch.glb?rlkey=e09aa9hlmz828yvesj9de5xga&dl=0",
   lionAnimated: "https://mint.gg/api/moving-packs/free/african-lion",
   lionStatic: "https://mint.gg/free-3d-models/download/african-lion.glb",
@@ -293,6 +292,7 @@ export default function ImpalaHuntGame() {
     const skyNight = new THREE.Color("#101a30");
     const fogDay = new THREE.Color("#c5c5a1");
     const fogNight = new THREE.Color("#18243a");
+    const sunNightColor = new THREE.Color("#a9bfdc");
     scene.background = skyDay.clone();
     const worldFog = new THREE.Fog(fogDay.clone(), 42, 190);
     scene.fog = worldFog;
@@ -388,13 +388,16 @@ export default function ImpalaHuntGame() {
     const grassMat = new THREE.MeshStandardMaterial({ color: "#77834c", roughness: 1 });
     const grassGeo = new THREE.ConeGeometry(.055, .6, 4);
     const grassInstances = new THREE.InstancedMesh(grassGeo, grassMat, 900);
+    let grassCount = 0;
     for (let i = 0; i < 900; i++) {
       const x = (random() - .5) * 240, z = -20 - random() * 220;
-      vegetationTransform.position.set(x, Math.hypot(x - waterhole.x, z - waterhole.z) < waterhole.shoreRadius + 1.5 ? -100 : .28, z);
+      if (Math.hypot(x - waterhole.x, z - waterhole.z) < waterhole.shoreRadius + 1.5) continue;
+      vegetationTransform.position.set(x, .28, z);
       vegetationTransform.rotation.set(0, 0, (random() - .5) * .4);
       vegetationTransform.scale.set(1, 1, 1); vegetationTransform.updateMatrix();
-      grassInstances.setMatrixAt(i, vegetationTransform.matrix);
+      grassInstances.setMatrixAt(grassCount++, vegetationTransform.matrix);
     }
+    grassInstances.count = grassCount;
     grassInstances.instanceMatrix.needsUpdate = true; grassInstances.castShadow = false;
     scene.add(grassInstances);
 
@@ -556,8 +559,14 @@ export default function ImpalaHuntGame() {
       fitModelHeight(crater, 1.65);
       crater.position.set(-27, 0, -102);
       scene.add(crater);
-      addCollider(-27, -102, 4.1);
-      addProjectileBlocker(-27, -102, 4.1, 1.65);
+      // A crater is a depression, not a solid circular boulder. Keep its
+      // centre traversable and model the raised rim with separated segments.
+      for (let segment = 0; segment < 12; segment++) {
+        const angle = segment / 12 * Math.PI * 2;
+        const rimX = -27 + Math.cos(angle) * 3.65, rimZ = -102 + Math.sin(angle) * 3.65;
+        addCollider(rimX, rimZ, .78, 1.65);
+        addProjectileBlocker(rimX, rimZ, .78, 1.65);
+      }
     });
     // Shallow water is a visual surface over the ground plane, never a solid body.
     const waterSurface = new THREE.Mesh(new THREE.CircleGeometry(waterhole.radius, 48), new THREE.MeshStandardMaterial({ color: "#4d817b", roughness: .2, metalness: .04, transparent: true, opacity: .76, depthWrite: false, side: (THREE as any).DoubleSide }));
@@ -927,7 +936,7 @@ export default function ImpalaHuntGame() {
       nightFill.intensity = .42 + daylight * .12;
       hemisphere.color.setRGB(.28 + daylight * .62, .34 + daylight * .55, .5 + daylight * .42);
       sun.intensity = .42 + daylight * 2.18 - cloudiness * .42;
-      sun.color.set("#fff0cf").lerp(new THREE.Color("#a9bfdc"), 1 - daylight);
+      sun.color.set("#fff0cf").lerp(sunNightColor, 1 - daylight);
       sun.position.set(Math.cos(sunPhase) * 78, Math.sin(sunPhase) * 82, -24);
       sun.position.y = Math.max(-18, sun.position.y);
       rain.visible = rainStrength > .015;
@@ -1022,17 +1031,21 @@ export default function ImpalaHuntGame() {
       const moveX = vx * dt, moveZ = vz * dt;
       const substeps = Math.max(1, Math.ceil(Math.max(Math.abs(moveX), Math.abs(moveZ)) / .18));
       const stepX = moveX / substeps, stepZ = moveZ / substeps;
+      let blockedX = false, blockedZ = false;
       for (let step = 0; step < substeps; step++) {
         const x = hunter.position.x, z = hunter.position.z;
         if (clearAt(x + stepX, z + stepZ)) {
           hunter.position.x = x + stepX; hunter.position.z = z + stepZ;
         } else {
           if (clearAt(x + stepX, z)) hunter.position.x = x + stepX;
-          else vx *= .35;
+          else blockedX = true;
           if (clearAt(hunter.position.x, z + stepZ)) hunter.position.z = z + stepZ;
-          else vz *= .35;
+          else blockedZ = true;
         }
       }
+      // Apply one gentle contact response per frame, not one per substep.
+      if (blockedX) vx *= .72;
+      if (blockedZ) vz *= .72;
       const flightState = flightMotion.state;
       if (flightState !== previousFlightState) {
         previousFlightState = flightState;
@@ -1177,11 +1190,6 @@ export default function ImpalaHuntGame() {
         // Segment testing prevents fast arrows tunnelling through the animal.
         const arrowPrevious = arrow.mesh.position.clone().sub(arrow.velocity.clone().multiplyScalar(dt));
         const segment = arrow.mesh.position.clone().sub(arrowPrevious);
-        const segmentLengthSq = segment.lengthSq();
-        const segmentHitsSphere = (center: THREE.Vector3, radius: number) => {
-          const t = segmentLengthSq > 0 ? clamp(center.clone().sub(arrowPrevious).dot(segment) / segmentLengthSq, 0, 1) : 0;
-          return arrowPrevious.clone().addScaledVector(segment, t).distanceTo(center) < radius;
-        };
         const horizontalLengthSq = segment.x * segment.x + segment.z * segment.z;
         const nearbyBlockers = nearbyProjectileBlockers(arrow.mesh.position.x, arrow.mesh.position.z);
         const blockedBySolid = nearbyBlockers.some((obstacle) => {
