@@ -391,8 +391,41 @@ export default function ImpalaHuntGame() {
       indexCollider(projectileGrid, blocker, radiusX + 1, radiusZ + 1);
     };
     const waterhole = { x: 24, z: -92, radius: 7.4, shoreRadius: 10.2 };
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshStandardMaterial({ color: "#a58a59", roughness: 1 }));
-    ground.rotation.x = -Math.PI / 2; ground.position.y = -.08; ground.receiveShadow = true; scene.add(ground);
+    const worldBounds = { west: -185, east: 185, north: 30, south: -590 };
+    // Extend the playable landscape south from Botswana's interior toward a
+    // defined coastal edge. The ground remains level so the existing movement
+    // controller, hunter rig and collision assumptions stay stable.
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(460, 1000), new THREE.MeshStandardMaterial({ color: "#a58a59", roughness: 1 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.set(0, -.08, -250); ground.receiveShadow = true; scene.add(ground);
+    const addBiomeStrip = (depth: number, color: string, z: number) => {
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(430, depth), new THREE.MeshStandardMaterial({ color, roughness: 1 }));
+      strip.rotation.x = -Math.PI / 2;
+      strip.position.set(0, -.045, z);
+      strip.receiveShadow = true;
+      scene.add(strip);
+      return strip;
+    };
+    addBiomeStrip(180, "#91845a", -285); // southern thornveld
+    addBiomeStrip(100, "#77745e", -425); // rocky escarpment approach
+    addBiomeStrip(50, "#a18b61", -500); // dry coastal scrub
+    addBiomeStrip(110, "#c4ad7b", -555); // open beach and dunes
+
+    const ocean = new THREE.Mesh(
+      new THREE.PlaneGeometry(460, 280),
+      new THREE.MeshStandardMaterial({ color: "#347985", roughness: .32, metalness: .04 }),
+    );
+    ocean.rotation.x = -Math.PI / 2;
+    ocean.position.set(0, -.035, -740);
+    scene.add(ocean);
+    const waveMaterial = new THREE.MeshBasicMaterial({ color: "#d6e4d7", transparent: true, opacity: .3, depthWrite: false });
+    const coastalWaves: THREE.Mesh[] = [];
+    for (let i = 0; i < 7; i++) {
+      const wave = new THREE.Mesh(new THREE.PlaneGeometry(280, .72), waveMaterial.clone());
+      wave.rotation.x = -Math.PI / 2;
+      wave.position.set(0, -.012 + i * .0005, -603 - i * 17);
+      scene.add(wave);
+      coastalWaves.push(wave);
+    }
     const farHillMat = new THREE.MeshStandardMaterial({ color: "#87906a", roughness: 1 });
     for (let i = 0; i < 9; i++) {
       const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), farHillMat);
@@ -406,13 +439,53 @@ export default function ImpalaHuntGame() {
     const trunkMat = new THREE.MeshStandardMaterial({ color: "#55412e", roughness: 1 });
     let seed = 19;
     const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    // Natural rock walls make the east/west edge legible without a square fence.
+    // They sit just outside the movement bounds and use matching projectile
+    // blockers, leaving the central route and all existing gameplay lanes open.
+    const boundaryRockMat = new THREE.MeshStandardMaterial({ color: "#77715f", roughness: 1 });
+    const boundaryRocks = new (THREE as any).InstancedMesh(new THREE.IcosahedronGeometry(1, 1), boundaryRockMat, 42);
+    const boundaryRockTransform = new THREE.Object3D();
+    for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+      const side = sideIndex === 0 ? -1 : 1;
+      for (let i = 0; i < 21; i++) {
+        const x = side * (198 + random() * 3);
+        const z = 12 - i * 28;
+        const sx = 11 + random() * 6, sy = 3.5 + random() * 4.5, sz = 12 + random() * 8;
+        boundaryRockTransform.position.set(x, sy, z);
+        boundaryRockTransform.rotation.set(random() * .18, random() * Math.PI, random() * .14);
+        boundaryRockTransform.scale.set(sx, sy, sz);
+        boundaryRockTransform.updateMatrix();
+        boundaryRocks.setMatrixAt(sideIndex * 21 + i, boundaryRockTransform.matrix);
+        addCollider(x, z, Math.max(sx, sz), sy * 2, 0, sx * .82, sz * .82);
+        addProjectileBlocker(x, z, Math.max(sx, sz), sy * 2, sx * .82, sz * .82, 0, sy, sy, true);
+      }
+    }
+    boundaryRocks.instanceMatrix.needsUpdate = true;
+    boundaryRocks.castShadow = boundaryRocks.receiveShadow = !isTouchDevice;
+    scene.add(boundaryRocks);
+
+    // A broken escarpment gives the interior a distinct southern transition.
+    // Two broad gaps remain deliberately open for traversal and spear sightlines.
+    const escarpmentMat = new THREE.MeshStandardMaterial({ color: "#77725f", roughness: 1 });
+    const escarpmentPositions = [-168, -126, -84, -42, 42, 84, 126, 168];
+    escarpmentPositions.forEach((x, index) => {
+      const ridge = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 9), escarpmentMat);
+      ridge.scale.set(15 + (index % 3) * 2, 6 + (index % 2) * 2, 13 + (index % 2) * 2);
+      ridge.position.set(x, ridge.scale.y - .2, -410 + (index % 2) * 5);
+      ridge.rotation.y = (index % 2 ? 1 : -1) * .12;
+      ridge.castShadow = !isTouchDevice;
+      scene.add(ridge);
+      addCollider(x, ridge.position.z, Math.max(ridge.scale.x, ridge.scale.z), ridge.scale.y * 2, 0, ridge.scale.x * .82, ridge.scale.z * .82);
+      addProjectileBlocker(x, ridge.position.z, Math.max(ridge.scale.x, ridge.scale.z), ridge.scale.y * 2, ridge.scale.x * .82, ridge.scale.z * .82, 0, ridge.position.y, ridge.scale.y, true);
+    });
+
     // Batch repeated vegetation instead of submitting over a thousand meshes.
-    const treeTrunks = new (THREE as any).InstancedMesh(new THREE.CylinderGeometry(.18, .3, 3.2, 7), trunkMat, 115);
-    const treeCrowns = new (THREE as any).InstancedMesh(new THREE.SphereGeometry(1, 9, 7), treeMat, 115);
+    const treeTrunks = new (THREE as any).InstancedMesh(new THREE.CylinderGeometry(.18, .3, 3.2, 7), trunkMat, 220);
+    const treeCrowns = new (THREE as any).InstancedMesh(new THREE.SphereGeometry(1, 9, 7), treeMat, 220);
     const vegetationTransform = new THREE.Object3D();
     let treeCount = 0;
-    for (let i = 0; i < 115; i++) {
-      const x = (random() - .5) * 260, z = -20 - random() * 220;
+    for (let i = 0; i < 220; i++) {
+      const x = (random() - .5) * 340, z = -20 - random() * 340;
       if (Math.abs(x) < 9 && z > -70) continue;
       if (Math.hypot(x - waterhole.x, z - waterhole.z) < waterhole.shoreRadius + 4) continue;
       vegetationTransform.position.set(x, 1.6, z); vegetationTransform.rotation.set(0, 0, 0); vegetationTransform.scale.set(1, 1, 1); vegetationTransform.updateMatrix();
@@ -428,11 +501,11 @@ export default function ImpalaHuntGame() {
     scene.add(treeTrunks, treeCrowns);
     const grassMat = new THREE.MeshStandardMaterial({ color: "#77834c", roughness: 1 });
     const grassGeo = new THREE.ConeGeometry(.055, .6, 4);
-    const grassInstances = new (THREE as any).InstancedMesh(grassGeo, grassMat, 900);
+    const grassInstances = new (THREE as any).InstancedMesh(grassGeo, grassMat, 1800);
     let grassCount = 0;
-    for (let i = 0; i < 900; i++) {
-      const x = (random() - .5) * 240, z = -20 - random() * 220;
-      if (Math.hypot(x - waterhole.x, z - waterhole.z) < waterhole.shoreRadius + 1.5) continue;
+    for (let i = 0; i < 1800; i++) {
+      const x = (random() - .5) * 340, z = -20 - random() * 470;
+      if (z < -470 || Math.hypot(x - waterhole.x, z - waterhole.z) < waterhole.shoreRadius + 1.5) continue;
       vegetationTransform.position.set(x, .28, z);
       vegetationTransform.rotation.set(0, 0, (random() - .5) * .4);
       vegetationTransform.scale.set(1, 1, 1); vegetationTransform.updateMatrix();
@@ -473,6 +546,9 @@ export default function ImpalaHuntGame() {
       { species: "wildebeest", count: 5, center: [66, -118], radius: 9 },
       { species: "kudu", count: 4, center: [-72, -148], radius: 8 },
       { species: "elephant", count: 3, center: [36, -190], radius: 7 },
+      { species: "impala", count: 5, center: [22, -265], radius: 11 },
+      { species: "kudu", count: 4, center: [-112, -315], radius: 10 },
+      { species: "zebra", count: 4, center: [112, -322], radius: 10 },
     ];
     const herd: THREE.Group[] = [];
     const herdFallbacks: THREE.Group[] = [];
@@ -1008,7 +1084,7 @@ export default function ImpalaHuntGame() {
     cameraLookTarget.set(forward.x * 14, 1.6, forward.z * 14);
     const moveActorWithWorldCollision = (position: THREE.Vector3, dx: number, dz: number, radius: number, height: number) => {
       const clearAt = (x: number, z: number) => {
-        if (Math.abs(x) > 185 || z > 30 || z < -280) return false;
+        if (x < worldBounds.west || x > worldBounds.east || z > worldBounds.north || z < worldBounds.south) return false;
         const nearby = nearbyColliders(x, z);
         for (let i = 0; i < nearby.length; i++) {
           const obstacle = nearby[i];
@@ -1119,7 +1195,7 @@ export default function ImpalaHuntGame() {
       // Resolve horizontal movement against height-aware tree, rock and terrain colliders.
       // Axis-separated sliding keeps movement responsive instead of snagging on props.
       const clearAt = (x: number, z: number) => {
-        if (Math.abs(x) > 185 || z > 30 || z < -280) return false;
+        if (x < worldBounds.west || x > worldBounds.east || z > worldBounds.north || z < worldBounds.south) return false;
         const playerBottom = flightMotion.height, playerTop = playerBottom + 1.55;
         const nearby = nearbyColliders(x, z);
         for (let i = 0; i < nearby.length; i++) {
@@ -1331,7 +1407,7 @@ export default function ImpalaHuntGame() {
           spawnImpact((hit.userData.impactPoint as THREE.Vector3) || hit.position.clone().add(new THREE.Vector3(0, 1.02, 0)));
           scene.remove(arrow.mesh); arrows.splice(i, 1); continue;
         }
-        if (blockedBySolid || arrow.age > 3 || arrow.mesh.position.y < .08 || Math.abs(arrow.mesh.position.x) > 150 || arrow.mesh.position.z > 14 || arrow.mesh.position.z < -255) {
+        if (blockedBySolid || arrow.age > 3 || arrow.mesh.position.y < .08 || arrow.mesh.position.x < worldBounds.west || arrow.mesh.position.x > worldBounds.east || arrow.mesh.position.z > worldBounds.north || arrow.mesh.position.z < worldBounds.south) {
           scene.remove(arrow.mesh); arrows.splice(i, 1);
         }
       }
@@ -1347,6 +1423,11 @@ export default function ImpalaHuntGame() {
         const pulse = (now * .00022 + index / 3) % 1;
         ripple.scale.setScalar(.65 + pulse * 1.45);
         (ripple.material as THREE.MeshBasicMaterial).opacity = (1 - pulse) * .34;
+      });
+      coastalWaves.forEach((wave, index) => {
+        wave.position.x = Math.sin(elapsed * .22 + index * .8) * 7;
+        wave.position.z = -603 - index * 17 + Math.sin(elapsed * .16 + index) * 2.2;
+        (wave.material as THREE.MeshBasicMaterial).opacity = .16 + (Math.sin(elapsed * .7 + index * .9) + 1) * .09;
       });
       tumbleweeds.forEach((plant, index) => {
         plant.rotation.z += dt * (0.42 + index * 0.08);
