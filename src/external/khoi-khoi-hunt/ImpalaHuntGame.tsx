@@ -467,8 +467,9 @@ export default function ImpalaHuntGame() {
     });
     const modelLoader = new GLTFLoader();
     const prepareGrab3D = (root: THREE.Object3D) => {
-      // The supplied Grab3D exports retain Blender's Z-up authoring orientation.
-      root.rotation.x = -Math.PI / 2;
+      // GLB/glTF 2.0 is Y-up. GLTFLoader already presents the asset in the
+      // scene's coordinate system; a blanket Z-up correction lays props over.
+      // Keep the authored node transforms and only prepare render properties.
       root.updateMatrixWorld(true);
       root.traverse((object: THREE.Object3D) => {
         const mesh = object as THREE.Mesh;
@@ -724,10 +725,18 @@ export default function ImpalaHuntGame() {
           const bone = object as any;
           if (!bone.isBone) return;
           const name = bone.name.toLowerCase().replace(/[^a-z]/g, "");
-          const side = /left|mixamorigleft|_l$/.test(name) ? "left" : /right|mixamorigright|_r$/.test(name) ? "right" : null;
+          // Normalise first, then recognise both Mixamo names (LeftHand) and
+          // common Blender names (hand_l / hand_r). The old _l/_r checks ran
+          // after underscores had already been stripped, so they never matched.
+          const side = /left/.test(name) || /(arm|shoulder|forearm|hand)l$/.test(name)
+            ? "left"
+            : /right/.test(name) || /(arm|shoulder|forearm|hand)r$/.test(name)
+              ? "right"
+              : null;
           if (!side || !/(arm|shoulder|forearm|hand)/.test(name)) return;
           archerBones.push({ bone, rest: bone.quaternion.clone(), side, forearm: /forearm|lowerarm|hand/.test(name) });
           if (side === "right" && /hand/.test(name) && !rightHandBone) rightHandBone = bone;
+          if (side === "right" && /(forearm|lowerarm)/.test(name) && !rightForearmBone) rightForearmBone = bone;
         });
         hunterMixer = new (THREE as any).AnimationMixer(visual);
         const idle = gltf.animations.find((clip: any) => /idle/i.test(clip.name));
@@ -798,6 +807,7 @@ export default function ImpalaHuntGame() {
     // Anchor the spear to the hunter's right-hand joint when the rig exposes it;
     // use the fallback hand anchor otherwise, rather than a loose torso-side offset.
     let rightHandBone: THREE.Object3D | null = null;
+    let rightForearmBone: THREE.Object3D | null = null;
     const fallbackRightHand = (hunterFallback.userData.locomotion as { arms: THREE.Group[] }).arms[1].children[2];
     hunter.add(spearRig);
     let drawAmount=0, wasFiring=false, shotKick=0;
@@ -1051,14 +1061,22 @@ export default function ImpalaHuntGame() {
       const aimingWeight = drawAmount;
       spearRig.rotation.x = .28 + drawAmount * .12 + shotKick * .16;
       spearRig.rotation.z = -.22 - drawAmount * .08;
-      spearRig.position.y = 0;
       hunter.updateMatrixWorld(true);
-      if (rightHandBone) {
-        const handWorld = rightHandBone.getWorldPosition(new THREE.Vector3());
+      const activeHandAnchor = rightHandBone || rightForearmBone;
+      if (activeHandAnchor) {
+        // Read the live, animated rig joint every frame. Convert world → hunter
+        // local because spearRig is a child of hunter, not of the skeleton.
+        const handWorld = activeHandAnchor.getWorldPosition(new THREE.Vector3());
         spearRig.position.copy(hunter.worldToLocal(handWorld));
-      } else if (fallbackRightHand) {
+      } else if (loadStatus.hunter !== "loaded" && fallbackRightHand) {
+        // The procedural fallback is only valid while it is still in the scene.
         const handWorld = fallbackRightHand.getWorldPosition(new THREE.Vector3());
         spearRig.position.copy(hunter.worldToLocal(handWorld));
+      } else {
+        // Never read the detached procedural fallback after the GLB replaces it:
+        // that stale world-space point is why the spear was left at the spawn.
+        // This attached local grip keeps the weapon travelling with the hunter.
+        spearRig.position.set(.38, .96, -.18);
       }
       // Procedural archer animation layered over the locomotion/idle clips:
       // raise, draw, hold, release recoil, then smoothly return to ready.
