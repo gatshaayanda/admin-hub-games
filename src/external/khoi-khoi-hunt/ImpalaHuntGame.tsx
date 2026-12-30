@@ -1879,6 +1879,9 @@ export default function ImpalaHuntGame() {
         // Thunderstorms no longer trigger a jarring full-scene white flash.
         nextLightning = weatherClock + 22 + Math.random() * 35;
       }
+      // The title scene remains rendered, but player, predators, needs, collision,
+      // particles and wildlife AI stay dormant until the player starts a field run.
+      if (!startedRef.current) { renderer.render(scene, camera); raf = requestAnimationFrame(render); return; }
       const input = now < hunterDeathUntil
         ? { steer: 0, throttle: 0, sprint: false, fire: false, lift: 0, aimX: 0, aimY: 0 }
         : inputRef.current;
