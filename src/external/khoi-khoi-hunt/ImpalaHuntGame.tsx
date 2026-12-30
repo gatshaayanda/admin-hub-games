@@ -235,7 +235,7 @@ function makeHerdAnimal(species: HerdSpecies, seed: number) {
       tip.position.set(side * .075, 2.43, -.57); root.add(tip);
     }
     const ear = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), coat);
-    ear.position.set(.19, 2.12, -.55); ear.scale.set(1.5, .45, .7); head.add(ear);
+    ear.position.set(.19, .04, .02); ear.scale.set(1.5, .45, .7); head.add(ear);
     const otherEar = ear.clone(); otherEar.position.x = -.19; head.add(otherEar);
   } else {
     const belly = new THREE.Mesh(new THREE.SphereGeometry(.25, 10, 8), cream);
@@ -558,8 +558,8 @@ export default function ImpalaHuntGame() {
     let displayedCampTier = Math.min(3, Math.floor(savedFieldHunts / 3)), totalHunted = savedFieldHunts, campRecoveryClock = 0;
     shelterTier.visible = displayedCampTier >= 1; supplyTier.visible = displayedCampTier >= 2; beaconTier.visible = displayedCampTier >= 3;
     // Seven Botswana wildlife populations share one lightweight herd AI.
-    // Only the impala use the downloaded model; the other native species have
-    // deliberately simple, recognisable procedural silhouettes as fallbacks.
+    // Downloaded lightweight models replace the zebra, elephant, rhino and giraffe
+    // fallbacks when available; kudu and wildebeest retain their procedural silhouettes.
     const herdPlans: Array<{ species: HerdSpecies; count: number; center: [number, number]; radius: number }> = [
       { species: "impala", count: 7, center: [22, -42], radius: 8 },
       { species: "zebra", count: 6, center: [-38, -88], radius: 10 },
@@ -1321,7 +1321,7 @@ export default function ImpalaHuntGame() {
           const elephant = animal.userData.species === "elephant";
           const rhino = animal.userData.species === "rhino";
           const giraffe = animal.userData.species === "giraffe";
-          if (playerBottom >= (elephant ? 2.55 : giraffe ? 2.45 : rhino ? 1.95 : 1.72)) continue;
+          if (playerBottom >= (elephant ? 2.85 : giraffe ? 4.2 : rhino ? 1.95 : 1.72)) continue;
           const dx = x - animal.position.x, dz = z - animal.position.z;
           const combinedRadius = (elephant ? 1.15 : giraffe ? .68 : rhino ? .92 : .78) + .58;
           if (dx * dx + dz * dz < combinedRadius * combinedRadius) return false;
@@ -1495,7 +1495,8 @@ export default function ImpalaHuntGame() {
         const blockedBySolid = nearbyBlockers.some((obstacle) => projectileIntersectsBlocker(arrowPrevious, arrow.mesh.position, obstacle));
         const hit = blockedBySolid ? undefined : herd.find(animal => {
           if (animal.userData.hunted) return false;
-          const center = animal.position.clone().add(new THREE.Vector3(0, 1.02, 0));
+          const centerY = animal.userData.species === "giraffe" ? 2.05 : animal.userData.species === "elephant" ? 1.35 : 1.02;
+          const center = animal.position.clone().add(new THREE.Vector3(0, centerY, 0));
           const segment = arrow.mesh.position.clone().sub(arrowPrevious);
           const lengthSq = segment.lengthSq();
           const t = lengthSq > 0 ? clamp(center.clone().sub(arrowPrevious).dot(segment) / lengthSq, 0, 1) : 0;
