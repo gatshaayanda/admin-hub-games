@@ -4,15 +4,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { adminHubAudio } from '../audio';
 import { renderCatalog } from '../catalog';
 
-// The intro uses the owner's supplied character and environment models, framed in the Khoi Khoi game's bushveld art direction.
-// These are the owner's supplied GLB assets; no geometric character/vehicle substitutes.
-const MODEL_URLS = {
-  car: 'https://dl.dropboxusercontent.com/scl/fi/3kz29kzafb8qw6zdy30z1/1950s-roadster.glb?rlkey=pypdjpgxkmcs0z5okhfy9lrhi&dl=0',
-  character: 'https://dl.dropboxusercontent.com/scl/fi/pcjlodmfob4a7do9f3yxx/guitarist-rigged.glb?rlkey=dlz8f488pikccusutkbc0uh49&dl=0',
-  house: 'https://dl.dropboxusercontent.com/scl/fi/mnuujtb4c358d5je6wj7z/modern-house.glb?rlkey=psqvq40kh3c73ukmwjz6q20rq&dl=0',
-  tree: 'https://dl.dropboxusercontent.com/scl/fi/742kq46rq8clx2l0f0f7b/baobab-tree.glb?rlkey=4rvet3ypl108i3g20kochw4ay&dl=0',
-};
-
 export class PublisherIntroScene extends Phaser.Scene {
   private leaving = false;
   private introReady = false;
@@ -77,19 +68,16 @@ export class PublisherIntroScene extends Phaser.Scene {
     const parent = this.game.canvas.parentElement;
     if (!parent) throw new Error('Phaser canvas parent is unavailable');
 
-    // Grab3D CC0 GLBs: a coherent, compact game-development workspace.
-    // Keep these remote so the intro can use the owner's supplied downloads
-    // without copying or duplicating their source files in this repository.
+    // Load the owner's downloaded CC0 models from this repository. The
+    // home-office GLB is the complete room/workstation; the chair, shelf and
+    // plant are separate authored assets placed into that room.
     const urls = {
-      desk: 'https://grab3d.com/dl/office-desk/office-desk.glb',
-      chair: 'https://grab3d.com/dl/office-chair/office-chair.glb',
-      monitor: 'https://grab3d.com/dl/computer-monitor/computer-monitor.glb',
-      pc: 'https://grab3d.com/dl/desktop-pc/desktop-pc.glb',
-      keyboard: 'https://grab3d.com/dl/keyboard/keyboard.glb',
-      mouse: 'https://grab3d.com/dl/computer-mouse/computer-mouse.glb',
-      lamp: 'https://grab3d.com/dl/desk-lamp/desk-lamp.glb',
-      shelf: 'https://grab3d.com/dl/binder-shelf/binder-shelf.glb',
-      plant: 'https://grab3d.com/dl/monstera-plant/monstera-plant.glb',
+      office: '/assets/intro/home-office/home-office.glb',
+      chair: '/assets/intro/office-chair/office-chair.glb',
+      pc: '/assets/intro/desktop-pc/desktop-pc.glb',
+      mouse: '/assets/intro/computer-mouse/computer-mouse.glb',
+      shelf: '/assets/intro/binder-shelf/binder-shelf.glb',
+      plant: '/assets/intro/monstera-plant/monstera-plant.glb',
     };
     const loader = new GLTFLoader();
     const loaded: Array<readonly [string, THREE.Group]> = [];
@@ -100,14 +88,14 @@ export class PublisherIntroScene extends Phaser.Scene {
         loaded.push([key, gltf.scene]);
       } catch (error) {
         // A single third-party asset failure must not discard the other supplied models.
-        console.warn(`[PublisherIntro] Could not load workstation model: ${key}`, error);
+        console.warn(`[PublisherIntro] Could not load supplied intro model: ${key}`, error);
       }
     }));
     try {
       await Promise.race([
         loadAllModels,
         new Promise<never>((_, reject) => {
-          loadTimeout = setTimeout(() => reject(new Error('Workstation model loading timed out')), 15000);
+          loadTimeout = setTimeout(() => reject(new Error('Intro environment model loading timed out')), 15000);
         }),
       ]);
     } finally {
@@ -115,8 +103,8 @@ export class PublisherIntroScene extends Phaser.Scene {
     }
     if (this.leaving || !this.game.canvas.parentElement) return;
     const models = Object.fromEntries(loaded) as Record<string, THREE.Group>;
-    if (!models.desk || !models.monitor) {
-      throw new Error('The required desk and monitor models could not both be loaded');
+    if (!models.office) {
+      throw new Error('The supplied home-office environment could not be loaded');
     }
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -143,10 +131,10 @@ export class PublisherIntroScene extends Phaser.Scene {
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#d7d8d0');
-    scene.fog = new THREE.Fog('#d7d8d0', 10, 24);
+    scene.fog = new THREE.Fog('#d7d8d0', 12, 28);
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 60);
     camera.position.set(3.1, 2.65, 5.6);
-    camera.lookAt(0, 1.0, -0.05);
+    camera.lookAt(0, 1.15, -0.25);
     this.camera = camera;
 
     scene.add(new THREE.HemisphereLight('#fffaf0', '#66594a', 2.0));
@@ -159,21 +147,7 @@ export class PublisherIntroScene extends Phaser.Scene {
     fillLight.position.set(4, 3, -3);
     scene.add(fillLight);
 
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(24, 24),
-      new THREE.MeshStandardMaterial({ color: '#b7ad9c', roughness: 0.94 }),
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -0.025;
-    floor.receiveShadow = true;
-    scene.add(floor);
-
-    const backWall = new THREE.Mesh(
-      new THREE.PlaneGeometry(12, 6),
-      new THREE.MeshStandardMaterial({ color: '#d5d0c4', roughness: 1 }),
-    );
-    backWall.position.set(0, 3, -2.15);
-    scene.add(backWall);
+    // The supplied home-office model includes the room floor and walls.
 
     const prepare = (root: THREE.Object3D) => root.traverse((node: THREE.Object3D) => {
       const mesh = node as THREE.Mesh;
@@ -204,20 +178,15 @@ export class PublisherIntroScene extends Phaser.Scene {
       scene.add(root);
     };
 
-    // Desk and chair are fitted from their measured model bounds, not guessed
-    // global scale multipliers. All other pieces are placed relative to desk height.
-    if (models.desk) placeModel(models.desk, { x: 1.60, y: 0.74, z: 0.80 }, { x: 0, y: 0, z: 0 });
-    if (models.chair) placeModel(models.chair, { x: 0.70, y: 1.08, z: 0.67 }, { x: 0, y: 0, z: -0.88 });
-    if (models.shelf) placeModel(models.shelf, { x: 1.21, y: 1.10, z: 0.41 }, { x: -1.75, y: 0, z: -1.28 });
-    if (models.plant) placeModel(models.plant, { x: 0.76, y: 1.09, z: 0.76 }, { x: 1.78, y: 0, z: -1.18 });
-
-    // Desktop setup sits on the 0.74 m desk. Keep each object independent so
-    // we can animate the monitor and light without altering the source GLBs.
-    if (models.monitor) placeModel(models.monitor, { x: 0.56, y: 0.45, z: 0.17 }, { x: -0.10, y: 0.74, z: -0.20 });
-    if (models.pc) placeModel(models.pc, { x: 0.20, y: 0.45, z: 0.44 }, { x: 0.60, y: 0.74, z: -0.10 });
-    if (models.keyboard) placeModel(models.keyboard, { x: 0.37, y: 0.04, z: 0.21 }, { x: -0.06, y: 0.75, z: 0.23 });
-    if (models.mouse) placeModel(models.mouse, { x: 0.06, y: 0.04, z: 0.12 }, { x: 0.25, y: 0.75, z: 0.23 });
-    if (models.lamp) placeModel(models.lamp, { x: 0.22, y: 0.55, z: 0.60 }, { x: -0.62, y: 0.74, z: -0.12 });
+    // Preserve the authored room proportions. The source model includes its
+    // own desk, monitor, keyboard, lamps and printer; only complementary
+    // standalone assets are added so no furniture is duplicated.
+    placeModel(models.office, { x: 4, y: 3, z: 4 }, { x: 0, y: 0, z: 0 });
+    if (models.chair) placeModel(models.chair, { x: 0.70, y: 1.08, z: 0.67 }, { x: 0.20, y: 0, z: -0.72 });
+    if (models.pc) placeModel(models.pc, { x: 0.22, y: 0.43, z: 0.42 }, { x: 0.88, y: 0.96, z: -1.18 });
+    if (models.mouse) placeModel(models.mouse, { x: 0.08, y: 0.045, z: 0.12 }, { x: 0.56, y: 0.96, z: -1.17 });
+    if (models.shelf) placeModel(models.shelf, { x: 0.70, y: 1.10, z: 0.40 }, { x: -1.48, y: 0, z: -1.24 });
+    if (models.plant) placeModel(models.plant, { x: 0.72, y: 1.05, z: 0.72 }, { x: 1.48, y: 0, z: -1.22 });
 
     // A clean, readable portfolio display on the monitor. The three panels
     // name real playable projects rather than inventing fake game footage.
@@ -258,14 +227,14 @@ export class PublisherIntroScene extends Phaser.Scene {
       ctx.font = '18px system-ui, sans-serif';
       ctx.fillText('IDEA  →  BUILD  →  TEST  →  IMPROVE', 60, 530);
     }
-    const screenTexture = models.monitor ? new THREE.CanvasTexture(screenCanvas) : undefined;
+    const screenTexture = models.office ? new THREE.CanvasTexture(screenCanvas) : undefined;
     if (screenTexture) screenTexture.colorSpace = THREE.SRGBColorSpace;
     const screen = screenTexture ? new THREE.Mesh(
-      new THREE.PlaneGeometry(0.43, 0.27),
+      new THREE.PlaneGeometry(0.49, 0.285),
       new THREE.MeshBasicMaterial({ map: screenTexture, transparent: false }),
     ) : undefined;
     if (screen) {
-      screen.position.set(-0.10, 1.025, -0.105);
+      screen.position.set(0.32, 1.225, -1.574);
       screen.rotation.y = 0;
       scene.add(screen);
       screen.scale.setScalar(0.92);
@@ -279,7 +248,7 @@ export class PublisherIntroScene extends Phaser.Scene {
     let completed = false;
     const initialCamera = new THREE.Vector3(3.1, 2.65, 5.6);
     const closeCamera = new THREE.Vector3(2.25, 2.05, 4.25);
-    const target = new THREE.Vector3(0, 1.0, -0.05);
+    const target = new THREE.Vector3(0, 1.15, -0.25);
     const animate = () => {
       if (!this.webglRenderer || this.leaving) return;
       const elapsed = (performance.now() - start) / 1000;
