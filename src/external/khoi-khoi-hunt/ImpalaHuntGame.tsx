@@ -310,6 +310,8 @@ export default function ImpalaHuntGame() {
   });
   const [trackingMode, setTrackingMode] = useState(false);
   const [trackingMapOpen, setTrackingMapOpen] = useState(false);
+  const [worldMapOpen, setWorldMapOpen] = useState(false);
+  const [worldMapPlayer, setWorldMapPlayer] = useState({ x: 0, z: 0 });
   const [trackingMapTarget, setTrackingMapTarget] = useState({ dx: 0, dz: 0, species: "", distance: 0 });
   const [nearbyInteraction, setNearbyInteraction] = useState<"spears" | "dropoff" | null>(null);
   const [spearCount, setSpearCount] = useState(() => {
@@ -678,17 +680,17 @@ export default function ImpalaHuntGame() {
     hunter.add(hunterFallback);
     // Player identity floats above the avatar and remains readable as the camera follows.
     const nameCanvas = document.createElement("canvas");
-    nameCanvas.width = 512; nameCanvas.height = 128;
+    nameCanvas.width = 1024; nameCanvas.height = 256;
     const nameContext = nameCanvas.getContext("2d");
     const drawNameTag = (visibleName: string) => {
       if (!nameContext) return;
       nameContext.clearRect(0, 0, nameCanvas.width, nameCanvas.height);
       nameContext.fillStyle = "rgba(20, 31, 23, 0.82)";
-      nameContext.beginPath(); nameContext.roundRect(20, 12, 472, 104, 24); nameContext.fill();
-      nameContext.strokeStyle = "rgba(215, 237, 171, 0.92)"; nameContext.lineWidth = 5; nameContext.stroke();
-      nameContext.font = "bold 54px system-ui, sans-serif"; nameContext.textAlign = "center"; nameContext.textBaseline = "middle";
+      nameContext.beginPath(); nameContext.roundRect(40, 24, 944, 208, 48); nameContext.fill();
+      nameContext.strokeStyle = "rgba(215, 237, 171, 0.92)"; nameContext.lineWidth = 8; nameContext.stroke();
+      nameContext.font = "bold 108px system-ui, sans-serif"; nameContext.textAlign = "center"; nameContext.textBaseline = "middle";
       nameContext.fillStyle = "#f4f3e7";
-      nameContext.fillText(visibleName.slice(0, 18) || "Hunter", 256, 65, 430);
+      nameContext.fillText(visibleName.slice(0, 18) || "Hunter", 512, 130, 860);
     };
     let initialHunterName = "Hunter";
     try { initialHunterName = (window.localStorage.getItem("khoi-hunt-player-name") || "Hunter").slice(0, 18); } catch { /* default identity */ }
@@ -701,8 +703,9 @@ export default function ImpalaHuntGame() {
     };
     window.addEventListener("khoi-hunt-name-update", updateHunterNameTag);
     const nameTag = new (THREE as any).Sprite(new (THREE as any).SpriteMaterial({ map: nameTexture, transparent: true, depthTest: true, depthWrite: false }));
-    nameTag.scale.set(1.55, .39, 1); nameTag.position.set(0, 2.18, 0); hunter.add(nameTag);
-    hunter.position.set(villageSpawn.x, 0, villageSpawn.z);
+    nameTag.scale.set(2.05, .51, 1); nameTag.position.set(0, 2.18, 0); hunter.add(nameTag);
+    // The original field camp remains the starting point; village is a separate destination.
+    hunter.position.set(0, 0, 0);
     scene.add(hunter);
     // The field camp is the safe respawn anchor and progression hub.
     const camp = new THREE.Group(); camp.position.set(0, 0, 0); scene.add(camp);
@@ -974,6 +977,13 @@ export default function ImpalaHuntGame() {
         }
         return { x: villageCenter.x + offsetX, z: villageCenter.z + offsetZ };
       };
+      const originalCampHut = source.clone(true);
+      originalCampHut.position.set(-2.7, 0, -2.1);
+      originalCampHut.rotation.y = Math.PI / 4;
+      scene.add(originalCampHut);
+      tent.visible = false;
+      addCollider(-2.7, -2.1, 1.25, 5.6);
+      addProjectileBlocker(-2.7, -2.1, 1.25, 5.6);
       desiredHuts.forEach(([offsetX, offsetZ], index) => {
         const point = findHutPosition(offsetX, offsetZ);
         const hut = index === 0 ? source : source.clone(true);
@@ -988,6 +998,9 @@ export default function ImpalaHuntGame() {
       fitLongestSide(fire, 1.7);
       fire.position.set(2.35, 0, 1.65);
       scene.add(fire);
+      const villageFire = fire.clone(true);
+      villageFire.position.set(villageCenter.x, 0, villageCenter.z + 8.5);
+      scene.add(villageFire);
       fireRing.visible = false;
       campFire.visible = false;
     });
@@ -995,6 +1008,11 @@ export default function ImpalaHuntGame() {
       fitModelHeight(table, 1.7);
       table.position.set(3.1, 0, -1);
       scene.add(table);
+      const villageCraftingTable = table.clone(true);
+      villageCraftingTable.position.set(villageCenter.x - 8, 0, villageCenter.z + 5);
+      scene.add(villageCraftingTable);
+      addCollider(villageCraftingTable.position.x, villageCraftingTable.position.z, .72, 1.7);
+      addProjectileBlocker(villageCraftingTable.position.x, villageCraftingTable.position.z, .72, 1.7);
       crate.visible = false;
       addCollider(3.1, -1, .72, 1.7);
       addProjectileBlocker(3.1, -1, .72, 1.7);
@@ -1003,12 +1021,18 @@ export default function ImpalaHuntGame() {
       fitLongestSide(pile, 1.55);
       pile.position.set(-4.7, 0, 1.8);
       scene.add(pile);
+      const villageFirewood = pile.clone(true);
+      villageFirewood.position.set(villageCenter.x + 5.5, 0, villageCenter.z + 9.2);
+      scene.add(villageFirewood);
       addCollider(-4.7, 1.8, .82, 1.1);
     });
     loadGrab3D(ASSET_URLS.woodLogBundle, (logs) => {
       fitLongestSide(logs, 1.25);
       logs.position.set(4.45, 0, 2.65);
       scene.add(logs);
+      const villageLogs = logs.clone(true);
+      villageLogs.position.set(villageCenter.x - 5.5, 0, villageCenter.z + 9.2);
+      scene.add(villageLogs);
       addCollider(4.45, 2.65, .62, .7);
     });
     loadGrab3D(ASSET_URLS.villageWell, (well) => {
@@ -2616,6 +2640,7 @@ export default function ImpalaHuntGame() {
         setSpeed(Math.round(actualSpeed * 3.6));
         setFlightStatus(flightMotion.state.toUpperCase());
         setHealth(Math.round(playerHealth));
+        if (worldMapOpen) setWorldMapPlayer({ x: hunter.position.x, z: hunter.position.z });
         if (trackingModeRef.current) {
           const nearest = herd.filter((animal) => !animal.userData.hunted)
             .map((animal) => ({ animal, species: animal.userData.species as HerdSpecies, distance: animal.position.distanceTo(hunter.position) }))
@@ -2694,6 +2719,15 @@ export default function ImpalaHuntGame() {
       .impala-track-map-player{position:absolute;left:50%;top:50%;width:9px;height:9px;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;background:#c5ed7a;box-shadow:0 0 0 4px #c5ed7a35}
       .impala-track-map-target{position:absolute;width:9px;height:9px;transform:translate(-50%,-50%);border:1px solid #fff;border-radius:50%;background:#e49b5e;box-shadow:0 0 0 4px #e49b5e35}
       .impala-track-map-label{margin-top:7px;font-size:8px;font-weight:900;letter-spacing:.06em;text-align:center;color:#e7edcf}
+      .impala-world-map{position:absolute;z-index:8;top:56px;right:10px;width:min(260px,calc(100% - 20px));max-height:calc(100% - 150px);padding:10px;border:1px solid #ffffff75;border-radius:10px;background:#17251bf5;color:#f5f1df;box-shadow:0 10px 30px #0008;pointer-events:auto}
+      .impala-world-map-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:10px;font-weight:950;letter-spacing:.08em}
+      .impala-world-map-head button{border:1px solid #ffffff66;border-radius:5px;background:#ffffff14;color:#fff;padding:4px 8px;font-size:9px;font-weight:900}
+      .impala-world-map-plot{position:relative;width:100%;aspect-ratio:370/620;border:1px solid #d7dfc477;border-radius:6px;background:linear-gradient(90deg,transparent 49.7%,#d7dfc422 50%,transparent 50.3%),linear-gradient(0deg,transparent 49.7%,#d7dfc422 50%,transparent 50.3%),linear-gradient(180deg,#66764a,#9b885d 72%,#c4ad7b);overflow:hidden}
+      .impala-world-map-marker{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:8px;font-weight:950;text-shadow:0 1px 3px #000;color:#fff}
+      .impala-world-map-marker i{display:inline-block;width:7px;height:7px;margin-right:3px;border:1px solid #fff;border-radius:50%;background:#e7c66e;vertical-align:middle}
+      .impala-world-map-marker.camp i{background:#f2a34b}.impala-world-map-marker.village i{background:#c5ed7a}.impala-world-map-marker.resource i{background:#d9d2bd}.impala-world-map-marker.water i{background:#6bc7d3}
+      .impala-world-map-player{position:absolute;width:10px;height:10px;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;background:#ff4d4d;box-shadow:0 0 0 4px #ff4d4d55}
+      .impala-world-map-legend{display:flex;flex-wrap:wrap;gap:5px 10px;margin-top:7px;font-size:8px;color:#e5e9db}
       .impala-interact{position:static;transform:none;min-height:36px;padding:7px 5px;border:1px solid #ffffffaa;border-radius:8px;background:#c5ed7a;color:#17251b;font-size:8px;font-weight:950;letter-spacing:.035em;pointer-events:auto}
       .impala-controls{position:absolute;left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:end;justify-content:space-between;gap:12px;pointer-events:none}
       .impala-stick{flex:0 0 104px;width:104px;height:104px;border:1px solid #ffffff80;border-radius:50%;background:#18231a88;position:relative;touch-action:none;pointer-events:auto;box-shadow:inset 0 0 0 8px #ffffff12}
@@ -2714,11 +2748,11 @@ export default function ImpalaHuntGame() {
     <header className="impala-top"><div className="impala-brand">KHOI KHOI <span>IMPALA HUNT · BOTSWANA BUSHVELD</span></div><div className="impala-stats">FIELD HUNT · THIRD-PERSON<br/>SPEAR · SPRINT</div></header>
     <section className="impala-stage" aria-label="Three-dimensional Botswana bushveld environment">
       <div ref={mountRef} style={{ position: "absolute", inset: 0 }} />
-      {started && <><div className="impala-hud"><span>MOVE / SPRINT · {speed} KM/H · CARRY {carriedCount}/3 · SPEARS {spearCount}/10</span><span>{flightStatus} · VITALS {health}% · RESOURCES {villageResources} · HUNT {hunts} · DOWN {deaths}</span><button type="button" className={trackingMode ? "active" : ""} aria-pressed={trackingMode} onClick={() => { const next = !trackingMode; trackingModeRef.current = next; setTrackingMode(next); if (!next) setTrackingMapOpen(false); setMessage(next ? "TRACKING ACTIVE · Follow hoofprints; open the small local map only when useful." : "TRACKING OFF · Explore and observe the bushveld."); setTrackingHint(next ? "FOLLOW THE PRINTS · LOOK FOR FRESHER TRACKS" : "TRACKS HIDDEN · SCAN THE BUSHVELD"); }}>TRACKS {trackingMode ? "ON" : "OFF"}</button>{trackingMode && <button type="button" className={trackingMapOpen ? "active" : ""} aria-expanded={trackingMapOpen} onClick={() => setTrackingMapOpen((open) => !open)}>{trackingMapOpen ? "HIDE MAP" : "MAP"}</button>}</div><div className="impala-message" aria-live="polite">{message}</div>{trackingMode && <><div className="impala-track-hint">{trackingHint}</div><div className="impala-track-map" hidden={!trackingMapOpen}><div className="impala-track-map-plot"><span className="impala-track-map-player" /><span className="impala-track-map-target" style={{ left: `${50 + clamp(trackingMapTarget.dx, -42, 42)}%`, top: `${50 + clamp(trackingMapTarget.dz, -42, 42)}%` }} /></div><div className="impala-track-map-label">{trackingMapTarget.species ? `${trackingMapTarget.species.toUpperCase()} · ${Math.round(trackingMapTarget.distance)}M` : "NO TRACKED HERD"}</div></div></>}<div className="impala-controls">
+      {started && <><div className="impala-hud"><span>MOVE / SPRINT · {speed} KM/H · CARRY {carriedCount}/3 · SPEARS {spearCount}/10</span><span>{flightStatus} · VITALS {health}% · RESOURCES {villageResources} · HUNT {hunts} · DOWN {deaths}</span><button type="button" className={trackingMode ? "active" : ""} aria-pressed={trackingMode} onClick={() => { const next = !trackingMode; trackingModeRef.current = next; setTrackingMode(next); if (!next) setTrackingMapOpen(false); setMessage(next ? "TRACKING ACTIVE · Follow hoofprints; open the small local map only when useful." : "TRACKING OFF · Explore and observe the bushveld."); setTrackingHint(next ? "FOLLOW THE PRINTS · LOOK FOR FRESHER TRACKS" : "TRACKS HIDDEN · SCAN THE BUSHVELD"); }}>TRACKS {trackingMode ? "ON" : "OFF"}</button>{trackingMode && <button type="button" className={trackingMapOpen ? "active" : ""} aria-expanded={trackingMapOpen} onClick={() => setTrackingMapOpen((open) => !open)}>{trackingMapOpen ? "HIDE TRACKS" : "TRACK MAP"}</button>}<button type="button" className={worldMapOpen ? "active" : ""} aria-expanded={worldMapOpen} onClick={() => setWorldMapOpen((open) => !open)}>{worldMapOpen ? "CLOSE WORLD" : "WORLD MAP"}</button></div><div className="impala-message" aria-live="polite">{message}</div>{trackingMode && <><div className="impala-track-hint">{trackingHint}</div><div className="impala-track-map" hidden={!trackingMapOpen}><div className="impala-track-map-plot"><span className="impala-track-map-player" /><span className="impala-track-map-target" style={{ left: `${50 + clamp(trackingMapTarget.dx, -42, 42)}%`, top: `${50 + clamp(trackingMapTarget.dz, -42, 42)}%` }} /></div><div className="impala-track-map-label">{trackingMapTarget.species ? `${trackingMapTarget.species.toUpperCase()} · ${Math.round(trackingMapTarget.distance)}M` : "NO TRACKED HERD"}</div></div></> {worldMapOpen && <div className="impala-world-map"><div className="impala-world-map-head"><span>BOTSWANA · WORLD OVERVIEW</span><button type="button" onClick={() => setWorldMapOpen(false)}>CLOSE</button></div><div className="impala-world-map-plot"><span className="impala-world-map-marker camp" style={{left:"50%",top:"4.84%"}}><i/>CAMP</span><span className="impala-world-map-marker village" style={{left:"24.05%",top:"14.2%"}}><i/>VILLAGE</span><span className="impala-world-map-marker resource" style={{left:"35.95%",top:"18.06%"}}><i/>ROCKS</span><span className="impala-world-map-marker resource" style={{left:"41.9%",top:"14.2%"}}><i/>STICKS</span><span className="impala-world-map-marker water" style={{left:"56.5%",top:"19.68%"}}><i/>WATERHOLE</span><span className="impala-world-map-marker" style={{left:"62.97%",top:"28.23%"}}><i/>ROCK ARCH</span><span className="impala-world-map-marker" style={{left:"42.7%",top:"21.29%"}}><i/>CRATER</span><span className="impala-world-map-marker" style={{left:"50%",top:"95.16%"}}><i/>COAST</span><span className="impala-world-map-player" style={{left:`${clamp((worldMapPlayer.x+185)/370*100,0,100)}%`,top:`${clamp((30-worldMapPlayer.z)/620*100,0,100)}%`}}/></div><div className="impala-world-map-legend"><span>● You</span><span>● Camp</span><span>● Village</span><span>● Resource areas</span><span>● Landmarks</span></div></div>}<div className="impala-controls">
         <div className="impala-stick" style={{ ["--sx" as string]: `${stick.x * 40}px`, ["--sy" as string]: `${stick.y * 40}px` } as React.CSSProperties} onPointerDown={beginStick} onPointerMove={updateStick} onPointerUp={endStick} onPointerCancel={endStick} aria-label="Movement joystick"><div className="impala-stick-label">MOVE / TURN</div></div>
         <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onPointerDown={() => { inputRef.current.fire = true; }} onPointerUp={() => { inputRef.current.fire = false; }} onPointerCancel={() => { inputRef.current.fire = false; }} onPointerLeave={() => { inputRef.current.fire = false; }}>HOLD SPEAR · RELEASE TO THROW</button><div className="impala-flight" aria-label="Flight controls"><button type="button" onPointerDown={() => { inputRef.current.lift = 1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↑ ASCEND</button><button type="button" onPointerDown={() => { inputRef.current.lift = -1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↓ DESCEND</button></div>{nearbyInteraction && <button type="button" className="impala-interact" onClick={() => { interactionRequestRef.current = true; }}>{nearbyInteraction === "spears" ? "INTERACT · PICK UP SPEARS" : "INTERACT · DROP OFF RESOURCES"}</button>}</div>
       </div></>}
-      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">BOTSWANA · FIELD RECORD</div><h1>IMPALA HUNT</h1><p style={{margin:"0 0 16px"}}>Start a new hunt or continue your saved field record.</p><label htmlFor="impala-hunter-name" style={{display:"block",textAlign:"left",fontSize:11,fontWeight:900,letterSpacing:".08em",marginTop:8,color:"#dce8c3"}}>HUNTER NAME</label><input id="impala-hunter-name" value={hunterName} maxLength={18} onChange={(event) => setHunterName(event.target.value)} placeholder="Enter your name" style={{width:"100%",boxSizing:"border-box",marginTop:7,minHeight:44,padding:"10px 12px",borderRadius:7,border:"1px solid #d4e2b6",background:"#0f1b13",color:"#f5f1df",fontSize:16}}/><div style={{display:"flex",gap:8,marginTop:14}}><button type="button" style={{marginTop:0,flex:1}} onClick={() => { const name = hunterName.trim().slice(0, 18) || "Hunter"; try { window.localStorage.setItem("khoi-hunt-player-name", name); window.localStorage.setItem("khoi-hunt-camp-progress", JSON.stringify({hunts:0,deaths:0,spears:10})); } catch { /* progress can continue in this session */ } setHunterName(name); setHunts(0); setDeaths(0); setSpearCount(10); spearCountRef.current = 10; setHasSavedGame(false); setStarted(true); setMessage("NEW FIELD RECORD · Your village supplies include 10 complimentary spears. Visit the village rack to resupply."); }}>NEW GAME</button><button type="button" disabled={!hasSavedGame} style={{marginTop:0,flex:1,background:hasSavedGame?"#e4e9d8":"#6b7564",color:hasSavedGame?"#17251b":"#e0e4dc",opacity:hasSavedGame?1:.55}} onClick={() => { try { const record = JSON.parse(window.localStorage.getItem("khoi-hunt-camp-progress") || "{}"); setHunts(Number.isFinite(record.hunts)?Math.max(0,Math.floor(record.hunts)):0); setDeaths(Number.isFinite(record.deaths)?Math.max(0,Math.floor(record.deaths)):0); const loadedSpears=Number.isFinite(record.spears)?Math.max(0,Math.min(10,Math.floor(record.spears))):10; setSpearCount(loadedSpears); spearCountRef.current=loadedSpears; const savedName=(window.localStorage.getItem("khoi-hunt-player-name")||hunterName||"Hunter").slice(0,18); setHunterName(savedName); } catch { /* existing in-memory progress is retained */ } setStarted(true); setMessage("FIELD RECORD LOADED · Resuming at the village with your saved spear supply and hunt record."); }}>LOAD GAME</button></div><p style={{fontSize:10,opacity:.78,marginBottom:0}}>Your name stays above the hunter. Begin in the village with 10 complimentary spears; return here to resupply and deliver resources. Field records save on this device.</p></div></div>}
+      {!started && <div className="impala-start"><div className="impala-start-card"><div className="impala-kicker">BOTSWANA · FIELD RECORD</div><h1>IMPALA HUNT</h1><p style={{margin:"0 0 16px"}}>Start at your original field camp or continue your saved field record.</p><label htmlFor="impala-hunter-name" style={{display:"block",textAlign:"left",fontSize:11,fontWeight:900,letterSpacing:".08em",marginTop:8,color:"#dce8c3"}}>HUNTER NAME</label><input id="impala-hunter-name" value={hunterName} maxLength={18} onChange={(event) => setHunterName(event.target.value)} placeholder="Enter your name" style={{width:"100%",boxSizing:"border-box",marginTop:7,minHeight:44,padding:"10px 12px",borderRadius:7,border:"1px solid #d4e2b6",background:"#0f1b13",color:"#f5f1df",fontSize:16}}/><div style={{display:"flex",gap:8,marginTop:14}}><button type="button" style={{marginTop:0,flex:1}} onClick={() => { const name = hunterName.trim().slice(0, 18) || "Hunter"; try { window.localStorage.setItem("khoi-hunt-player-name", name); window.localStorage.setItem("khoi-hunt-camp-progress", JSON.stringify({hunts:0,deaths:0,spears:10})); } catch { /* progress can continue in this session */ } setHunterName(name); setHunts(0); setDeaths(0); setSpearCount(10); spearCountRef.current = 10; setHasSavedGame(false); setStarted(true); setMessage("NEW FIELD RECORD · Your village supplies include 10 complimentary spears. Visit the village rack to resupply."); }}>NEW GAME</button><button type="button" disabled={!hasSavedGame} style={{marginTop:0,flex:1,background:hasSavedGame?"#e4e9d8":"#6b7564",color:hasSavedGame?"#17251b":"#e0e4dc",opacity:hasSavedGame?1:.55}} onClick={() => { try { const record = JSON.parse(window.localStorage.getItem("khoi-hunt-camp-progress") || "{}"); setHunts(Number.isFinite(record.hunts)?Math.max(0,Math.floor(record.hunts)):0); setDeaths(Number.isFinite(record.deaths)?Math.max(0,Math.floor(record.deaths)):0); const loadedSpears=Number.isFinite(record.spears)?Math.max(0,Math.min(10,Math.floor(record.spears))):10; setSpearCount(loadedSpears); spearCountRef.current=loadedSpears; const savedName=(window.localStorage.getItem("khoi-hunt-player-name")||hunterName||"Hunter").slice(0,18); setHunterName(savedName); } catch { /* existing in-memory progress is retained */ } setStarted(true); setMessage("FIELD RECORD LOADED · Resuming at your original field camp with your saved hunt record."); }}>LOAD GAME</button></div><p style={{fontSize:10,opacity:.78,marginBottom:0}}>Your name stays above the hunter. Begin at camp with 10 complimentary spears. The village is a separate destination for resupply and deliveries. Field records save on this device.</p></div></div>}
     </section>
   </main>;
 }
