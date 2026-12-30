@@ -808,6 +808,11 @@ export default function ImpalaHuntGame() {
         placements.push({ x: (column - 5.5) * 4, y: -.19, z: -592 });
       }
       addInstancedModelGrid(beach, placements);
+    }, () => {
+      const fallbackBeach = new THREE.Mesh(new THREE.PlaneGeometry(48, 4), new THREE.MeshStandardMaterial({ color: "#d6c39b", roughness: 1 }));
+      fallbackBeach.rotation.x = -Math.PI / 2;
+      fallbackBeach.position.set(0, -.035, -592);
+      scene.add(fallbackBeach);
     });
     loadGrab3D(ASSET_URLS.oceanWaveTile, (waveTile) => {
       const placements: StaticModelPlacement[] = [];
@@ -817,18 +822,34 @@ export default function ImpalaHuntGame() {
         }
       }
       addInstancedModelGrid(waveTile, placements, coastalWaveGroup);
+    }, () => {
+      for (let row = 0; row < 8; row++) {
+        const fallbackWave = new THREE.Mesh(new THREE.PlaneGeometry(48, .55), new THREE.MeshBasicMaterial({ color: "#d6e4d7", transparent: true, opacity: .26, depthWrite: false }));
+        fallbackWave.rotation.x = -Math.PI / 2;
+        fallbackWave.position.set(0, -.025, -594 - row * 2.2);
+        coastalWaveGroup.add(fallbackWave);
+      }
+    });
+    const dunePositions: Array<[number, number, number]> = [
+      [-52, -520, -.18], [-74, -542, .12], [-112, -560, -.35],
+      [58, -526, .22], [86, -548, -.14], [126, -560, .32],
+    ];
+    const addDuneCollisions = () => dunePositions.forEach(([x, z]) => {
+      addCollider(x, z, 3.1, 1.8, 0, 3.1, 2.7);
+      addProjectileBlocker(x, z, 3.1, 1.8, 3.1, 2.7, 0, .9, .9, true);
     });
     loadGrab3D(ASSET_URLS.sandDune, (dune) => {
       fitLongestSide(dune, 6);
-      const positions: Array<[number, number, number]> = [
-        [-52, -520, -.18], [-74, -542, .12], [-112, -560, -.35],
-        [58, -526, .22], [86, -548, -.14], [126, -560, .32],
-      ];
-      addInstancedModelGrid(dune, positions.map(([x, z, rotationY]) => ({ x, y: 0, z, rotationY })));
-      positions.forEach(([x, z]) => {
-        addCollider(x, z, 3.1, 1.8, 0, 3.1, 2.7);
-        addProjectileBlocker(x, z, 3.1, 1.8, 3.1, 2.7, 0, .9, .9, true);
-      });
+      addInstancedModelGrid(dune, dunePositions.map(([x, z, rotationY]) => ({ x, y: 0, z, rotationY })));
+      addDuneCollisions();
+    }, () => {
+      const fallbackRoot = new THREE.Group();
+      const fallbackDune = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), new THREE.MeshStandardMaterial({ color: "#b79c6c", roughness: 1 }));
+      fallbackDune.scale.set(3, 1.05, 2.7);
+      fallbackDune.position.y = 1.05;
+      fallbackRoot.add(fallbackDune);
+      addInstancedModelGrid(fallbackRoot, dunePositions.map(([x, z, rotationY]) => ({ x, y: 0, z, rotationY })));
+      addDuneCollisions();
     });
     // Three readable exploration pockets beyond the opening grassland:
     // a thornveld belt, a rocky eastern ridge and a baobab woodland.
