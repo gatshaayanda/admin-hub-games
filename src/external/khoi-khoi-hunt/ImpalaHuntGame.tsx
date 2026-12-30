@@ -1815,7 +1815,7 @@ export default function ImpalaHuntGame() {
         }
       }
     };
-    // Wildlife brain/navigation runs at 12 Hz; RAF continues to render the scene.
+    // Wildlife brain/navigation runs at 12 Hz; RAF remains continuous for camera and scene rendering.
     let wildlifeSimulationAccumulator = 0;
     const render = (now: number) => {
       const dt = Math.min(.04, Math.max(.001, (now - last) / 1000)); last = now;
