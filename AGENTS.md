@@ -6367,3 +6367,15 @@ This milestone is explicitly owner-authorized alongside the existing hunt-loop w
 - Keep settlement and interaction UI inside the existing right-hand action cluster when active; never place action buttons in the middle of the gameplay view or obscure the movement stick.
 
 **Owner gameplay QA remains required:** confirm the village reads as a settlement rather than a camp; walk between huts and stations; collect and consume the 10 spears; resupply at the rack; carry and deliberately deliver animals at the village; confirm camp recovery remains separate; open/close the tracking map; and observe wildlife flee/recover around trees, boulders, rock boundaries and the escarpment. CI/build success is not visual or device QA. Report any unverified behaviour as outstanding.
+
+
+## Khoi Khoi Hunt — altitude-aware wildlife awareness (owner-approved 2026-12-30)
+
+- Wildlife awareness must respect the hunter's actual flight height. A hunter more than 7.5 world units above ground is outside normal ground-animal visual detection; direct overhead position alone must not trigger alert/flee.
+- Ground movement and spear sounds are audible only while the hunter is near the ground (2.2 units or lower). Sprinting/throwing while high in the air must not be treated as ground-level noise.
+- At ordinary heights, visual awareness requires a clear line from the animal's eye height to the hunter's eye height. Existing tree, rock, hut and terrain collision volumes should occlude that line; do not make wildlife see through solid cover.
+- Preserve lion/predator threat rules independently from herbivore awareness and preserve herd alarm cascade once a real ground threat has been detected.
+- The existing wildlife population is 64 at a fresh start: impala 18, zebra 15, wildebeest 7, kudu 12, elephant 4, rhino 3 and giraffe 5. Species inhabit different regions; do not artificially put every species beside the village. Preserve per-species caps, gradual recovery, habitat spacing and mobile performance.
+- The user's "rock and stick" reference means the existing thrown spear. Keep spear as the active weapon; do not introduce a bow or a separate rock weapon in this checkpoint.
+
+**Acceptance:** test that a high-flying hunter directly overhead is not detected even when sprinting/throwing; a grounded visible hunter is detected; a grounded hunter hidden by a tree/rock is not visually detected; ground sprint/throw noise can be heard within its range; lion threat remains independent. Then observe these cases in actual gameplay on phone/desktop. Automated helper tests and CI are not visual acceptance.
