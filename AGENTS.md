@@ -6352,3 +6352,18 @@ The spear throw is the immediate implementation checkpoint. The following work i
 - Report automated tests/build, deployment status and actual device gameplay QA separately. Never infer device performance from a successful build.
 
 **Roadmap status:** The spear presentation, individual wildlife behaviour and bounded population/repopulation code checkpoints are on `main`; owner gameplay acceptance remains pending. Mixamo/flight presentation, wildlife model upgrades, lion predator ecosystem and full performance/gameplay verification remain future work.
+
+
+## Khoi Khoi Hunt — Village hub, supplies and wildlife navigation (owner-approved 2026-12-30)
+
+This milestone is explicitly owner-authorized alongside the existing hunt-loop work. Keep the established game, Grab3D hunter, supplied animation assets, spear weapon, third-person chase camera, flight controls and single-stick mobile control contract. Do not replace the game or add a second joystick.
+
+- Keep the field camp separate as the grounded recovery/respawn point. Build a distinct, explorable village with multiple straw huts, a central communal clearing, paths, a well and clearly recognisable service areas.
+- The hunter begins at the village. The village spear rack supplies the complimentary initial set of 10 spears. Spears are consumed when thrown; the village rack is the resupply point, with a maximum carried stock of 10.
+- Carried animals are resources. The player must deliberately interact at the village drop-off station to unload them; the field camp remains a recovery point rather than silently accepting the village's resource role.
+- Tracking remains optional. When tracking is enabled, offer a small local-relative map that is collapsed by default and can be opened/closed. It should indicate the hunter and nearest living herd direction/distance, not force the player to navigate by a full-screen map.
+- Wildlife must not remain pressed against walls, rocks or trees because its direct desired heading is blocked. Keep collision authoritative, use a short deterministic obstacle-avoidance probe/side route for animal movement, and preserve herd states, species movement speeds and animations. Do not teleport animals through obstacles or weaken projectile collision to fix movement.
+- Keep the original spear throw timing and supplied Throwing animation. Do not add a second aim control or change weapon type.
+- Keep settlement and interaction UI inside the existing right-hand action cluster when active; never place action buttons in the middle of the gameplay view or obscure the movement stick.
+
+**Owner gameplay QA remains required:** confirm the village reads as a settlement rather than a camp; walk between huts and stations; collect and consume the 10 spears; resupply at the rack; carry and deliberately deliver animals at the village; confirm camp recovery remains separate; open/close the tracking map; and observe wildlife flee/recover around trees, boulders, rock boundaries and the escarpment. CI/build success is not visual or device QA. Report any unverified behaviour as outstanding.
