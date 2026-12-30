@@ -6329,12 +6329,14 @@ The spear throw is the immediate implementation checkpoint. The following work i
 - Downed/carried animals remain outside the living wildlife state machine.
 - Automated build/CI is supporting evidence only. Owner must still verify the behaviour visually in gameplay, including drinking, threat response, regrouping and mobile performance.
 
-### Next 6 — Bounded population and natural repopulation
-- Define a hard per-species population cap and target population range for each habitat/region. Count living, downed and carried individuals correctly so carcasses do not permit over-spawning.
-- When a species falls below its recovery threshold, gradually repopulate at valid habitat spawn points outside the player's immediate view and away from camp, obstacles and water.
-- Use cooldowns, minimum intervals, bounded batch sizes and maximum regional caps. Do not instantly replace every kill or spawn unlimited herds.
-- Prefer births/juvenile cohorts or gradual migration as a world-facing explanation; maintain ecological balance.
-- Persist only the minimum state needed; verify save/load, offline behaviour and population counts.
+### Bounded population checkpoint — implemented; owner gameplay QA pending
+- Increased the starting wildlife population from 43 to 64 individuals and widened herd footprints across the existing species habitats, so longer journeys encounter more animals without packing them tightly together.
+- Added per-species target populations, recovery thresholds and hard caps: impala 18/26, zebra 15/22, wildebeest 9/14, kudu 12/18, elephant 5/8, rhino 3/5 and giraffe 5/8 (target/cap).
+- Recovery is gradual: a species must fall below its recovery threshold, wait through a 48-second recovery interval, then add at most one animal per recovery interval at a habitat point outside the player's immediate area and away from camp, water and nearby animals.
+- Living, downed and carried individuals count toward the hard cap. Carcasses remain counted until their 180-second natural decay; carried carcasses are not removed while being carried.
+- Saves per-species living counts plus short-lived carcass population debt in local storage, so downed/carried animals continue counting against caps across a reload during their decay window. If storage is unavailable, the simulation continues with its starting populations.
+- New animals reuse the loaded species model/animation template when available, otherwise the existing procedural fallback.
+- Owner QA still needs to verify distant encounters, kill/recovery timing, caps, carcass handling and offline reload behaviour.
 
 ### Next 7 — Lion predator-prey and feeding cycle
 - Give the lion prey selection for suitable nearby living species, considering distance, visibility, hunger and target cooldowns; exclude downed, carried or invalid targets.
@@ -6349,4 +6351,4 @@ The spear throw is the immediate implementation checkpoint. The following work i
 - Verify the complete hunt loop, predator/prey loop, population recovery, flight escape, terrain/water collision, offline loading and installed PWA behaviour on desktop and phone.
 - Report automated tests/build, deployment status and actual device gameplay QA separately. Never infer device performance from a successful build.
 
-**Roadmap status:** The spear presentation checkpoint and individual wildlife behaviour implementation are on `main`; owner gameplay acceptance remains pending. Mixamo/flight presentation, wildlife model upgrades, bounded population/repopulation, lion predator ecosystem and full performance/gameplay verification remain future work.
+**Roadmap status:** The spear presentation, individual wildlife behaviour and bounded population/repopulation code checkpoints are on `main`; owner gameplay acceptance remains pending. Mixamo/flight presentation, wildlife model upgrades, lion predator ecosystem and full performance/gameplay verification remain future work.
