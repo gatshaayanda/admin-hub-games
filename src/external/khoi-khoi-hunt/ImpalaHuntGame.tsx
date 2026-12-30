@@ -443,7 +443,7 @@ export default function ImpalaHuntGame() {
     // They sit just outside the movement bounds and use matching projectile
     // blockers, leaving the central route and all existing gameplay lanes open.
     const boundaryRockMat = new THREE.MeshStandardMaterial({ color: "#77715f", roughness: 1 });
-    const boundaryRocks = new (THREE as any).InstancedMesh(new THREE.IcosahedronGeometry(1, 1), boundaryRockMat, 42);
+    const boundaryRocks = new (THREE as any).InstancedMesh(new (THREE as any).IcosahedronGeometry(1, 1), boundaryRockMat, 42);
     const boundaryRockTransform = new THREE.Object3D();
     for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
       const side = sideIndex === 0 ? -1 : 1;
