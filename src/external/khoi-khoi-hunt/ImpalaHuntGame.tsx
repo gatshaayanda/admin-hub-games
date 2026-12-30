@@ -1761,6 +1761,19 @@ export default function ImpalaHuntGame() {
         herdCentres.set(key, centre);
       });
       herdCentres.forEach((centre) => { if (centre.count) { centre.x /= centre.count; centre.z /= centre.count; } });
+      // Build a small spatial index once per frame so each animal only checks
+      // nearby herd-mates instead of scanning the entire population.
+      const wildlifeCellSize = 8;
+      const wildlifeCells = new Map<string, THREE.Group[]>();
+      herd.forEach((member) => {
+        if (member.userData.hunted) return;
+        const cellX = Math.floor(member.position.x / wildlifeCellSize);
+        const cellZ = Math.floor(member.position.z / wildlifeCellSize);
+        const key = `${member.userData.herdId}:${cellX}:${cellZ}`;
+        const bucket = wildlifeCells.get(key) || [];
+        bucket.push(member);
+        wildlifeCells.set(key, bucket);
+      });
       for (let herdIndex = 0; herdIndex < herd.length; herdIndex++) {
         const herdAnimal = herd[herdIndex];
         if (herdAnimal.userData.state === "alarm" || herdAnimal.userData.state === "flee") alarmedHerds.add(herdAnimal.userData.herdId as string);
@@ -1826,17 +1839,24 @@ export default function ImpalaHuntGame() {
         const detected = (distance < noiseRadius && (distance < detectionBySpecies[species] * (data.awareness as number) || movingNoise || shotNoise)) || lionThreat;
         const herdCentre = herdCentres.get(data.herdId as string) || { x: data.herdOriginX as number, z: data.herdOriginZ as number, count: 1 };
         let separationX = 0, separationZ = 0;
-        herd.forEach((other) => {
-          if (other === animal || other.userData.hunted || other.userData.herdId !== data.herdId) return;
-          const dx = animal.position.x - other.position.x, dz = animal.position.z - other.position.z;
-          const d2 = dx * dx + dz * dz;
-          const minGap = data.socialDistance as number;
-          if (d2 > .001 && d2 < minGap * minGap) {
-            const strength = (minGap - Math.sqrt(d2)) / minGap;
-            separationX += dx / Math.sqrt(d2) * strength;
-            separationZ += dz / Math.sqrt(d2) * strength;
+        const animalCellX = Math.floor(animal.position.x / wildlifeCellSize);
+        const animalCellZ = Math.floor(animal.position.z / wildlifeCellSize);
+        for (let cellX = animalCellX - 1; cellX <= animalCellX + 1; cellX++) {
+          for (let cellZ = animalCellZ - 1; cellZ <= animalCellZ + 1; cellZ++) {
+            const neighbours = wildlifeCells.get(`${data.herdId}:${cellX}:${cellZ}`) || [];
+            neighbours.forEach((other) => {
+              if (other === animal) return;
+              const dx = animal.position.x - other.position.x, dz = animal.position.z - other.position.z;
+              const d2 = dx * dx + dz * dz;
+              const minGap = data.socialDistance as number;
+              if (d2 > .001 && d2 < minGap * minGap) {
+                const strength = (minGap - Math.sqrt(d2)) / minGap;
+                separationX += dx / Math.sqrt(d2) * strength;
+                separationZ += dz / Math.sqrt(d2) * strength;
+              }
+            });
           }
-        });
+        }
         if ((data.state === "graze" || data.state === "rest") && data.thirstNeed > .76 && !detected && !herdAlarm) {
           data.state = "waterApproach";
           data.stateTimer = 0;
@@ -1885,7 +1905,8 @@ export default function ImpalaHuntGame() {
           if (data.stateTimer <= 0) {
             data.state = "flee";
             data.stateTimer = 3.8 + (i % 4) * .55;
-            const away = animal.position.clone().sub(hunter.position).setY(0);
+            const threatPosition = lionThreat && lionDistance < distance ? lion.position : hunter.position;
+            const away = animal.position.clone().sub(threatPosition).setY(0);
             if (away.lengthSq() < .01) away.set(Math.cos(data.phase), 0, Math.sin(data.phase));
             away.normalize();
             // A slight herd-centre bias keeps the group moving together without stacking.
