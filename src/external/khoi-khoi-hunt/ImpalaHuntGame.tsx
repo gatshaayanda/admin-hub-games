@@ -574,7 +574,7 @@ export default function ImpalaHuntGame() {
       nameTexture.needsUpdate = true;
     };
     window.addEventListener("khoi-hunt-name-update", updateHunterNameTag);
-    const nameTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexture, transparent: true, depthTest: true, depthWrite: false }));
+    const nameTag = new (THREE as any).Sprite(new (THREE as any).SpriteMaterial({ map: nameTexture, transparent: true, depthTest: true, depthWrite: false }));
     nameTag.scale.set(1.55, .39, 1); nameTag.position.set(0, 2.18, 0); hunter.add(nameTag);
     hunter.position.set(0, 0, 0);
     scene.add(hunter);
