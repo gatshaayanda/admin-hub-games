@@ -297,7 +297,9 @@ export default function ImpalaHuntGame() {
     try { window.localStorage.setItem("khoi-hunt-camp-progress", JSON.stringify({ hunts, deaths })); } catch { /* session progress still works */ }
   }, [hunts, deaths]);
   useEffect(() => {
-    try { window.localStorage.setItem("khoi-hunt-player-name", hunterName.trim().slice(0, 18) || "Hunter"); } catch { /* name remains available for this session */ }
+    const visibleName = hunterName.trim().slice(0, 18) || "Hunter";
+    try { window.localStorage.setItem("khoi-hunt-player-name", visibleName); } catch { /* name remains available for this session */ }
+    window.dispatchEvent(new CustomEvent("khoi-hunt-name-update", { detail: visibleName }));
   }, [hunterName]);
 
   useEffect(() => {
@@ -552,19 +554,26 @@ export default function ImpalaHuntGame() {
     const nameCanvas = document.createElement("canvas");
     nameCanvas.width = 512; nameCanvas.height = 128;
     const nameContext = nameCanvas.getContext("2d");
-    if (nameContext) {
+    const drawNameTag = (visibleName: string) => {
+      if (!nameContext) return;
       nameContext.clearRect(0, 0, nameCanvas.width, nameCanvas.height);
       nameContext.fillStyle = "rgba(20, 31, 23, 0.82)";
       nameContext.beginPath(); nameContext.roundRect(20, 12, 472, 104, 24); nameContext.fill();
       nameContext.strokeStyle = "rgba(215, 237, 171, 0.92)"; nameContext.lineWidth = 5; nameContext.stroke();
       nameContext.font = "bold 54px system-ui, sans-serif"; nameContext.textAlign = "center"; nameContext.textBaseline = "middle";
       nameContext.fillStyle = "#f4f3e7";
-      let visibleName = "Hunter";
-      try { visibleName = (window.localStorage.getItem("khoi-hunt-player-name") || "Hunter").slice(0, 18); } catch { /* default identity */ }
-      nameContext.fillText(visibleName, 256, 65, 430);
-    }
+      nameContext.fillText(visibleName.slice(0, 18) || "Hunter", 256, 65, 430);
+    };
+    let initialHunterName = "Hunter";
+    try { initialHunterName = (window.localStorage.getItem("khoi-hunt-player-name") || "Hunter").slice(0, 18); } catch { /* default identity */ }
+    drawNameTag(initialHunterName);
     const nameTexture = new THREE.CanvasTexture(nameCanvas);
     nameTexture.colorSpace = THREE.SRGBColorSpace;
+    const updateHunterNameTag = (event: Event) => {
+      drawNameTag((event as CustomEvent<string>).detail || "Hunter");
+      nameTexture.needsUpdate = true;
+    };
+    window.addEventListener("khoi-hunt-name-update", updateHunterNameTag);
     const nameTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexture, transparent: true, depthTest: true, depthWrite: false }));
     nameTag.scale.set(1.55, .39, 1); nameTag.position.set(0, 2.18, 0); hunter.add(nameTag);
     hunter.position.set(0, 0, 0);
@@ -2206,7 +2215,7 @@ export default function ImpalaHuntGame() {
     const resize = () => { const w = host.clientWidth || 900, h = host.clientHeight || 560; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const observer = new ResizeObserver(resize); observer.observe(host); resize();
     raf = requestAnimationFrame(render);
-    return () => { cancelAnimationFrame(raf); observer.disconnect(); scene.traverse((o: THREE.Object3D) => { const mesh = o as THREE.Mesh; if (mesh.geometry) mesh.geometry.dispose(); if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m: THREE.Material) => m.dispose()); }); renderer.dispose(); if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement); };
+    return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener("khoi-hunt-name-update", updateHunterNameTag); scene.traverse((o: THREE.Object3D) => { const mesh = o as THREE.Mesh; if (mesh.geometry) mesh.geometry.dispose(); if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m: THREE.Material) => m.dispose()); }); renderer.dispose(); if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement); };
   }, []);
 
   useEffect(() => {
