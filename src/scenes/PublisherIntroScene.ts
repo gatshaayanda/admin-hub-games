@@ -139,7 +139,7 @@ export class PublisherIntroScene extends Phaser.Scene {
     backWall.position.set(0, 3, -2.15);
     scene.add(backWall);
 
-    const prepare = (root: THREE.Object3D) => root.traverse((node) => {
+    const prepare = (root: THREE.Object3D) => root.traverse((node: THREE.Object3D) => {
       const mesh = node as THREE.Mesh;
       if (mesh.isMesh) {
         mesh.castShadow = true;
@@ -234,9 +234,6 @@ export class PublisherIntroScene extends Phaser.Scene {
     screen.scale.setScalar(0.92);
     screen.visible = false;
 
-    const warmGlow = new THREE.PointLight('#f4c987', 0, 2.4, 2);
-    warmGlow.position.set(-0.1, 1.25, 0.05);
-    scene.add(warmGlow);
 
     const clock = new THREE.Clock();
     const start = performance.now();
@@ -253,9 +250,7 @@ export class PublisherIntroScene extends Phaser.Scene {
       camera.position.lerpVectors(initialCamera, closeCamera, approach);
       camera.lookAt(target);
       if (elapsed > 2.0) {
-        const glow = THREE.MathUtils.smoothstep(elapsed, 2.0, 3.4);
         screen.visible = true;
-        warmGlow.intensity = glow * 2.0;
       }
       if (elapsed > 5.8 && !revealed) {
         revealed = true;
