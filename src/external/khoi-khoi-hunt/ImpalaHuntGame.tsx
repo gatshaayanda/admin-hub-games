@@ -367,7 +367,7 @@ export default function ImpalaHuntGame() {
     const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
     // Batch repeated vegetation instead of submitting over a thousand meshes.
     const treeTrunks = new (THREE as any).InstancedMesh(new THREE.CylinderGeometry(.18, .3, 3.2, 7), trunkMat, 115);
-    const treeCrowns = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 9, 7), treeMat, 115);
+    const treeCrowns = new (THREE as any).InstancedMesh(new THREE.SphereGeometry(1, 9, 7), treeMat, 115);
     const vegetationTransform = new THREE.Object3D();
     let treeCount = 0;
     for (let i = 0; i < 115; i++) {
@@ -387,7 +387,7 @@ export default function ImpalaHuntGame() {
     scene.add(treeTrunks, treeCrowns);
     const grassMat = new THREE.MeshStandardMaterial({ color: "#77834c", roughness: 1 });
     const grassGeo = new THREE.ConeGeometry(.055, .6, 4);
-    const grassInstances = new THREE.InstancedMesh(grassGeo, grassMat, 900);
+    const grassInstances = new (THREE as any).InstancedMesh(grassGeo, grassMat, 900);
     let grassCount = 0;
     for (let i = 0; i < 900; i++) {
       const x = (random() - .5) * 240, z = -20 - random() * 220;
@@ -634,7 +634,7 @@ export default function ImpalaHuntGame() {
       [-76, -1.0, -186], [-83, -1.2, -193], [-69, -0.8, -196],
       [-58, -0.8, -72], [-64, -1.0, -78], [-51, -0.7, -81],
     ];
-    const outcropInstances = new THREE.InstancedMesh(new (THREE as any).DodecahedronGeometry(1, 0), outcropMat, outcropPositions.length);
+    const outcropInstances = new (THREE as any).InstancedMesh(new (THREE as any).DodecahedronGeometry(1, 0), outcropMat, outcropPositions.length);
     outcropPositions.forEach(([x, groundOffset, z], index) => {
       vegetationTransform.position.set(x, groundOffset + .95, z);
       vegetationTransform.rotation.set(index * .13, index * .47, index * .09);
@@ -648,8 +648,8 @@ export default function ImpalaHuntGame() {
     outcropInstances.castShadow = !isTouchDevice;
     scene.add(outcropInstances);
     // Batch thornveld trees into four draw calls rather than 52 meshes.
-    const thornTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(.12, .22, 2.25, 6), trunkMat, 26);
-    const thornCrowns = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), treeMat, 26);
+    const thornTrunks = new (THREE as any).InstancedMesh(new THREE.CylinderGeometry(.12, .22, 2.25, 6), trunkMat, 26);
+    const thornCrowns = new (THREE as any).InstancedMesh(new THREE.SphereGeometry(1, 8, 6), treeMat, 26);
     for (let i = 0; i < 26; i++) {
       const x = 62 + (random() - .5) * 62, z = -34 - random() * 175;
       if (Math.hypot(x - waterhole.x, z - waterhole.z) < waterhole.shoreRadius + 4) continue;
