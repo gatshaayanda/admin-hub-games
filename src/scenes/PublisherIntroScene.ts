@@ -193,16 +193,16 @@ export class PublisherIntroScene extends Phaser.Scene {
     baobab.position.set(-11, 0, -17);
     scene.add(baobab);
 
-    // Keep the character completely out of the vehicle during arrival. The
-    // previous attempt placed a walking rig inside the cabin and translated it
-    // through the bodywork. This version uses a clean cinematic reveal beside
-    // the parked roadster; no unsupported seat/door animation is faked.
+    // Keep the supplied character visible and attached to the roadster while
+    // it drives in. The model is normalized to a compact cabin-height scale and
+    // placed at the driver-seat area in the car's local coordinate frame.
     const character = personAsset.scene;
-    fitHeight(character, 1.55);
+    fitHeight(character, 1.12);
     prepare(character);
-    character.rotation.y = car.rotation.y;
-    character.visible = false;
-    scene.add(character);
+    character.position.set(-0.32, 0.28, 0.12);
+    character.rotation.y = 0;
+    character.visible = true;
+    car.add(character);
 
     const mixer = new THREE.AnimationMixer(character);
     const clips = personAsset.animations;
@@ -226,17 +226,25 @@ export class PublisherIntroScene extends Phaser.Scene {
     const clock = new THREE.Clock();
     const start = performance.now();
     const parkedCarX = -1.5;
-    const parkedBounds = new THREE.Box3().setFromObject(car);
+    const parkedBounds = new THREE.Box3();
     const characterBounds = new THREE.Box3().setFromObject(character);
     const characterWidth = Math.max(0.45, characterBounds.getSize(new THREE.Vector3()).x);
-    // Reveal on the camera-facing side of the parked car, with a full body-width
-    // clearance from the vehicle's actual world bounds.
+    // Character exits onto the camera-facing side after the roadster has
+    // stopped. Bounds are refreshed at the parked transform, not at spawn.
+    car.position.set(parkedCarX, 0, 3.4);
+    car.updateMatrixWorld(true);
+    parkedBounds.setFromObject(car);
     const revealPosition = new THREE.Vector3(
       parkedCarX - 0.15,
       0,
       parkedBounds.max.z + characterWidth * 0.5 + 0.35,
     );
-    const walkEnd = revealPosition.clone().add(new THREE.Vector3(0.9, 0, 0.22));
+    // Three.js character forward is local +Z. Match the facing rotation to the
+    // walk vector so the avatar no longer walks backward/sideways.
+    const walkDirection = new THREE.Vector3(0, 0, 1).applyAxisAngle(
+      new THREE.Vector3(0, 1, 0), car.rotation.y,
+    ).normalize();
+    const walkEnd = revealPosition.clone().add(walkDirection.multiplyScalar(1.1));
     let revealed = false;
     let completed = false;
 
@@ -261,9 +269,13 @@ export class PublisherIntroScene extends Phaser.Scene {
       } else if (elapsed < 7.0) {
         if (!revealed) {
           revealed = true;
-          character.visible = true;
+          // Detach from the car only once it is fully parked, preserving a
+          // world transform before placing the character at the exit reveal.
+          car.remove(character);
+          scene.add(character);
           character.position.copy(revealPosition);
-          character.rotation.y = car.rotation.y + Math.PI;
+          character.rotation.y = car.rotation.y;
+          character.visible = true;
           if (walkClip) playClip(walkClip, 0.18, LOOP_REPEAT);
           else playClip(idleClip, 0.18, LOOP_REPEAT);
         }
