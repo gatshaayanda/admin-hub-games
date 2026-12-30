@@ -324,7 +324,7 @@ export default function ImpalaHuntGame() {
     let weatherClock = 0;
 
     type WorldCollider = { x: number; z: number; radius: number; radiusX: number; radiusZ: number; minY: number; maxY: number };
-    type ProjectileBlocker = { x: number; z: number; radius: number; minY: number; maxY: number };
+    type ProjectileBlocker = { x: number; z: number; radius: number; radiusX: number; radiusZ: number; minY: number; maxY: number; centerY: number; radiusY: number; ellipsoid: boolean };
     const COLLISION_CELL = 16;
     const collisionGrid = new Map<string, WorldCollider[]>();
     const projectileGrid = new Map<string, ProjectileBlocker[]>();
@@ -340,14 +340,55 @@ export default function ImpalaHuntGame() {
       }
     };
     const nearbyColliders = (x: number, z: number) => collisionGrid.get(cellKey(x, z)) || [];
-    const nearbyProjectileBlockers = (x: number, z: number) => projectileGrid.get(cellKey(x, z)) || [];
+    const projectileBlockersAlongSegment = (from: THREE.Vector3, to: THREE.Vector3) => {
+      // Query every spatial-hash cell touched by the swept segment, not only
+      // the endpoint cell. Fast projectiles can cross a full cell in one frame.
+      const minX = Math.floor((Math.min(from.x, to.x)) / COLLISION_CELL);
+      const maxX = Math.floor((Math.max(from.x, to.x)) / COLLISION_CELL);
+      const minZ = Math.floor((Math.min(from.z, to.z)) / COLLISION_CELL);
+      const maxZ = Math.floor((Math.max(from.z, to.z)) / COLLISION_CELL);
+      const found = new Set<ProjectileBlocker>();
+      for (let cx = minX; cx <= maxX; cx++) for (let cz = minZ; cz <= maxZ; cz++) {
+        const bucket = projectileGrid.get(`${cx}:${cz}`);
+        if (bucket) bucket.forEach((blocker) => found.add(blocker));
+      }
+      return [...found];
+    };
+    const projectileIntersectsBlocker = (from: THREE.Vector3, to: THREE.Vector3, obstacle: ProjectileBlocker) => {
+      const segment = to.clone().sub(from);
+      if (obstacle.ellipsoid) {
+        // Exact closest-point test in normalized ellipsoid space. This keeps
+        // distant hills shaped like the visible terrain rather than huge boxes.
+        const sx = segment.x / obstacle.radiusX, sy = segment.y / obstacle.radiusY, sz = segment.z / obstacle.radiusZ;
+        const ox = (from.x - obstacle.x) / obstacle.radiusX;
+        const oy = (from.y - obstacle.centerY) / obstacle.radiusY;
+        const oz = (from.z - obstacle.z) / obstacle.radiusZ;
+        const lengthSq = sx * sx + sy * sy + sz * sz;
+        const t = lengthSq > 0 ? clamp(-(ox * sx + oy * sy + oz * sz) / lengthSq, 0, 1) : 0;
+        const dx = ox + sx * t, dy = oy + sy * t, dz = oz + sz * t;
+        return dx * dx + dy * dy + dz * dz <= 1;
+      }
+      const horizontalLengthSq = segment.x * segment.x + segment.z * segment.z;
+      const t = horizontalLengthSq > 0
+        ? clamp(((obstacle.x - from.x) * segment.x + (obstacle.z - from.z) * segment.z) / horizontalLengthSq, 0, 1)
+        : 0;
+      const dx = from.x + segment.x * t - obstacle.x;
+      const dz = from.z + segment.z * t - obstacle.z;
+      const height = from.y + segment.y * t;
+      return dx * dx / (obstacle.radiusX * obstacle.radiusX) + dz * dz / (obstacle.radiusZ * obstacle.radiusZ) <= 1
+        && height >= obstacle.minY && height <= obstacle.maxY;
+    };
     const addCollider = (x: number, z: number, radius: number, maxY = Infinity, minY = 0, radiusX = radius, radiusZ = radius) => {
       const collider = { x, z, radius, radiusX, radiusZ, minY, maxY };
       indexCollider(collisionGrid, collider, radiusX + 1, radiusZ + 1);
     };
-    const addProjectileBlocker = (x: number, z: number, radius: number, maxY: number) => {
-      const blocker = { x, z, radius, minY: 0, maxY };
-      indexCollider(projectileGrid, blocker, radius + 1, radius + 1);
+    const addProjectileBlocker = (
+      x: number, z: number, radius: number, maxY: number,
+      radiusX = radius, radiusZ = radius, minY = 0,
+      centerY = (minY + maxY) / 2, radiusY = (maxY - minY) / 2, ellipsoid = false,
+    ) => {
+      const blocker = { x, z, radius, radiusX, radiusZ, minY, maxY, centerY, radiusY, ellipsoid };
+      indexCollider(projectileGrid, blocker, radiusX + 1, radiusZ + 1);
     };
     const waterhole = { x: 24, z: -92, radius: 7.4, shoreRadius: 10.2 };
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshStandardMaterial({ color: "#a58a59", roughness: 1 }));
@@ -359,7 +400,7 @@ export default function ImpalaHuntGame() {
       hill.position.set(-110 + i * 28, 2, -95 - (i % 3) * 13); scene.add(hill);
       // Distant hills are solid terrain rather than scenery the hunter can enter.
       addCollider(hill.position.x, hill.position.z, Math.max(hill.scale.x, hill.scale.z), 7, -3, hill.scale.x, hill.scale.z);
-      addProjectileBlocker(hill.position.x, hill.position.z, Math.max(hill.scale.x, hill.scale.z), 7);
+      addProjectileBlocker(hill.position.x, hill.position.z, Math.max(hill.scale.x, hill.scale.z), 7, hill.scale.x, hill.scale.z, hill.position.y - hill.scale.y, hill.position.y, hill.scale.y, true);
     }
     const treeMat = new THREE.MeshStandardMaterial({ color: "#596a43", roughness: 1 });
     const trunkMat = new THREE.MeshStandardMaterial({ color: "#55412e", roughness: 1 });
@@ -642,7 +683,12 @@ export default function ImpalaHuntGame() {
       vegetationTransform.updateMatrix();
       outcropInstances.setMatrixAt(index, vegetationTransform.matrix);
       addCollider(x, z, 2.15, 3.2);
-      addProjectileBlocker(x, z, 1.65, 3.2);
+      addProjectileBlocker(
+        x, z, 1.65, 3.2,
+        (1.25 + (index % 3) * .35) * 1.05,
+        (1.15 + (index % 4) * .22) * 1.05,
+        0, groundOffset + .95, (1.1 + (index % 2) * .3) * 1.05, true,
+      );
     });
     outcropInstances.instanceMatrix.needsUpdate = true;
     outcropInstances.castShadow = !isTouchDevice;
@@ -1249,23 +1295,16 @@ export default function ImpalaHuntGame() {
       }
       wasFiring=input.fire;
       for (let i = arrows.length - 1; i >= 0; i--) {
-        const arrow = arrows[i]; arrow.age += dt; arrow.velocity.y -= 8.5 * dt; arrow.mesh.position.addScaledVector(arrow.velocity, dt);
+        const arrow = arrows[i];
+        arrow.age += dt;
+        const arrowPrevious = arrow.mesh.position.clone();
+        arrow.velocity.y -= 8.5 * dt;
+        arrow.mesh.position.addScaledVector(arrow.velocity, dt);
         arrow.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), arrow.velocity.clone().normalize());
-        // Sweep the projectile segment against a body-sized impala hit sphere.
-        // Segment testing prevents fast arrows tunnelling through the animal.
-        const arrowPrevious = arrow.mesh.position.clone().sub(arrow.velocity.clone().multiplyScalar(dt));
-        const segment = arrow.mesh.position.clone().sub(arrowPrevious);
-        const horizontalLengthSq = segment.x * segment.x + segment.z * segment.z;
-        const nearbyBlockers = nearbyProjectileBlockers(arrow.mesh.position.x, arrow.mesh.position.z);
-        const blockedBySolid = nearbyBlockers.some((obstacle) => {
-          const t = horizontalLengthSq > 0
-            ? clamp(((obstacle.x - arrowPrevious.x) * segment.x + (obstacle.z - arrowPrevious.z) * segment.z) / horizontalLengthSq, 0, 1)
-            : 0;
-          const closestX = arrowPrevious.x + segment.x * t, closestZ = arrowPrevious.z + segment.z * t;
-          const heightAtClosest = arrowPrevious.y + segment.y * t;
-          const dx = closestX - obstacle.x, dz = closestZ - obstacle.z;
-          return dx * dx + dz * dz <= obstacle.radius * obstacle.radius && heightAtClosest >= obstacle.minY && heightAtClosest <= obstacle.maxY;
-        });
+        // Sweep the actual previous-to-current segment through every touched
+        // collision cell. This prevents tunnelling and false mountain-gap hits.
+        const nearbyBlockers = projectileBlockersAlongSegment(arrowPrevious, arrow.mesh.position);
+        const blockedBySolid = nearbyBlockers.some((obstacle) => projectileIntersectsBlocker(arrowPrevious, arrow.mesh.position, obstacle));
         const hit = blockedBySolid ? undefined : herd.find(animal => {
           if (animal.userData.hunted) return false;
           const center = animal.position.clone().add(new THREE.Vector3(0, 1.02, 0));
