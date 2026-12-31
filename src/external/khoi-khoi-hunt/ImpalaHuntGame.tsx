@@ -1681,7 +1681,7 @@ export default function ImpalaHuntGame() {
       });
     };
     const lion = new THREE.Group();
-    lion.position.copy(lionHomePosition);
+    lion.position.set(LION_DENS[0].x, 0, LION_DENS[0].z);
     scene.add(lion);
     let lionHealth = LION_MAX_HEALTH;
     let lionDead = false;
@@ -2907,7 +2907,7 @@ export default function ImpalaHuntGame() {
             vx = 0; vz = 0; throttle = 0; moveYaw = 0; yaw = 0;
             inputRef.current = { steer: 0, throttle: 0, sprint: false, fire: false, lift: 0, aimX: 0, aimY: 0,  };
             flightMotion = { height: 0, verticalVelocity: 0, state: "grounded" };
-            lion.position.set(-25, 0, -86); lionAttackCooldown = 2.5;
+            lion.position.copy(lionHomePosition); lionAttackCooldown = 2.5;
             totalDeathsForArchive += 1;
             setDeaths(totalDeathsForArchive);
             if (totalDeathsForArchive % 5 === 0) {
