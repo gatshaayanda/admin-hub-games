@@ -35,7 +35,7 @@ self.addEventListener('fetch', (event) => {
   const approvedAssetHost = requestUrl.hostname === 'dl.dropboxusercontent.com' || requestUrl.hostname === 'www.dropbox.com' || requestUrl.hostname === 'mint.gg' || requestUrl.hostname === 'grab3d.com';
   // Three.js loaders request GLB/GLTF/FBX through fetch/XHR, whose request
   // destination is commonly empty. Cache by extension as well as destination.
-  const isModelAsset = /\\.(glb|gltf|fbx)$/i.test(requestUrl.pathname);
+  const isModelAsset = /\.(glb|gltf|fbx)$/i.test(requestUrl.pathname);
   if (!sameOrigin && !approvedAssetHost) return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).then((response) => { if (response.ok) { const copy = response.clone(); void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)); } return response; }).catch(() => caches.match(request).then((cached) => cached || caches.match('/'))));
