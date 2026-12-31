@@ -1681,7 +1681,7 @@ export default function ImpalaHuntGame() {
       });
     };
     const lion = new THREE.Group();
-    lion.position.set(LION_DENS[0].x, 0, LION_DENS[0].z);
+    lion.position.copy(lionHomePosition);
     scene.add(lion);
     let lionHealth = LION_MAX_HEALTH;
     let lionDead = false;
@@ -2185,6 +2185,24 @@ export default function ImpalaHuntGame() {
       }
       return true;
     };
+    // Resolve the nominal den against the live obstacle grid before the lion is rendered.
+    // A deterministic radial search keeps the den marker stable while avoiding rocks, trees and ridges.
+    const lionHomePosition = new THREE.Vector3(LION_DENS[0].x, 0, LION_DENS[0].z);
+    if (!wildlifeCanOccupy(lionHomePosition.x, lionHomePosition.z, .95, 2.25)) {
+      let foundClearDen = false;
+      for (let radius = 3; radius <= 24 && !foundClearDen; radius += 3) {
+        for (let direction = 0; direction < 16; direction++) {
+          const angle = direction * Math.PI / 8;
+          const x = LION_DENS[0].x + Math.cos(angle) * radius;
+          const z = LION_DENS[0].z + Math.sin(angle) * radius;
+          if (!wildlifeCanOccupy(x, z, .95, 2.25)) continue;
+          lionHomePosition.set(x, 0, z);
+          foundClearDen = true;
+          break;
+        }
+      }
+    }
+    lion.position.copy(lionHomePosition);
     const moveActorWithWorldCollision = (position: THREE.Vector3, dx: number, dz: number, radius: number, height: number, allowDetour = false) => {
       const startX = position.x, startZ = position.z;
       const clearAt = (x: number, z: number) => wildlifeCanOccupy(x,z,radius,height);
@@ -2844,7 +2862,7 @@ export default function ImpalaHuntGame() {
         lionCarcassAt = 0;
         lionCarcassVisualUpdatedAt = 0;
         lion.rotation.set(0, 0, 0);
-        lion.position.set(LION_DENS[0].x, 0, LION_DENS[0].z);
+        lion.position.copy(lionHomePosition);
         lionMode = "patrol";
         lionAttackCooldown = 2.5;
         try { window.localStorage.removeItem("khoi-hunt-predator-state"); } catch { /* respawn remains active this session */ }
@@ -2925,8 +2943,8 @@ export default function ImpalaHuntGame() {
           // Between encounters the lion patrols the waterhole perimeter, where
           // its scent and movement can disturb animals gathering to drink.
           const patrolAngle = now * .00013;
-          const patrolX = LION_DENS[0].x + Math.cos(patrolAngle) * 23;
-          const patrolZ = LION_DENS[0].z + Math.sin(patrolAngle) * 18;
+          const patrolX = lionHomePosition.x + Math.cos(patrolAngle) * 23;
+          const patrolZ = lionHomePosition.z + Math.sin(patrolAngle) * 18;
           const patrolDx = damp(lion.position.x, patrolX, .08, dt) - lion.position.x;
           const patrolDz = damp(lion.position.z, patrolZ, .08, dt) - lion.position.z;
           moveActorWithWorldCollision(lion.position, patrolDx, patrolDz, .95, 2.25, true);
