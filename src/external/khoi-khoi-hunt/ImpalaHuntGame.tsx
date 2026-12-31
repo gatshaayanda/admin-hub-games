@@ -442,7 +442,7 @@ export default function ImpalaHuntGame() {
     renderer.shadowMap.enabled = !isTouchDevice;
     renderer.shadowMap.type = (THREE as any).PCFShadowMap;
     renderer.domElement.setAttribute("aria-label", "Three-dimensional Botswana bushveld with a third-person hunter camera");
-    renderer.domElement.addEventListener("webglcontextlost", (event) => {
+    renderer.domElement.addEventListener("webglcontextlost", (event: Event) => {
       event.preventDefault();
       contextLost = true;
       recordRuntimeError("WEBGL CONTEXT LOST · browser/GPU reset the game renderer.");
@@ -1857,7 +1857,7 @@ export default function ImpalaHuntGame() {
     const target = new THREE.Vector3();
     const desiredCamera = new THREE.Vector3();
     const cameraLookTarget = new THREE.Vector3();
-    const diagnosticDrawingBuffer = new THREE.Vector2();
+    const diagnosticDrawingBuffer = { x: 0, y: 0 };
     const forward = new THREE.Vector3();
     const aimDirection = new THREE.Vector3(), movementForward = new THREE.Vector3(), bowWorldOrigin = new THREE.Vector3();
     const porcupineRetreat = new THREE.Vector3(), lionToHunter = new THREE.Vector3();
@@ -1949,7 +1949,8 @@ export default function ImpalaHuntGame() {
       const mixers = herd.filter((animal) => Boolean(animal.userData.mixer) && !animal.userData.populationRetired).length;
       const living = herd.filter((animal) => !animal.userData.hunted && !animal.userData.populationRetired).length;
       const memory = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
-      renderer.getDrawingBufferSize(diagnosticDrawingBuffer);
+      diagnosticDrawingBuffer.x = renderer.domElement.width;
+      diagnosticDrawingBuffer.y = renderer.domElement.height;
       const lines = [
         "DEVICE: " + (isTouchDevice ? "TOUCH / MOBILE PROFILE" : "POINTER / DESKTOP PROFILE") + " · " + window.innerWidth + "x" + window.innerHeight,
         "FRAME: " + fps.toFixed(1) + " FPS avg · " + meanFrame.toFixed(1) + " ms avg · " + p95.toFixed(1) + " ms p95 · " + worst.toFixed(1) + " ms worst",
