@@ -6619,3 +6619,13 @@ Latest owner-supplied offline diagnostics (touch/mobile profile, 384×750, 8 CPU
 - Verification boundary: this checkpoint is source work only until GitHub Actions, Vercel deployment, and Android QA are checked. Do not claim device testing, deployed behaviour, or offline validation from source inspection.
 
 - The live village task signature now emits a player-facing VILLAGE UPDATE toast when the active ecology job changes; the village board continues to show the full task and completion instructions.
+
+
+## Khoi Khoi Hunt — Forward Flight Animation & Hunter Pose — December 31, 2026
+
+- The owner observed that flight looked like a suspended statue. Inspection confirmed that the normal Running clip was selected for ground sprint only; airborne mode selected the Stand-To-Freehang clip, whose upper-body pose alone did not communicate powered forward flight.
+- Airborne now retains the freehang upper-body pose while splitting the retargeted Running clip and layering only its lower-body tracks (upper/lower legs, feet and toes) over the flight body. The leg cycle is active only during actual forward movement in airborne states, fades in/out, and is speed-scaled; it does not pump the arms or replace the flight pose. If the flight clip is unavailable, the full Running clip is used as a fallback rather than freezing on idle.
+- Forward pitch is stronger and speed-responsive: getFlightLean now ranges from -0.58 radians at rest to -0.84 at maximum horizontal speed, with a 0.12-radian easing during descent. The root pitch damping was made more responsive. Existing steering bank, flight height, controls, takeoff/landing transitions, speed and camera are unchanged.
+- The existing Running and Stand-To-Freehang FBX assets remain the sources; no new model, download, geometry, particles or animation mixer was added.
+- Added flight-lean boundary assertions. Service-worker cache is admin-hub-games-v80.
+- QA boundary: verify CI/build first, then check online Android flight at slow/fast speed, hover, turning, descent and landing. Source/CI verification does not prove the retargeted leg tracks bind correctly or that the resulting pose looks natural on the phone.
