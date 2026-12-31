@@ -6507,3 +6507,32 @@ Latest owner-confirmed online baseline is the report above. Next device QA shoul
 - report asset status, FPS/p95, wildlife-step and A* maxima, and any missing visual/interaction.
 
 Do not describe this checkpoint as offline-verified until the airplane-mode test has passed.
+
+
+## Khoi Khoi Hunt — Village Fallback Reliability Checkpoint — December 31, 2026
+
+### Owner-confirmed gold baseline
+The product owner has now completed both online and airplane-mode/offline Android QA and reports the gameplay as excellent in both modes: beautiful wildlife, smooth movement, improved flight visuals, and near-identical playability offline. This supersedes the previous note that offline acceptance was still pending.
+
+Latest owner-supplied offline diagnostics (touch/mobile profile, 384×750, 8 CPU threads, 4 GB RAM):
+- 42.0 FPS average; 23.8 ms average frame; 33.4 ms p95 and worst frame.
+- CPU: update 0.4 ms; wildlife step 24.4 ms; render submit 4.9 ms; cumulative clamped simulation 671 ms.
+- Pathfinding: 10 A* searches; 161.0 ms total; 26.1 ms worst in report interval.
+- Main thread: zero long tasks over 50 ms.
+- GPU submission: 91 draw calls; 93,434 triangles. GPU frame time is not exposed by standard WebGL.
+- 1,296 scene objects; 502 meshes; 69 instanced; 67 skinned; 3 lights.
+- 55 living wildlife; 41 animal mixers; AI cadence 12 Hz; lion alive at 3/3 and patrolling.
+- 9 assets loaded, 23 failed; JS heap 31.6 MB.
+- Offline QA is owner-confirmed. Do not conflate this report with the following source checkpoint's future device QA.
+
+### This release slice — village visual fallback detail
+- The remote Grab3D village models remain optional enhancement assets. The game must retain locally generated village props when any remote model fails.
+- The procedural round hut fallback now adds a low-poly earthen plinth, restrained ochre decorative band, a slightly higher-sided conical thatch silhouette, a door header and a small round window. This uses lightweight Three.js geometry; no new remote asset or gameplay interaction was introduced.
+- The local fallback now differentiates cross-laid firewood from a parallel log bundle with two simple fibre-like bindings rather than rendering both as the same scattered-log silhouette.
+- Existing fallback placement, village/camp station coordinates, collision and projectile blockers, interactions, resource flow, wildlife, flight and saved data remain unchanged.
+- The PWA cache version advances from v70 to v71 for this app release boundary.
+
+### Evidence boundary and next QA
+- Online reference research was used to inform the procedural village shapes/material cues: round mud/earthen walls, conical thatch roofs, decorated earthen surfaces, and family-yard/compound forms. These are broad visual cues, not a claim that the game recreates a specific historical homestead or community.
+- GitHub CI/build verification is still required for this source checkpoint.
+- This commit has not yet received a new deployed-device QA session. Preserve the owner-confirmed prior gold baseline; once a deployment from this checkpoint is available, compare the village visuals and PERF report, then repeat offline launch/play. Do not claim the new fallback art is device-verified before that test.
