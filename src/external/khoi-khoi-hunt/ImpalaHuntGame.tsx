@@ -369,9 +369,18 @@ export default function ImpalaHuntGame() {
     let updateCostMs = 0, renderCostMs = 0, droppedSimulationMs = 0;
     let wildlifeStepCostMs = 0, pathSearchCount = 0, pathSearchTotalMs = 0, pathSearchMaxMs = 0;
     let contextLost = false;
+    let longTaskCount = 0, longTaskTotalMs = 0, longTaskMaxMs = 0;
+    let longTaskObserver: PerformanceObserver | null = null;
     const frameSamples: number[] = [];
     const recentRuntimeErrors: string[] = [];
-    const assetStates = new Map<string, { status: "loading" | "loaded" | "failed"; startedAt: number; durationMs?: number }>();
+    const assetStates = new Map<string, {
+      status: "loading" | "loaded" | "failed";
+      startedAt: number;
+      durationMs?: number;
+      meshCount?: number;
+      triangleCount?: number;
+      textureCount?: number;
+    }>();
     let latestDiagnosticText = "";
     let sceneObjectStats = { objects: 0, meshes: 0, instanced: 0, skinned: 0, lights: 0 };
     const recordRuntimeError = (message: string) => {
@@ -391,6 +400,20 @@ export default function ImpalaHuntGame() {
     console.error = wrappedConsoleError;
     window.addEventListener("error", onWindowError);
     window.addEventListener("unhandledrejection", onUnhandledRejection);
+    try {
+      if (typeof PerformanceObserver !== "undefined" && (PerformanceObserver as any).supportedEntryTypes?.includes("longtask")) {
+        longTaskObserver = new PerformanceObserver((list) => {
+          list.getEntries().forEach((entry) => {
+            longTaskCount++;
+            longTaskTotalMs += entry.duration;
+            longTaskMaxMs = Math.max(longTaskMaxMs, entry.duration);
+          });
+        });
+        longTaskObserver.observe({ entryTypes: ["longtask"] });
+      }
+    } catch {
+      // The Long Tasks API is optional; the frame/update timers still work without it.
+    }
 
     // Touch-accessible diagnostics stay inside the game; desktop developer tools are not required.
     const diagnosticsRoot = document.createElement("div");
@@ -1010,8 +1033,11 @@ export default function ImpalaHuntGame() {
       const name = url.split("/").filter(Boolean).pop()?.split("?")[0] || "unknown asset";
       const startedAt = performance.now();
       assetStates.set(name, { status: "loading", startedAt });
-      return (status: "loaded" | "failed") => {
-        assetStates.set(name, { status, startedAt, durationMs: performance.now() - startedAt });
+      return (
+        status: "loaded" | "failed",
+        stats?: { meshCount: number; triangleCount: number; textureCount: number },
+      ) => {
+        assetStates.set(name, { status, startedAt, durationMs: performance.now() - startedAt, ...stats });
       };
     };
     const prepareGrab3D = (root: THREE.Object3D) => {
@@ -1112,18 +1138,34 @@ export default function ImpalaHuntGame() {
         activeGrab3DLoads++;
         const finishAsset = beginAssetLoad(task.url);
         let settled = false;
-        const complete = (status: "loaded" | "failed") => {
+        const complete = (
+          status: "loaded" | "failed",
+          stats?: { meshCount: number; triangleCount: number; textureCount: number },
+        ) => {
           if (settled) return;
           settled = true;
-          finishAsset(status);
+          finishAsset(status, stats);
           activeGrab3DLoads = Math.max(0, activeGrab3DLoads - 1);
           // Let the current frame return before admitting the next model parse.
           window.setTimeout(pumpGrab3DQueue, isTouchDevice ? 110 : 35);
         };
         modelLoader.load(task.url, (gltf) => {
           const root = gltf.scene as THREE.Group;
-          let meshCount = 0;
-          root.traverse((object: THREE.Object3D) => { if ((object as THREE.Mesh).isMesh) meshCount++; });
+          let meshCount = 0, triangleCount = 0;
+          const sourceTextures = new Set<THREE.Texture>();
+          root.traverse((object: THREE.Object3D) => {
+            const mesh = object as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            meshCount++;
+            const indexCount = mesh.geometry.index?.count;
+            const positionCount = mesh.geometry.getAttribute("position")?.count || 0;
+            triangleCount += Math.floor((indexCount ?? positionCount) / 3);
+            const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            materials.forEach((material: THREE.Material) => Object.values(material).forEach((value: any) => {
+              if (value?.isTexture) sourceTextures.add(value as THREE.Texture);
+            }));
+          });
+          const sourceAssetStats = { meshCount, triangleCount, textureCount: sourceTextures.size };
           if (meshCount === 0) {
             complete("failed");
             recordRuntimeError("EMPTY GLB · " + (task.url.split("/").pop()?.split("?")[0] || "unknown") + " · fallback used");
@@ -1134,7 +1176,7 @@ export default function ImpalaHuntGame() {
           const mountPreparedAsset = () => {
             try {
               task.onReady(root, gltf.animations || []);
-              complete("loaded");
+              complete("loaded", sourceAssetStats);
             } catch (error) {
               complete("failed");
               recordRuntimeError("ASSET MOUNT ERROR · " + (task.url.split("/").pop()?.split("?")[0] || "unknown") + " · " + (error instanceof Error ? error.message : String(error)));
@@ -2096,6 +2138,12 @@ export default function ImpalaHuntGame() {
       const slowAssetNames = assetRows.filter((entry) => typeof entry[1].durationMs === "number")
         .sort((a, b) => (b[1].durationMs || 0) - (a[1].durationMs || 0)).slice(0, 4)
         .map((entry) => entry[0] + " " + Math.round(entry[1].durationMs || 0) + "ms");
+      const measuredAssets = assetRows.filter((entry) => typeof entry[1].triangleCount === "number");
+      const sourceTriangles = measuredAssets.reduce((sum, entry) => sum + (entry[1].triangleCount || 0), 0);
+      const sourceMeshes = measuredAssets.reduce((sum, entry) => sum + (entry[1].meshCount || 0), 0);
+      const sourceTextures = measuredAssets.reduce((sum, entry) => sum + (entry[1].textureCount || 0), 0);
+      const heaviestAssets = measuredAssets.sort((a, b) => (b[1].triangleCount || 0) - (a[1].triangleCount || 0))
+        .slice(0, 4).map((entry) => entry[0] + " " + (entry[1].triangleCount || 0).toLocaleString() + " tris");
       const mixers = herd.filter((animal) => Boolean(animal.userData.mixer) && !animal.userData.populationRetired).length;
       const living = herd.filter((animal) => !animal.userData.hunted && !animal.userData.populationRetired).length;
       const memory = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
@@ -2106,6 +2154,8 @@ export default function ImpalaHuntGame() {
         "FRAME: " + fps.toFixed(1) + " FPS avg · " + meanFrame.toFixed(1) + " ms avg · " + p95.toFixed(1) + " ms p95 · " + worst.toFixed(1) + " ms worst",
         "CPU: update " + updateCostMs.toFixed(1) + " ms · wildlife step " + wildlifeStepCostMs.toFixed(1) + " ms · render submit " + renderCostMs.toFixed(1) + " ms · clamped simulation " + droppedSimulationMs.toFixed(0) + " ms",
         "PATHFINDING: " + pathSearchCount + " A* searches · " + pathSearchTotalMs.toFixed(1) + " ms total · " + pathSearchMaxMs.toFixed(1) + " ms worst (last report interval)",
+        "MAIN THREAD: " + longTaskCount + " long tasks (>50 ms) · " + longTaskTotalMs.toFixed(0) + " ms total · " + longTaskMaxMs.toFixed(1) + " ms worst",
+        "SOURCE ASSETS: " + sourceMeshes + " meshes · " + sourceTriangles.toLocaleString() + " source triangles · " + sourceTextures + " textures across " + measuredAssets.length + " loaded models",
         "GPU SUBMISSION: " + info.render.calls + " draw calls · " + info.render.triangles.toLocaleString() + " triangles · " + info.render.lines + " lines",
         "GPU RESOURCES: " + info.memory.geometries + " geometries · " + info.memory.textures + " textures · " + (info.programs?.length ?? "n/a") + " shader programs",
         "CANVAS: " + diagnosticDrawingBuffer.x + "x" + diagnosticDrawingBuffer.y + " px · DPR " + renderer.getPixelRatio().toFixed(2) + " · shadows " + (renderer.shadowMap.enabled ? "ON" : "OFF") + " · WebGL " + (contextLost ? "LOST" : "OK"),
@@ -2118,6 +2168,7 @@ export default function ImpalaHuntGame() {
       if (pendingAssetNames.length) lines.push("PENDING ASSETS: " + pendingAssetNames.join(", "));
       if (assetFailed.length) lines.push("FAILED ASSETS: " + assetFailed.map((entry) => entry[0]).join(", "));
       if (slowAssetNames.length) lines.push("SLOWEST ASSET LOADS: " + slowAssetNames.join(" · "));
+      if (heaviestAssets.length) lines.push("HEAVIEST SOURCE MODELS: " + heaviestAssets.join(" · "));
       if (recentRuntimeErrors.length) lines.push("RECENT ERRORS:", ...recentRuntimeErrors.slice(0, 6).map((entry) => "• " + entry));
       else lines.push("RECENT ERRORS: none captured");
       latestDiagnosticText = "KHOI KHOI HUNT DEVICE DIAGNOSTICS\n" + lines.join("\n");
@@ -2129,6 +2180,9 @@ export default function ImpalaHuntGame() {
       pathSearchCount = 0;
       pathSearchTotalMs = 0;
       pathSearchMaxMs = 0;
+      longTaskCount = 0;
+      longTaskTotalMs = 0;
+      longTaskMaxMs = 0;
     };
 
     // Wildlife brain/navigation runs at 12 Hz; RAF remains continuous for camera and scene rendering.
@@ -3266,7 +3320,7 @@ export default function ImpalaHuntGame() {
     const resize = () => { const w = host.clientWidth || 900, h = host.clientHeight || 560; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const observer = new ResizeObserver(resize); observer.observe(host); resize();
     raf = requestAnimationFrame(render);
-    return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener("khoi-hunt-name-update", updateHunterNameTag); window.removeEventListener("error", onWindowError); window.removeEventListener("unhandledrejection", onUnhandledRejection); if (console.error === wrappedConsoleError) console.error = originalConsoleError; if (diagnosticsRoot.parentElement === host) host.removeChild(diagnosticsRoot); scene.traverse((o: THREE.Object3D) => { const mesh = o as THREE.Mesh; if (mesh.geometry) mesh.geometry.dispose(); if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m: THREE.Material) => m.dispose()); }); renderer.dispose(); if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement); };
+    return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener("khoi-hunt-name-update", updateHunterNameTag); window.removeEventListener("error", onWindowError); window.removeEventListener("unhandledrejection", onUnhandledRejection); longTaskObserver?.disconnect(); if (console.error === wrappedConsoleError) console.error = originalConsoleError; if (diagnosticsRoot.parentElement === host) host.removeChild(diagnosticsRoot); scene.traverse((o: THREE.Object3D) => { const mesh = o as THREE.Mesh; if (mesh.geometry) mesh.geometry.dispose(); if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m: THREE.Material) => m.dispose()); }); renderer.dispose(); if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement); };
   }, []);
 
   useEffect(() => {
