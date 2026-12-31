@@ -6329,7 +6329,7 @@ Do not describe CPU render-submit time as GPU frame time. Do not sample `gl.getE
 
 ### Offline-first asset delivery — newly confirmed issue
 
-The owner's latest offline QA completed hunting, village return and spear pickup, but 26 asset requests failed and the report showed zero animal animation mixers. The six locally bundled wildlife GLBs exist in the repository and are listed in the service-worker core precache. The current service worker also needs to cache model requests by .glb, .gltf and .fbx URL extension because Three.js fetch/XHR requests commonly have an empty request.destination. Mixamo animation URLs use www.dropbox.com, which must be explicitly included in the approved asset-host allowlist. A cache write must complete before the successful asset response is considered finished, so an immediate offline transition cannot race the background cache write.
+The owner's latest offline QA completed hunting, village return and spear pickup, but 26 asset requests failed and the report showed zero animal animation mixers. The six locally bundled wildlife GLBs exist in the repository and are listed in the service-worker core precache. This release adds model caching by .glb, .gltf and .fbx URL extension because Three.js fetch/XHR requests commonly have an empty request.destination. It also explicitly allows the www.dropbox.com host used by Mixamo animation URLs and waits for successful cache writes before resolving asset responses. These changes still require the owner's next offline phone QA; source changes are not proof that every remote asset is now cached.
 
 Release requirements:
 - Cache same-origin GLB/GLTF/FBX requests and approved remote model hosts, including the exact Dropbox download host used by the game.
