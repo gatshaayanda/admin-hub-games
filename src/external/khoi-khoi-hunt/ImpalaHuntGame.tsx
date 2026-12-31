@@ -1408,6 +1408,19 @@ export default function ImpalaHuntGame() {
         addCollider(x, z, 1.15, 1.2, 0, 1.45, 1.0);
         addProjectileBlocker(x, z, 1.15, 1.2, 1.45, 1.0);
       });
+    }, () => {
+      // The marked stone-gathering site must remain visible when the optional
+      // remote model is unavailable or the player is offline.
+      const stoneMaterial = new THREE.MeshStandardMaterial({ color: "#777365", roughness: 1 });
+      const stones = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), stoneMaterial, 3);
+      const transform = new THREE.Object3D();
+      [[-52, -82, 1.05, .62, .82], [-50.9, -82.7, .62, .42, .55], [-53.1, -81.3, .56, .48, .48]].forEach(([x, z, sx, sy, sz], index) => {
+        transform.position.set(x, sy, z); transform.rotation.set(index * .18, index * .7, index * .12); transform.scale.set(sx, sy, sz); transform.updateMatrix();
+        stones.setMatrixAt(index, transform.matrix);
+      });
+      stones.instanceMatrix.needsUpdate = true; scene.add(stones);
+      addCollider(-52, -82, 1.15, 1.2, 0, 1.45, 1.0);
+      addProjectileBlocker(-52, -82, 1.15, 1.2, 1.45, 1.0);
     });
     loadGrab3D(ASSET_URLS.miningNode, (node) => {
       fitModelHeight(node, .94);
@@ -1420,6 +1433,18 @@ export default function ImpalaHuntGame() {
       fitLongestSide(source, 1.7);
       const placements = [[-8, -24], [12, -28], [-30, -58], [28, -72], [-58, -104], [54, -118]].map(([x, z], index) => ({ x, y: .015, z, rotationY: index * .83 }));
       addInstancedModelGrid(source, placements);
+    }, () => {
+      // A small local branch bundle keeps the stick-gathering point usable offline.
+      const wood = new THREE.MeshStandardMaterial({ color: "#765331", roughness: 1 });
+      const sticks = new THREE.Group();
+      for (let index = 0; index < 4; index++) {
+        const branch = new THREE.Mesh(new THREE.CylinderGeometry(.045, .06, 1.25, 5), wood);
+        branch.position.set(-30 + (index - 1.5) * .18, .08, -58 + (index % 2) * .18);
+        branch.rotation.z = (index - 1.5) * .13;
+        branch.rotation.x = (index % 2 ? .12 : -.1);
+        sticks.add(branch);
+      }
+      scene.add(sticks);
     });
     loadGrab3D(ASSET_URLS.woodenFence, (source) => {
       fitLongestSide(source, 3);
