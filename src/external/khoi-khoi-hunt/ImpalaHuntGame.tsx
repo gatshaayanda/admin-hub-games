@@ -9,6 +9,7 @@ import { chooseWildlifeDetour, findWildlifePath, type NavigationPoint } from "./
 import { evaluateWildlifeAwareness } from "./wildlife-awareness";
 import { updateFlightMotion, type FlightMotion } from "./flight-state";
 import { getSpearThrowPose, SPEAR_THROW_DURATION, SPEAR_THROW_RELEASE_AT } from "./spear-throw-state";
+import { segmentSphereEntryT } from "./projectile-collision";
 
 type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean; lift: number; aimX: number; aimY: number };
 type TouchOrigin = { x: number; y: number; pointerId: number };
@@ -2604,16 +2605,12 @@ export default function ImpalaHuntGame() {
               const offsetX = center.x - arrowPrevious.x;
               const offsetY = center.y - arrowPrevious.y;
               const offsetZ = center.z - arrowPrevious.z;
-              const t = lengthSq > 0 ? clamp((offsetX * segment.x + offsetY * segment.y + offsetZ * segment.z) / lengthSq, 0, 1) : 0;
-              const hitX = arrowPrevious.x + segment.x * t;
-              const hitY = arrowPrevious.y + segment.y * t;
-              const hitZ = arrowPrevious.z + segment.z * t;
-              const hitDx = hitX - center.x, hitDy = hitY - center.y, hitDz = hitZ - center.z;
               const hitRadius = Math.max(.58, Math.hypot(size.x, size.y, size.z) * .38);
-              if (hitDx * hitDx + hitDy * hitDy + hitDz * hitDz <= hitRadius * hitRadius && t < bestAnimalT) {
-                bestAnimalT = t;
+              const contactT = segmentSphereEntryT(arrowPrevious, arrow.mesh.position, center, hitRadius);
+              if (contactT !== null && contactT < bestAnimalT) {
+                bestAnimalT = contactT;
                 hit = animal;
-                bestImpact = new THREE.Vector3(hitX, hitY, hitZ);
+                bestImpact = arrowPrevious.clone().addScaledVector(segment, contactT);
               }
             }
           }
@@ -2952,13 +2949,8 @@ export default function ImpalaHuntGame() {
               setMessage(`CARCASS COLLECTED · ${carriedAnimals.length}/3 · Return to camp to unload.`);
             }
             if (data.carried) {
-              const carryIndex = carriedAnimals.indexOf(animal);
-              if (carryIndex >= 0) {
-                const localOffset = new THREE.Vector3((carryIndex - 1) * .62, 1.08 + carryIndex * .18, .48).applyAxisAngle(new THREE.Vector3(0, 1, 0), hunter.rotation.y);
-                animal.position.set(hunter.position.x + localOffset.x, hunter.position.y + localOffset.y, hunter.position.z + localOffset.z);
-                animal.rotation.y = hunter.rotation.y;
-                animal.rotation.z = Math.PI / 2;
-              }
+              // Carried carcasses are attached once per rendered frame below,
+              // not on this 12 Hz wildlife decision tick.
             } else {
               const hitElapsed = now - (data.hitStart as number);
               const hitOrigin = data.hitOrigin as THREE.Vector3;
@@ -3165,8 +3157,10 @@ export default function ImpalaHuntGame() {
               away.normalize();
               // A slight herd-centre bias keeps the group moving together without stacking.
               const cohesion = new THREE.Vector3(herdCentre.x - animal.position.x, 0, herdCentre.z - animal.position.z);
-              if (cohesion.lengthSq() > .01) away.addScaledVector(cohesion.normalize(), .22);
-              if (separationX || separationZ) away.add(new THREE.Vector3(separationX, 0, separationZ).normalize().multiplyScalar(.16));
+              // Keep the herd loosely cohesive, but give personal space priority
+              // when several animals flee through the same narrow corridor.
+              if (cohesion.lengthSq() > .01) away.addScaledVector(cohesion.normalize(), .12);
+              if (separationX || separationZ) away.add(new THREE.Vector3(separationX, 0, separationZ).normalize().multiplyScalar(.34));
               away.normalize();
               data.fleeX = away.x;
               data.fleeZ = away.z;
@@ -3299,6 +3293,22 @@ export default function ImpalaHuntGame() {
         });
         rebuildActorCollisionGrid();
         wildlifeStepCostMs = performance.now() - wildlifeStepStartedAt;
+      }
+      // Keep carried carcasses in lockstep with the 60 Hz hunter/camera update.
+      // Wildlife AI intentionally runs at 12 Hz; attaching props there caused
+      // visible 83 ms position jumps while the player walked.
+      if (carriedAnimals.length) {
+        const carryCos = Math.cos(hunter.rotation.y), carrySin = Math.sin(hunter.rotation.y);
+        carriedAnimals.forEach((animal, index) => {
+          const localX = (index - 1) * .62, localZ = .48;
+          animal.position.set(
+            hunter.position.x + localX * carryCos + localZ * carrySin,
+            hunter.position.y + 1.08 + index * .18,
+            hunter.position.z - localX * carrySin + localZ * carryCos,
+          );
+          animal.rotation.y = hunter.rotation.y;
+          animal.rotation.z = Math.PI / 2;
+        });
       }
       uiTimer += dt;
       if (uiTimer > .8) {
