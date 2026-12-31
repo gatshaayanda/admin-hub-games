@@ -6153,386 +6153,206 @@ At each stage update this section with:
 Current state: **Stage 01 — In progress; three candidate definitions are curated in Wardrobe. Awaiting code/build/runtime verification and owner QA.** No later stage is accepted yet.
 
 
-## Khoi Khoi Impala Hunt — Refinement Roadmap & Product Contract
-
-The current playable foundation is the starting point. Improve it incrementally; do not replace it with an unrelated walking simulator or redesign the game from scratch. Preserve the responsive third-person action feel inherited from GGL Space while translating the controls and world into a grounded Botswana bushveld hunting experience. Keep changes scoped to this game unless a shared shell issue is demonstrated.
-
-### Priority 1 — Grounded hunter movement, walking and camera (CURRENT; owner QA required)
-
-This is the active checkpoint. Priority 2 must not begin until the product owner confirms that the camera and hunter movement feel right in the actual game.
-
-- Restore and tune the GGL Space-style directional chase relationship: camera remains behind the hunter's current travel/facing direction, follows smoothly, and looks ahead rather than behaving like a fixed side or static camera.
-- Make the hunter's view and movement agree: the character should be seen from a useful third-person rear gameplay angle, with the head/body facing the intended travel or aim direction.
-- Replace the rigid sliding-person presentation with convincing locomotion: idle, walk, jog, sprint, turn, decelerate and stop.
-- Animation cadence must be driven by actual horizontal travel speed, not merely by whether a movement key is pressed.
-- Include alternating leg swing, knee/foot articulation, opposite arm swing, subtle pelvis/body bob, forward lean under acceleration and a stronger sprint posture.
-- Prevent the hunter from visibly floating, skating or appearing to run on rollers. Keep feet aligned with the ground; movement and animation must remain coherent when changing direction, stopping, or releasing controls.
-- Check the character's proportions, skin/material consistency, head orientation and silhouette from the actual gameplay camera—not only from a code or close-up view.
-- Maintain responsive touch joystick and keyboard controls, stamina/sprint behaviour and phone performance. Keep on-screen controls visible, reachable and clear of the shared GAME LIBRARY/back control.
-- Keep this checkpoint focused on camera, locomotion and immediately necessary character/control presentation fixes. The owner has now given positive feedback on running, sprinting and the crisp chase camera; the next accepted scope is the bow, flight visuals, environment and wildlife.
-- **Mobile shell/UI:** the shared fixed “GAME LIBRARY” back button overlays the top-left of the game. Any external game with its own top HUD/header must reserve safe vertical space so its title, labels and controls are not obscured by that button or the device safe area. Do not move or break the shared back action.
-
-**Priority 1 acceptance gate:** the owner tests the real game and accepts the rear chase-camera behaviour, walking, turning, stopping, jogging/sprinting, character facing and phone controls. A source change or successful build alone does not close Priority 1. The directional camera restoration is committed, but this roadmap remains at Priority 1 until the remaining camera-and-walking result is accepted by the owner.
-
-### Priority 2 — Spear hunting, impact feedback and animal encounters
-
-**Current owner-approved weapon direction:** the active weapon is a thrown spear. Keep the existing spear presentation and throwing interaction. Bow-and-arrow is a possible future weapon-swap milestone only; do not implement or substitute a bow, arrow, quiver, draw mechanic or second aim joystick during the current work.
-
-- Preserve the current phone control contract: one movement joystick at bottom left and the existing action buttons at bottom right. Never add a second joystick or place action buttons in the middle of the gameplay view.
-- Keep spear throwing responsive and predictable. The current aim follows the hunter's facing/movement heading; independent weapon aiming and weapon swapping are future design work, not part of this checkpoint.
-- Keep projectile motion coherent and use swept collision along the complete previous-to-current projectile segment. Check every spatial cell crossed by the segment, and make blocker geometry correspond to visible terrain/props so clear gaps remain shootable.
-- On a valid hit, show clear non-graphic impact feedback, stop the spear, and transition the animal into its persistent collapse/downed state. A miss must remain a miss; a downed animal must not be hit repeatedly.
-- Give species appropriate hit regions and responses rather than applying one identical hit sphere to every animal. Keep the depiction non-graphic: no gore, wounds or graphic animal suffering.
-- Keep the herd recognisably alive: staggered grazing/alert/flee/recover responses rather than synchronised movement.
-- Retain Botswana-appropriate predator encounters. A lion should patrol, notice a nearby grounded hunter, approach and attack only at close range. The player must be able to escape vertically by flying; flight is a meaningful survival mechanic, not just a movement novelty.
-- Keep the crested porcupine as a defensive wildlife encounter, not a predator. Keep non-native assets such as the grizzly bear and golden hamster out of Botswana wild-herd populations; do not present a dromedary camel as native wild Botswana wildlife.
-- Make carcass collection deliberate and readable, preserve the three-animal carry limit, show the carried count clearly, and make returning to camp a reliable completion loop.
-
-**Priority 2 acceptance gate:** verify spear throws through visible gaps and around terrain on desktop and phone; confirm hits, misses, impact feedback, species-appropriate collapse, herd alarm/flee response, predator approach/attack, flight escape, pickup, three-carcass capacity and camp drop-off. Build success alone does not close this gate.
-
-### Priority 2B — Bushveld world dressing and environmental interaction
-
-- Use the supplied baobab, crater, duck pond, puddle, clover, tumbleweed and rock-arch GLBs as actual Three.js scene assets, not screenshots or decorative menu art.
-- Preserve their source proportions and correct the source Z-up orientation at the asset root where needed.
-- Keep environmental detail distributed across the playable area with clear routes and readable sightlines; avoid blocking the hunter or the camera.
-- Animate only assets that should move (for example, tumbleweed rolling in the wind); do not invent motion for static props.
-- Prefer local static assets and bounded model counts for phone performance. Large rigged models must be loaded sparingly and should not delay game startup.
-- Keep assets CC0 and record provenance. External assets must be cached before any offline-play claim is made.
-
-**Priority 2B acceptance gate:** inspect the environment in the actual third-person camera on desktop and a phone, checking scale, orientation, ground contact, visibility, load time and frame rate.
-
-### Priority 3 — Impala herd behaviour
-
-- Implement distinct grazing/resting, alert, alarm, flee and recover/regroup states for animals that have not entered Priority 2's downed state.
-- Use staggered reactions so the herd does not behave as identical synchronised objects.
-- Include head/ear attention, alarm response, directional escape and believable bounding locomotion.
-- Proximity, player movement and weapon impacts should produce appropriate reactions without overriding a confirmed hit/collapse state.
-
-### Priority 4 — Bushveld, terrain and environmental collision
-
-- Add subtle terrain variation and ground-height handling while retaining stable mobile performance.
-- Improve southern African bushveld vegetation variety, scale and silhouettes.
-- Add hunter/vegetation interaction, practical obstacle collision and environmental effects.
-- Use instancing or other efficient rendering for repeated vegetation; profile on representative Android hardware.
-
-### Priority 5 — Hunting experience and polish
-
-- Make Observe a real camera/gameplay mode, not an invisible message update.
-- Add tracking cues, animal/environment audio, footsteps, weapon sounds and impact feedback.
-- Refine HUD, reticle/aim feedback, stamina and action states.
-- Add progression/outcomes only after core movement, spear, animal and carcass systems are reliable.
-
-### Acceptance and checkpoint discipline
-
-- Work one priority at a time; push a coherent checkpoint to `main` and invite product-owner QA before starting the next priority.
-- Priority 2 is planned work, not permission to begin early. Priority 1 camera and walking behaviour must first be accepted by the owner in the actual game.
-- Do not claim device QA, gameplay QA or deployment verification from CI or a source commit alone.
-- For Priority 1, verify typecheck, tests and production build; inspect the mobile top safe-area layout and confirm the fixed library-back control remains usable.
-- For each Priority 2 stage, report code/build checks separately from owner gameplay QA. A collision test passing in code is not proof that the hit or collapse looks right in the real camera.
-- Protect Hall and unrelated games. Do not alter shared game routing or shell behaviour beyond a strictly necessary, reviewed layout correction.
-- The user-provided mobile screenshot remains the visual reference for the current game HUD and overlay problem.
-
-
-## Khoi Khoi Hunt — current owner-approved spear direction (2026-12-30)
-
-The product owner has confirmed that **the spear remains the active weapon**. The previous bow-and-arrow direction recorded on 2026-12-29 is superseded. A weapon swap may be explored in a separate future milestone; it is not part of the current scope. Do not change the active weapon to a bow or introduce bow-specific controls unless the owner explicitly requests that later.
-
-Keep the current single-stick mobile control arrangement: one movement joystick on the lower left and the existing action buttons on the lower right. Do not add a second joystick or centre-screen action buttons. The current spear throw follows the hunter's facing/movement heading. Independent aim controls, weapon swapping and additional weapon systems are future work.
-
-## Khoi Khoi Hunt — revised product direction and audit priorities (2026-12-30)
-
-The game should evolve from a playable third-person Botswana bushveld prototype into a cohesive hunting experience. Improve the systems that already exist and make them interact reliably; do not replace the game with an unrelated walking simulator, redesign working controls, or expand the feature list before the core hunt works.
-
-### Development order
-
-1. **Reliable complete hunt loop — first priority**
-   - Make spotting, approaching, throwing the spear, projectile/terrain collision, animal hit response, collapse, deliberate carcass pickup, carrying up to three animals, and returning to camp work as one dependable loop.
-   - Use swept projectile collision over the entire segment and query every crossed spatial cell. Match projectile blockers to visible terrain and props; a visually clear passage must remain a valid shot.
-   - Give each species appropriate hit geometry and impact response. Preserve clear miss behaviour and prevent repeated hits on downed animals.
-   - Display useful state feedback, including carried-animal count, available actions and successful camp drop-off.
-   - Fix demonstrated interaction defects before adding more systems. Test the actual gameplay flow, not just isolated functions.
-
-2. **Living wildlife and readable tracking**
-   - Strengthen species-specific and individual animal behaviour: grazing/resting, attention, alert, alarm, flee, regroup and recovery.
-   - Make herd reactions staggered and directional, not synchronised.
-   - Improve tracking beyond a nearest-herd readout: track direction/freshness and useful signs should help players interpret where animals have moved.
-   - Improve predator encounters and defensive wildlife behaviour without allowing them to override downed/carcass states.
-
-3. **Believable Botswana bushveld and terrain**
-   - Improve terrain height/slope handling, vegetation variety, water/pond interaction, rock formations, routes, sightlines and environmental collision.
-   - Ensure visible geometry, player collision and projectile collision agree. Check trees, rocks, hills, arches, water edges and narrow mountain passages.
-   - Keep water surfaces/ponds and other impassable areas consistent with their intended gameplay; do not create invisible movement barriers or unexpected steering changes.
-   - Preserve the recognisable Botswana setting and use wildlife/assets appropriately for that setting.
-
-4. **Hunting progression and purpose**
-   - Once the complete hunt loop is reliable, add meaningful equipment progression, field records, trophies, objectives and camp development.
-   - Keep these features understandable and connected to player actions. Do not add progression systems that merely create menus or grind without improving the hunt.
-
-5. **Immersion, observation and mobile optimisation**
-   - Make Observe a genuine camera/gameplay mode.
-   - Add environmental audio and feedback where useful: wind, wildlife calls, footsteps, spear throw/impact and ambient activity.
-   - Improve asset reliability with local fallbacks and graceful loading failures; do not let optional remote GLBs silently remove essential gameplay elements.
-   - Profile representative Android performance and verify the installed/offline experience before making offline or device-performance claims.
-
-### Weapon and control boundary
-
-- Spear remains the active weapon for this development phase.
-- Do not implement bow-and-arrow, weapon swapping, a right-hand aim joystick or independent weapon aiming in this phase.
-- Preserve one movement joystick and the existing bottom-right action controls. No second joystick; no action buttons in the centre of the screen.
-- A future weapon-swap milestone must be separately scoped and owner-approved, with its own control design and acceptance tests.
-
-### Change and verification discipline
-
-- Work one bounded issue at a time, starting with the highest-priority defect in the complete hunt loop.
-- Inspect the current main source and this contract before changing code. Make only the requested/scope-necessary changes; do not redesign unrelated systems.
-- Push a coherent checkpoint to main when requested/appropriate, then verify the exact commit and CI/build result.
-- Report source inspection, automated tests/build, deployment verification and real desktop/Android gameplay QA as separate evidence. Never claim a device test that was not performed.
-- For collision changes, test representative paths through narrow gaps and around rocks/hills, plus hits and misses. For gameplay changes, test the full player-facing sequence.
-- Do not begin broad progression or immersion work while a blocking core-hunt defect remains.
-- Preserve Hall, the shared game shell and unrelated games.
-
-Status: the spear and single-joystick control direction is confirmed by the owner. The current development focus is the complete hunting loop, followed by living wildlife, environment, progression, and immersion/optimisation. Each stage remains subject to actual owner gameplay QA; source changes and CI alone do not mark it accepted.
-
-
-## Khoi Khoi Hunt — next implementation roadmap (2026-12-30)
-
-The spear throw is the immediate implementation checkpoint. The following work is documented, not claimed as implemented. Preserve the current single movement joystick and bottom-right action controls.
-
-### Next 1 — Spear throw presentation (current change; owner QA pending)
-- Animate a visible wind-up, forward throw, release beat and follow-through on both the procedural hunter and loaded character rig.
-- Spawn the projectile at the hand on the release beat, hide the held spear while it is in flight, and restore it only after the throwing arm recovers. Keep the existing facing direction, velocity, swept collision, impact and miss behaviour.
-- Acceptance: owner checks the actual throw from the gameplay camera on phone and desktop; automated timing tests and CI are supporting evidence, not visual acceptance.
-
-### Next 2 — Maximo-compatible character animation pipeline
-- Inspect the actual hunter GLB skeleton, bone names, rest pose, scale, orientation and existing clips before selecting Mixamo clips.
-- Retarget compatible humanoid clips to the existing character skeleton; preserve the current character mesh, materials, proportions and identity. Do not replace the character merely to obtain animations.
-- Candidate clips: spear throw (priority), take-off, looping flight/hover and landing. Confirm licence/usage terms for each downloaded animation and retain source attribution.
-- Test clips in gameplay blending; reject clips that twist limbs, alter root position unexpectedly, slide feet or displace the held spear.
-
-### Next 3 — Flight movement presentation
-- Build take-off, ascent, looping hover/forward-flight, descent and landing on the existing rig.
-- Add a restrained pooled wind effect aligned opposite actual horizontal flight velocity. Keep it minimal while hovering and increase it only with air speed.
-- Verify flight remains a usable predator-escape mechanic without changing movement controls or grounded locomotion.
-
-### Next 4 — Procedural kudu and elephant visual/animation upgrade
-- Retain procedural fallbacks and current species paths unless a better lightweight rigged model is validated.
-- Kudu: improve torso/shoulder/hindquarter proportions, long neck/head silhouette, muzzle, ears and spiral horns; add articulated upper/lower leg joints, staggered walk/run gait and subtle head/neck response.
-- Elephant: improve mass, shoulder/back/head silhouette, feet and ear proportions; articulate legs; add a multi-segment flexible trunk with restrained sway/feeding motion and independent ear flaps. Ensure foot contact and weighty gait; never let a static model slide.
-- Keep geometry/material counts bounded for mobile and preserve Botswana species identity.
-
-### Wildlife behaviour checkpoint — implemented; owner gameplay QA pending
-- Each animal now has independently seeded awareness, temperament, preferred social spacing, hunger/thirst needs and state timing while retaining shared species movement rules.
-- Hunger rises gradually and grazing reduces it; thirst rises at an individual rate, prompts travel to the existing waterhole and is reduced by drinking.
-- Animals transition through grazing, resting, water approach, drinking, alert, alarm, flee and recovery. Alert reactions are staggered; lion proximity and player/noise detection influence awareness.
-- Fleeing responds to the nearer threat (lion or hunter), maintains loose herd cohesion and separation, and recovery regroups animals around their moving herd centre while retaining their individual home-slot offsets.
-- A per-frame spatial cell index limits social-spacing checks to nearby herd-mates rather than scanning the full population for every animal.
-- Downed/carried animals remain outside the living wildlife state machine.
-- Automated build/CI is supporting evidence only. Owner must still verify the behaviour visually in gameplay, including drinking, threat response, regrouping and mobile performance.
-
-### Bounded population checkpoint — implemented; owner gameplay QA pending
-- Increased the starting wildlife population from 43 to 64 individuals and widened herd footprints across the existing species habitats, so longer journeys encounter more animals without packing them tightly together.
-- Added per-species target populations, recovery thresholds and hard caps: impala 18/26, zebra 15/22, wildebeest 9/14, kudu 12/18, elephant 5/8, rhino 3/5 and giraffe 5/8 (target/cap).
-- Recovery is gradual: a species must fall below its recovery threshold, wait through a 48-second recovery interval, then add at most one animal per recovery interval at a habitat point outside the player's immediate area and away from camp, water and nearby animals.
-- Living, downed and carried individuals count toward the hard cap. Carcasses remain counted until their 180-second natural decay; carried carcasses are not removed while being carried.
-- Saves per-species living counts plus short-lived carcass population debt in local storage, so downed/carried animals continue counting against caps across a reload during their decay window. If storage is unavailable, the simulation continues with its starting populations.
-- New animals reuse the loaded species model/animation template when available, otherwise the existing procedural fallback.
-- Owner QA still needs to verify distant encounters, kill/recovery timing, caps, carcass handling and offline reload behaviour.
-
-### Next 7 — Lion predator-prey and feeding cycle
-- Give the lion prey selection for suitable nearby living species, considering distance, visibility, hunger and target cooldowns; exclude downed, carried or invalid targets.
-- Add stalk, approach, chase, attack, kill/down, feed and rest states. Prey should detect danger, alert nearby herd members and flee with staggered reactions.
-- Keep the existing close-range player encounter; add flight escape and a fair attack cooldown/telegraph.
-- Define predator damage/death rules and non-graphic feedback. A killed lion must enter a persistent downed/carcass state and stop hunting.
-- Integrate predation with population caps and recovery; prevent infinite predator/prey loops or local species wipe-out.
-
-### Next 8 — Performance and gameplay verification
-- Instrument active wildlife, animation mixers, draw calls, triangles, frame time, memory, projectile count, track marks and asset load failures.
-- Add distance-based animation/update LOD, bounded track-mark pooling and throttled AI; profile before/after on representative Android hardware.
-- Verify the complete hunt loop, predator/prey loop, population recovery, flight escape, terrain/water collision, offline loading and installed PWA behaviour on desktop and phone.
-- Report automated tests/build, deployment status and actual device gameplay QA separately. Never infer device performance from a successful build.
-
-**Roadmap status:** The spear presentation, individual wildlife behaviour and bounded population/repopulation code checkpoints are on `main`; owner gameplay acceptance remains pending. Mixamo/flight presentation, wildlife model upgrades, lion predator ecosystem and full performance/gameplay verification remain future work.
-
-
-## Khoi Khoi Hunt — Village hub, supplies and wildlife navigation (owner-approved 2026-12-30)
-
-This milestone is explicitly owner-authorized alongside the existing hunt-loop work. Keep the established game, Grab3D hunter, supplied animation assets, spear weapon, third-person chase camera, flight controls and single-stick mobile control contract. Do not replace the game or add a second joystick.
-
-- Preserve the original field camp, its hut, fire, supplies, landmarks and exact spawn at the camp. It remains the grounded recovery/respawn point. Never move the starting spawn to the village.
-- Build a distinct, explorable village elsewhere in the existing world, with multiple straw huts, a central communal clearing, paths, a well, communal fire, firewood/logs, crafting/service stalls and clearly recognisable service areas. Add village assets without removing or relocating existing camp assets or established environmental landmarks.
-- The hunter begins at the original field camp with 10 complimentary spears. The village spear rack is the separate resupply point, with a maximum carried stock of 10.
-- Carried animals are resources. The player must deliberately interact at the village drop-off station to unload them; the field camp remains a recovery point rather than silently accepting the village's resource role.
-- Provide a full-world, bird's-eye overview covering the complete playable bounds, with the player position, camp, village, resource areas and major landmarks labelled. Keep the optional nearby-herd tracking radar separate and collapsed by default; neither map should replace the 3D world or force navigation by map.
-- Wildlife must not remain pressed against walls, rocks or trees because its direct desired heading is blocked. Keep collision authoritative, use a short deterministic obstacle-avoidance probe/side route for animal movement, and preserve herd states, species movement speeds and animations. Do not teleport animals through obstacles or weaken projectile collision to fix movement.
-- Keep the original spear throw timing and supplied Throwing animation. Do not add a second aim control or change weapon type.
-- Keep settlement and interaction UI inside the existing right-hand action cluster when active; never place action buttons in the middle of the gameplay view or obscure the movement stick.
-
-**Owner gameplay QA remains required:** confirm the village reads as a settlement rather than a camp; walk between huts and stations; collect and consume the 10 spears; resupply at the rack; carry and deliberately deliver animals at the village; confirm camp recovery remains separate; open/close the tracking map; and observe wildlife flee/recover around trees, boulders, rock boundaries and the escarpment. CI/build success is not visual or device QA. Report any unverified behaviour as outstanding.
-
-
-## Khoi Khoi Hunt — altitude-aware wildlife awareness (owner-approved 2026-12-30)
-
-- Wildlife awareness must respect the hunter's actual flight height. A hunter more than 7.5 world units above ground is outside normal ground-animal visual detection; direct overhead position alone must not trigger alert/flee.
-- Ground movement and spear sounds are audible only while the hunter is near the ground (2.2 units or lower). Sprinting/throwing while high in the air must not be treated as ground-level noise.
-- At ordinary heights, visual awareness requires a clear line from the animal's eye height to the hunter's eye height. Existing tree, rock, hut and terrain collision volumes should occlude that line; do not make wildlife see through solid cover.
-- Preserve lion/predator threat rules independently from herbivore awareness and preserve herd alarm cascade once a real ground threat has been detected.
-- The existing wildlife population is 64 at a fresh start: impala 18, zebra 15, wildebeest 7, kudu 12, elephant 4, rhino 3 and giraffe 5. Species inhabit different regions; do not artificially put every species beside the village. Preserve per-species caps, gradual recovery, habitat spacing and mobile performance.
-- The user's "rock and stick" reference means the existing thrown spear. Keep spear as the active weapon; do not introduce a bow or a separate rock weapon in this checkpoint.
-
-**Acceptance:** test that a high-flying hunter directly overhead is not detected even when sprinting/throwing; a grounded visible hunter is detected; a grounded hunter hidden by a tree/rock is not visually detected; ground sprint/throw noise can be heard within its range; lion threat remains independent. Then observe these cases in actual gameplay on phone/desktop. Automated helper tests and CI are not visual acceptance.
-
-## Khoi Khoi Impala Hunt — Next Major Chore: Living Hunter Camp & Working Village
-
-**Priority: NEXT GAMEPLAY CHORE.** Upgrade the original hunter's camp and the separate village into a lived-in, useful hunter-gatherer settlement. This is a gameplay and world-building task, not a request to scatter more decorative props around the map.
-
-### Product direction
-
-The hunter should return to a place that feels occupied and active. People have daily work, dogs have a purpose, and the hunter's gathering and hunting activities supply the settlement. The camp/village should visibly communicate what the player needs to do next.
-
-The central loop is:
-
-```
-LEAVE CAMP
-   ↓
-gather useful stones / rocks
-   ↓
-collect straight sticks / branches
-   ↓
-hunt wildlife with the existing spear
-   ↓
-RETURN WITH RESOURCES / CATCH
-   ↓
-villagers process and prepare materials
-   ↓
-spears are crafted / repaired / restocked
-   ↓
-eat, recover, collect supplies
-   ↓
-GO HUNT AGAIN
-```
-
-Keep the existing spear as the only player weapon. Do not introduce bows, arrows, guns or unrelated weapon systems.
-
-### Existing world baseline to preserve
-
-- Keep the hunter's original field camp as the initial spawn at approximately (0, 0).
-- Keep the separate village at its existing world-map location (currently around x=-96, z=-58); do not silently move the village or replace the original camp with it.
-- Preserve the current Grab3D hunter, supplied FBX animation assets, third-person camera, flight/sprint controls, single mobile analog stick, wildlife populations and existing world landmarks.
-- Preserve existing spear throw, carry limit, delivery and resupply behaviour while extending the resource/crafting loop.
-- Existing source already requests the straw hut, campfire, firewood, stone/mining node, village well, crafting table, boulder set, wood-log bundle, tree branch and wooden fence assets. Do not add duplicate copies of these assets without first checking their current placements and whether they load.
-- Current village props are largely scenery. Do not describe huts, well, fire or table as working NPC services until their interactions actually exist.
-- Current Grab3D loader's default error callback is empty. Add useful development diagnostics/asset status for camp and village assets before relying on more external models; a failed model must not silently make the settlement look empty.
-
-### Camp and village visual upgrade
-
-Create two complementary spaces:
-
-**1. Hunter's field camp — practical personal base**
-- A convincing lived-in rest area around the original spawn: shelter, bedroll/sleeping place, fire/cooking area, water and food storage, gathered wood/stone, tools, hide/food drying, and a clear place to prepare for a hunt.
-- It should feel like a small working camp, not a modern market stall or a miniature fantasy town.
-- Use varied prop placement, grounded scale, natural paths and clustered activity. Avoid large empty patches, repeated identical hut arrangements, floating props or random clutter.
-- Preserve the existing camp's recognizable spawn and player orientation.
-
-**2. Village — inhabited service and production hub**
-- Keep the current huts, but arrange them around visible shared activity zones: communal fire/cooking, water, material sorting, spear making/repair, food preparation/drying and storage.
-- Add purposeful environmental details such as baskets, bundles, hides, containers, simple seating, tools, firewood, stone piles, footprints/path wear and shade structures where appropriate.
-- Give each station a readable purpose and a clear approach/interact area.
-- The settlement must feel active from a distance and remain legible on a phone screen. Do not rely on tiny props or text labels alone.
-
-### People and dogs
-
-Add a small, performance-conscious cast of villagers with distinct jobs and visible routines. Start with a few important NPCs rather than a large crowd:
-
-- **Spear maker / stone worker:** sorts suitable stones, prepares stone points and works at the crafting station.
-- **Shaft and binding worker:** sorts straight sticks/branches and prepares shafts and binding material.
-- **Hunter / processor:** receives the animal the player brings back and prepares usable food/materials.
-- **Cook / storekeeper:** tends the fire, prepares food and manages the settlement's provisions.
-
-NPCs should use real animation clips where available (idle, walk, work-like action). If an asset has no suitable work animation, use a restrained, believable loop or interaction pose; do not pretend a walk animation is a crafting animation. Give NPCs simple paths and schedules with collision avoidance so they do not walk through huts, fires, the player or each other.
-
-Add a small number of dogs as working companions/settlement animals:
-- idle/rest near camp, move around the settlement and react to nearby activity;
-- follow or accompany the hunter only if the player-facing companion behaviour is stable;
-- bark/alert to nearby threats or wildlife within a sensible range, without revealing distant animals or creating unfair detection;
-- avoid combat damage/attacks in the first pass; dogs are companions, warning and tracking support, not a new weapon;
-- keep their count low and their AI cheap for mobile performance.
-
-**Art-direction caution:** Grab3D's Cozy Villagers characters are lightweight and animated, but their current outfits (for example, farmer overalls and a modern-looking apron) do not automatically fit this game's setting. Treat them as technical candidates/prototypes, not culturally accurate Khoi Khoi people. Inspect their appearance in-game before adoption. Prefer an appropriate, respectful visual treatment that fits the existing hunter and Botswana landscape; do not invent cultural dress, symbols or rituals and label them authentic.
-
-### Resource and crafting gameplay
-
-Use a small, explicit local resource inventory. The first loop should be understandable without a large survival-game menu:
-
-- **Stone:** gathered from designated loose-rock/mining resource nodes.
-- **Straight sticks:** gathered from suitable branches/deadwood nodes.
-- **Animal materials / food:** earned through the existing hunt and delivered catch flow. Do not make every animal yield identical materials; use sensible species-specific or simple first-pass yields.
-- **Binding material:** may be gathered as plant fibre or supplied by the settlement in the first version; avoid adding a complicated extra grind before the core loop works.
-
-The spear maker should only craft/restock when the required materials are available. A first-pass recipe may consume a suitable stone + straight stick + binding material per spear. Make the recipe visible at the station and show the actual resource counts before confirming. If the player lacks something, the NPC should explain what is missing and where to find it.
-
-Required interactions:
-1. Gather stones and sticks in the world and see the counts update.
-2. Carry hunted catch back to the village and hand it to the processor.
-3. The processor converts catch into clearly displayed food/material stock.
-4. The spear maker consumes the required resources and produces spears.
-5. The player collects the finished spears from the rack; no free infinite resupply.
-6. Food can be prepared/collected at the cooking area and supports the existing nourishment/survival loop where that system exists.
-7. State persists locally and works without Firebase; handle refresh/reload without duplicating deliveries or crafting outputs.
-
-Do not add a second joystick, centre-screen interaction buttons, a complicated inventory screen, or intrusive sticky UI. Reuse the existing nearby-interaction pattern and single mobile control. Interactions must be reachable and readable on Android.
-
-### Grab3D candidate asset shortlist
-
-These are verified catalogue pages and model details as of 2026-12-30. The models are listed as free CC0 downloads on Grab3D; inspect the actual files and previews before adding them to the game.
-
-**People**
-- [Cozy Villager Blacksmith](https://grab3d.com/models/characters/cozy-villager-blacksmith/) — about 12,700 triangles; lightweight GLB about 247 KB; rigged option with idle, walk, run, wave and jump. Good technical candidate for testing a spear-maker NPC, but current clothing is stylized/modern and needs an art-direction check.
-- [Cozy Villager Farmer](https://grab3d.com/models/characters/cozy-villager-farmer/) — about 12,968 triangles; lightweight GLB about 251 KB; rigged option with idle, walk, run, wave and jump. Good technical candidate for a gatherer/storekeeper role, not an automatic final cultural fit.
-- [Cozy Villager Fisherman](https://grab3d.com/models/characters/cozy-villager-fisherman/) — lightweight rigged character with five clips; inspect outfit and visual fit before use.
-- [Grab3D Characters & People catalogue](https://grab3d.com/models/characters/) — use to inspect other candidates; prefer lightweight rigged models over high-detail 20–30 MB characters.
-
-**Dogs**
-- [Dachshund](https://grab3d.com/models/animals/dachshund/) — rigged option with walk, run, idle, eat and tail-wag clips; catalogue describes high-detail and light variants, but even the light version is high polygon-count. Do not ship the high-detail version to mobile. Test the light/rigged download and optimise/decimate if needed.
-- [Chocolate Labrador Retriever](https://grab3d.com/models/animals/labrador-retriever/) — rigged option with walk, run, idle, eat and tail-wag clips; high-detail and light variants are still substantial. Candidate only after mobile profiling/optimisation.
-- [Cute Dog](https://grab3d.com/models/animals/cute-dog/) — lightweight, about 10,456 triangles and 840 KB GLB, but static/unrigged. Suitable as a low-cost static camp dog or early prototype; it cannot provide genuine skeletal locomotion or tail animation without additional rigging.
-- Do not choose the Siberian Husky simply because it is rigged-looking in the catalogue: its listed model is static, high polygon-count and about 32 MB.
-
-**Camp, crafting and environmental props**
-- [Straw Hut](https://grab3d.com/models/buildings/straw-hut/) — existing baseline asset; about 26,868 triangles / 1.4 MB GLB, with a lighter 17,271-triangle option. Reuse and vary placement rather than duplicating it everywhere.
-- [Desert Camp Firepit](https://grab3d.com/models/props/desert-camp-firepit/) — about 18,028 triangles / 1.2 MB GLB; includes a sandstone fire ring, separate flames, tripod/teapot, cushions and cups. Candidate for a more convincing communal cooking/rest space; check that its visual style fits the game.
-- [Drying Rack](https://grab3d.com/models/props/drying-rack/) — about 19,160 triangles / 1.4 MB GLB; includes hanging herbs, hide and cloth. Strong candidate for a food/material processing area.
-- [Wood Log Bundle](https://grab3d.com/models/props/wood-log-bundle/) — about 16,656 triangles / 949 KB GLB; useful as a visible wood stockpile.
-- [Plant Fiber Bundle](https://grab3d.com/models/props/plant-fiber-bundle/) — about 12,440 triangles / 1 MB GLB; useful for binding/crafting stock.
-- [Boulder Rock Set](https://grab3d.com/models/nature/boulder-rock-set/) — about 10,112 triangles / 734 KB GLB; existing environment candidate for readable stone clusters and gathering nodes.
-
-Grab3D catalogue: https://grab3d.com/models/ . The catalogue advertises CC0 and GLB/FBX/BLEND/USDZ/OBJ formats. Prefer GLB for the current Three.js loader unless a specific rig/animation workflow requires FBX.
-
-### Implementation sequence — one controlled slice at a time
-
-1. **Asset and performance audit:** inspect the current camp/village placements and all existing model URLs; verify each model actually loads; inspect the shortlisted model previews/files, scale, origin, materials, skeleton and clips. Record file size and triangle budget. Add explicit load-failure diagnostics. Do not add all candidates at once.
-2. **Visual camp pass:** upgrade the original field camp first with a small, cohesive set of suitable props and a clear layout. Preserve the current spawn and existing gameplay.
-3. **Village visual pass:** make the village feel like a real settlement with distinct activity zones and visible stores/workstations. Remove no existing service or landmark without an explicit reason.
-4. **NPC proof:** add one spear-maker NPC with a real idle/work presentation and one working interaction. Prove the animation, navigation, proximity and mobile interaction before adding the other roles.
-5. **Dog proof:** add one dog, profile it on mobile, and implement a simple idle/roam/alert loop. Add follow/track behaviour only after the basic dog is stable.
-6. **Resource loop:** implement stone + stick gathering and visible local inventory; connect them to a real spear recipe and rack stock. Keep the existing spear-only combat.
-7. **Catch and provisions:** connect the existing carry/delivery loop to processing, food/material yields and the nourishment system without duplicate rewards.
-8. **Expand NPC roles and daily routines:** only after the first NPC/resource loop is playable and verified.
-
-Do not combine all eight steps into one risky rewrite. Each slice should be inspected, built, tested and checkpointed before proceeding.
-
-### Acceptance gate
-
-The upgrade is not complete merely because assets appear in source or a Vercel deployment succeeds. Verify in the running game:
-
-- The original field camp remains the spawn and is visibly more convincing.
-- The village is reachable at its existing map location and visibly contains its intended buildings, work zones, NPCs and dogs.
-- No missing external asset silently leaves a blank/empty settlement; failures are diagnosable.
-- NPCs visibly idle/move/work, respect collision and respond to the player at the correct station.
-- A player can gather stones and sticks, hunt with the existing spear, deliver catch, see stock change, craft/restock spears from actual resources and collect them.
-- No infinite/free spear restock, duplicate deliveries, broken save state or lost existing survival loop.
-- Dogs remain within their intended area/follow behaviour and do not create unfair wildlife detection.
-- Existing hunter movement, flight, spear throw, wildlife, camera and analog-stick controls remain intact.
-- Mobile performance is measured with the chosen asset set; high-detail dogs/NPCs are not accepted merely because desktop works.
-- Run typecheck/tests and production build; exercise the actual browser flow and Android touch flow. Report build, runtime and deployment evidence separately.
-
-**Do not claim a village is inhabited or a crafting system is functional until the corresponding NPCs and resource interactions are implemented and tested.**
+## Khoi Khoi Hunt — Authoritative Product, Gameplay & Engineering Contract (2026-12-31)
+
+This section replaces the older Khoi Khoi Hunt startup notes, superseded priority ladders, speculative roadmaps and historical implementation instructions below the previous Khoi Khoi section. It is the current handoff for every future chat working on this game. The general Admin Hub Games, Hall, PWA and unrelated-game instructions above remain in force.
+
+### Product identity and non-negotiable world
+
+Khoi Khoi Hunt is a phone-first, third-person Botswana bushveld hunting game. It must remain a playable game with a coherent world—not become a walking simulator, empty performance demo, or stripped-down test scene.
+
+Preserve and improve the existing game:
+- The hunter's original field camp remains the starting point and safe return/progression anchor.
+- The village remains a separate, explorable destination with its existing locations, buildings, supply points and environmental dressing.
+- Preserve the full playable landscape, coast, waterhole, crater, rock arch, paths, vegetation and landmarks.
+- Preserve the approved 64-animal starting population and the seven Botswana wildlife species. Current initial habitat plan: impala 18, zebra 15, wildebeest 7, kudu 12, elephant 4, rhino 3 and giraffe 5. Do not silently reduce the population to improve performance.
+- Preserve the active spear weapon, spear pickup/resupply, hunting, hit/miss/collapse, carcass carrying and camp return loop.
+- Preserve the current single movement joystick on the lower left and action controls on the lower right. No second joystick and no centre-screen action controls.
+- Preserve the grounded third-person hunter, chase camera, walking/running/sprinting and the existing flight mechanic.
+- Preserve tracking and the world map, including the player's position/facing indicator.
+- Protect local field records and saved wildlife state. Do not reset player progress or local storage as a debugging shortcut without explicit approval and a clear migration/recovery plan.
+
+The active weapon is the spear. Bow-and-arrow, weapon swapping and independent aim controls are not authorised by this contract unless the owner explicitly changes direction.
+
+### Current playable baseline — owner report, 2026-12-31
+
+The owner reports that the game is playable again after the performance recovery work and is proceeding with a full phone QA hunt. The following is a real device diagnostics sample from an Android phone at 384×750, touch/mobile profile, 8 CPU threads and 4 GB reported device RAM. It is a baseline observation, not proof that every gameplay scenario meets the targets.
+
+| Metric | Observed sample |
+|---|---:|
+| Average frame rate | 40 FPS |
+| Average frame time | 25.0 ms |
+| P95 frame time | 33.4 ms |
+| Worst frame time | 41.7 ms |
+| Game update CPU | 0.3 ms |
+| Wildlife simulation step | 30.8 ms |
+| CPU render submission | 3.7 ms |
+| Long tasks over 50 ms | 0 |
+| A* searches in report interval | 11; 179.9 ms total; 31.7 ms worst |
+| Draw calls | 118 |
+| Submitted triangles | 288,402 |
+| Geometries / textures / shader programs | 387 / 51 / 18 |
+| Scene objects / meshes / instanced meshes | 1,401 / 532 / 73 |
+| Skinned meshes / animal mixers | 71 / 45 |
+| Wildlife shown by diagnostics | 60 living; 60 retained records |
+| Wildlife AI cadence | 12 Hz |
+| Asset load state | 12 loaded; 20 failed |
+| JS heap | 26.3 MB of 1,459 MB reported limit |
+| WebGL / shadows | WebGL OK; shadows OFF |
+
+Interpretation rules:
+- 40 FPS is playable, but the objective is stable frame pacing, not merely a high average. Track P90/P95/P99 and worst frame time during actual movement and hunting.
+- A 33.4 ms P95 is close to the 33.3 ms budget for 30 FPS and above the 16.7 ms budget for 60 FPS.
+- The 30.8 ms wildlife-step sample is a priority for profiling, but one report interval is not enough to conclude it is always the bottleneck. Capture repeated measurements across different parts of the world and different AI states.
+- CPU render submission is not GPU frame time. Standard WebGL does not expose actual GPU execution time through the current diagnostic panel.
+- Draw calls, triangles, scene objects and memory counts must be interpreted together with frame pacing and device behaviour. Do not remove world content merely because a count looks large.
+- Zero long tasks in this sample is encouraging, but does not prove there are no recurring simulation or GPU bottlenecks.
+- Do not claim device performance is accepted from a build, CI result or this single sample.
+
+### Mobile performance and expansion quality gates
+
+The game is developed and tested phone-first. Every meaningful gameplay or asset expansion must preserve the playable experience and pass these gates.
+
+**Performance targets**
+- Supported-phone floor: sustain at least 30 FPS during representative gameplay.
+- Preferred target: stable 60 FPS where the device can support it.
+- Track average FPS and P90/P95/P99/worst frame time, not average FPS alone.
+- Track wildlife simulation time, A* count/time, long tasks, CPU update/render-submit time, draw calls, triangles, geometry/texture/program counts, active skinned meshes/mixers, asset loading and memory where exposed.
+- Profile the same device and repeatable route before/after a change. Do not compare unrelated devices or different gameplay scenes as if they were controlled tests.
+- Do not impose a blanket 30 FPS cap as a substitute for fixing a measured bottleneck.
+- Keep the full world and wildlife population. Prefer distance-based simulation tiers, staggered AI decisions, spatial queries, instancing, bounded asset loading and correct resource lifecycle over deleting content.
+
+**Required phone gameplay scenarios**
+1. Start a new field record and load an existing field record.
+2. Spawn at camp; inspect first-minute loading and controls.
+3. Run, turn and sprint through the village; inspect scale, collisions, landmarks and supplies.
+4. Travel through wildlife habitats and approach herds.
+5. Observe animals grazing, resting, drinking, noticing threats, alarming, fleeing and regrouping.
+6. Approach an impala, throw the spear, verify both miss and hit paths, collapse and collect the animal.
+7. Encounter the lion and verify predator behaviour and flight escape.
+8. Carry catch back to camp, unload and verify the resulting field-record/progression state.
+9. Explore the waterhole, crater, rock arch, coast and world boundaries.
+10. Continue for 10–15 minutes and check frame pacing, heat-related slowdown, memory/resource growth, population and cleanup.
+
+**Enjoyability and gameplay acceptance**
+- Orientation: the player can understand their facing direction and location.
+- Controls: joystick response is immediate; walk/run/sprint are distinct and predictable.
+- Exploration: camp, village, wildlife habitats and landmarks feel worth visiting.
+- Wildlife: animals look alive and react believably; they are not static decorations or a synchronized crowd.
+- Hunting: spotting, approach, throw, impact/miss, animal response, pickup and return form a satisfying complete loop.
+- Feedback: the player can understand what happened and what action is available.
+- Progression: resources and field records have clear purpose and consequences.
+- Navigation: routes are understandable; animals and the player can navigate around world geometry without repeatedly pressing into obstacles.
+- Recovery: death, respawn, save/load and return to camp are understandable and do not silently erase progress.
+
+### Wildlife population integrity — known regression to investigate
+
+The owner reported on 2026-12-31 that the animals appeared to be running toward a wall/boundary again and that there seemed to be fewer animals during this hunt. Treat both observations as open gameplay regressions. Do not mark the previous wall-avoidance work as permanently solved.
+
+The current source inspection establishes:
+- The initial habitat plan in `ImpalaHuntGame.tsx` sums to 64 animals: impala 18, zebra 15, wildebeest 7, kudu 12, elephant 4, rhino 3 and giraffe 5.
+- The game restores `khoi-hunt-wildlife-population` from localStorage. During initial spawn, each habitat group is capped by the remaining saved count for its species. A saved count below the initial plan can therefore produce fewer than 64 animals on load.
+- The current recovery logic checks population on an eight-second clock, waits at least 48 seconds before recovery, and only recovers a species when it is below that species' recovery threshold. A species between its recovery threshold and target can remain below target.
+- The current diagnostic line reports living and retained-record counts, but does not yet provide a per-species population breakdown or clearly identify whether the shortfall is caused by saved state, hunting, failed spawn, retirement or delayed recovery.
+- The source's current initial plan and population-rule targets are not identical for every species. Do not silently alter the approved 64-animal baseline or target/cap policy while investigating.
+
+Required next investigation:
+1. Read the current `herdPlans`, saved-population restoration, population persistence, recovery thresholds, spawn function and retirement/carcass lifecycle in the actual current `main` source.
+2. Add/read a per-species diagnostic breakdown: planned, restored-from-save, spawned, living, hunted/downed, carried, retired, pending recovery and cap. Make the total reconcile exactly.
+3. Reproduce with a fresh field record and an existing saved field record. Determine whether the perceived reduction is a legitimate saved/hunted state or a population restoration defect.
+4. Define an owner-approved rule for population restoration after a hunt. Do not wipe existing saves or silently respawn hunted animals. If a migration or correction is required, preserve the player's meaningful progress and document it.
+5. Verify the intended total and species counts in the actual running phone game, not just the source constants.
+
+### Wildlife wall/boundary navigation — known regression to investigate
+
+The owner has again observed animals running toward a wall/boundary. The source currently contains `wildlifeCanOccupy`, `moveActorWithWorldCollision` and a forward-fan detour helper, but the presence of collision code is not proof that animals navigate boundaries correctly.
+
+Required next investigation:
+- Identify the exact wall/boundary and the affected animal species/state from the owner's next useful observation; do not assume every boundary is the same collider.
+- Inspect world bounds, boundary-rock placement, collider generation, collider spatial indexing, animal collision radius/height, pathfinding destination selection, flee vectors, water-seeking routes, herd regrouping and the detour trigger.
+- Check whether animals repeatedly choose destinations outside the traversable world or whether the collision resolver blocks movement without updating the AI's desired heading/route.
+- Check both straight movement and detour behaviour at narrow passages, corners, the village, habitat edges, waterhole and map boundaries.
+- Distinguish a visible wall from an invisible collider and distinguish animals merely approaching a boundary from animals persistently pushing against it.
+- Fix the actual cause. Do not just increase detour distance, move the wall, weaken collision or let animals pass through obstacles without understanding the gameplay impact.
+- Add a reproducible test or instrumentation for blocked movement, detour attempts/successes, repeated blocked duration and destination validity. Keep diagnostics lightweight on mobile.
+- Verify on phone that animals turn away, choose a viable route or select a reachable destination and continue their intended behaviour.
+
+### Wildlife simulation and mobile scalability
+
+Keep the approved wildlife population and believable ecosystem while controlling computational cost:
+- Near the hunter: full visible animation, threat response, movement, collision and hunting interactions.
+- In the surrounding area: lower-frequency AI decisions, simplified route updates and staggered animation/simulation work.
+- Far away: lightweight background state updates; avoid unnecessary pathfinding, ray/visibility work and skeletal animation.
+- Distance tiers must preserve believable continuity when the player approaches or leaves an area. Animals must not visibly pop, freeze permanently or teleport without a deliberate gameplay rule.
+- Stagger herd reactions, path searches, water-seeking and other expensive decisions. Keep a bounded pathfinding budget and measure deferrals/retries.
+- Use spatial indexing for nearby herd separation, player collision and spear collision where it is correct.
+- Profile the actual wildlife step and active AnimationMixers; do not assume the current 12 Hz AI rate alone guarantees low CPU cost.
+- Downed, carried and retired animals must leave the living AI state machine correctly. Cleanup must remove obsolete scene objects, mixers, tracking marks and collection references without disposing shared GLB resources still used by living animals.
+
+### Asset reliability and visual completeness
+
+The 2026-12-31 device report showed 20 failed external assets:
+`baobab-tree.glb`, `straw-hut.glb`, `campfire.glb`, `crafting-table.glb`, `firewood-pile.glb`, `wood-log-bundle.glb`, `Dying.fbx`, `Hard-Landing.fbx`, `village-well.glb`, `dead-tree.glb`, `Running.fbx`, `boulder-rock-set.glb`, `mining-node-stone.glb`, `Stand-To-Freehang.fbx`, `Throwing.fbx`, `tree-branch.glb`, `wooden-fence.glb`, `beach-segment.glb`, `ocean-wave-tile.glb`, `sand-dune.glb`.
+
+This is a captured device/network observation, not proof that all 20 assets are permanently broken or that all are essential. Investigate each against the manifest and actual gameplay:
+- Record its URL, purpose, required/optional classification, file type, expected size, load/parse result, fallback and visible in-game consequence.
+- Distinguish temporary `Failed to fetch`/network errors from 404, CORS, invalid content, parse errors and unsupported animation/rig errors.
+- Retry transient failures with bounded backoff; do not create endless retry loops or block game startup.
+- Critical hunter animation/interaction assets must have a verified working fallback or be treated as a release-blocking defect. Specifically inspect Running, Throwing, Dying and Hard-Landing clips in the actual gameplay.
+- Village, camp, coast and environmental assets must not fail silently and leave the world looking empty. If a fallback is used, ensure it is intentional, visible and documented.
+- Preserve local/offline caching behaviour and asset provenance. Do not claim offline readiness merely because an asset URL is present in source.
+- Continue using the mobile diagnostics panel and COPY REPORT; phone QA must not depend on desktop DevTools/F12.
+
+### World, camp, village and interaction direction
+
+Keep the original field camp as the spawn and safe return point. Keep the village as a separate destination with its own visual identity and intended supplies/work areas. Preserve the existing huts, well, crafting area, supply points, campfire, paths, landscape and other placed assets while verifying what actually loads.
+
+Do not describe a prop as a working service, NPC role or crafting station until its interaction exists and has been tested. Do not add speculative crowds, NPC routines, dogs, resource economies or new survival menus as part of an unrelated fix. New camp/village systems must be separately scoped, phone-tested and performance-profiled.
+
+Cultural and environmental art direction must be respectful and grounded. Do not label generic stylized/modern character clothing as authentic Khoi Khoi clothing or invent cultural symbols/rituals. Inspect real assets in the gameplay camera before adopting them.
+
+### Mobile diagnostics contract
+
+The in-game `PERF` diagnostics panel and `COPY REPORT` action are the primary field-debugging tools for phone QA. Future diagnostics work must remain usable on a phone and avoid introducing per-frame synchronous GPU queries or other expensive instrumentation.
+
+Retain and, where useful, improve visibility into:
+- device profile, viewport, DPR and canvas dimensions;
+- average FPS, frame time, P90/P95/P99 and worst frame;
+- game update, wildlife simulation and CPU render-submit time;
+- long tasks and A* count/total/worst;
+- draw calls, triangles, lines and renderer geometry/texture/program counts;
+- scene object/mesh/instanced/skinned counts and active mixers;
+- per-species wildlife population and blocked/detour movement diagnostics;
+- asset queue/loading/loaded/failed state and failed asset names;
+- JS heap where exposed and WebGL context state.
+
+Do not describe CPU render-submit time as GPU frame time. Do not sample `gl.getError()` continuously; expensive diagnostic probes should run only when the panel/report is requested.
+
+### Mandatory future-chat workflow for Khoi Khoi Hunt
+
+Every future chat working on Khoi Khoi Hunt must:
+1. Read this authoritative section of `AGENTS.md` first, then inspect the latest `main` branch and actual relevant source. Historical notes above this section are not a reason to resurrect old designs.
+2. Establish the exact user-requested scope. Preserve all unrelated game behaviour and assets.
+3. For the current known open issues, prioritise evidence-led investigation of (a) animal wall/boundary navigation and (b) the apparent wildlife population shortfall. Do not assume either is fixed.
+4. Inspect actual code, saved-state logic, assets, URLs and current deployed behaviour as needed. Do not invent causes or claim a fallback is visible without checking.
+5. Make one coherent, bounded change at a time. Do not combine unrelated gameplay additions with performance fixes.
+6. Review the actual diff. Run the relevant tests/typecheck and production build. Fix failures caused by the change.
+7. Push to `main` when requested and report the exact commit SHA and CI result.
+8. Treat GitHub CI/build, deployment verification and actual Android gameplay QA as separate evidence. Never claim phone QA, smooth performance, successful asset loading or a complete hunt unless actually observed.
+9. Do not use desktop DevTools/F12 as the required player-facing diagnostic workflow. Use the in-game phone diagnostics panel.
+10. Never reset the owner's local save or wildlife population to make a test pass without explicit permission.
+
+### Definition of done for any expansion
+
+A feature or asset expansion is not complete because it compiles or appears in source. It must:
+- preserve the camp, village, map, world routes, spear controls and existing hunt loop;
+- preserve the approved wildlife population and show any population change explicitly;
+- load or deliberately fall back for every required asset;
+- keep animals and the player navigating traversable space without persistent wall-pushing;
+- meet the supported-phone performance floor during representative gameplay;
+- pass the gameplay acceptance scenarios relevant to the change;
+- pass tests and production build;
+- be pushed to the requested branch and verified at the exact commit;
+- report source/build/deployment/device QA evidence separately.
+
+**Operating principle:** protect the playable world first. Expand its depth, behaviour, visual quality and enjoyment without quietly sacrificing responsiveness, wildlife, navigation or existing gameplay.
