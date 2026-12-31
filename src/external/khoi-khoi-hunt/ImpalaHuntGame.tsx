@@ -1412,7 +1412,7 @@ export default function ImpalaHuntGame() {
       // The marked stone-gathering site must remain visible when the optional
       // remote model is unavailable or the player is offline.
       const stoneMaterial = new THREE.MeshStandardMaterial({ color: "#777365", roughness: 1 });
-      const stones = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), stoneMaterial, 3);
+      const stones = new (THREE as any).InstancedMesh(new (THREE as any).IcosahedronGeometry(1, 1), stoneMaterial, 3);
       const transform = new THREE.Object3D();
       [[-52, -82, 1.05, .62, .82], [-50.9, -82.7, .62, .42, .55], [-53.1, -81.3, .56, .48, .48]].forEach(([x, z, sx, sy, sz], index) => {
         transform.position.set(x, sy, z); transform.rotation.set(index * .18, index * .7, index * .12); transform.scale.set(sx, sy, sz); transform.updateMatrix();
@@ -1727,7 +1727,7 @@ export default function ImpalaHuntGame() {
         health: LION_MAX_HEALTH, dead: false, deadAt: 0, deadUntil: 0,
         loaded: false, visual: null as THREE.Group | null, mixer: null as any,
         actions: {} as Record<string, any>, activeAction: "", mode: "patrol" as "patrol" | "stalk" | "chase" | "attack" | "watch", cooldown: 2.5, walkPhase: 0,
-        carcassUpdatedAt: 0,
+        carcassUpdatedAt: 0, lastFarUpdate: 0,
       };
     });
     let lionHealth = LION_MAX_HEALTH;
