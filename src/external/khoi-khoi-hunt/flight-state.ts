@@ -26,7 +26,7 @@ export function getFlightLean(speed: number, state: FlightState): number {
   // A stronger nose-down pitch makes horizontal travel read as powered flight,
   // while descent eases the posture so the hunter can prepare to land.
   const descentEase = state === "descending" ? 0.12 : 0;
-  return clamp(-0.58 - clamp(speed, 0, 14) * 0.018 + descentEase, -0.84, -0.5);
+  return clamp(-0.58 - clamp(speed, 0, 14) * 0.019 + descentEase, -0.84, -0.5);
 }
 
 /** A restrained bank into the steering turn while airborne. */
