@@ -15,9 +15,9 @@ export type VillageTask = {
 export type VillageEcoState = {
   livingPrey: number;
   foodStock: number;
-  /** Set by the predator simulation when lion numbers/feeding exceed prey recovery. */
+  /** True when all three territories are active while the sampled prey population is declining. */
   predatorPressure: boolean;
-  /** Until population trends are connected, the live game must report this as unknown. */
+  /** Derived from the live prey count and its recent direction of change. */
   preyCondition: VillagePreyCondition;
   sticksStock?: number;
   rocksStock?: number;
@@ -32,11 +32,11 @@ export function generateVillageTasks(state: VillageEcoState): VillageTask[] {
     return [{
       id: "protect",
       title: "Bring lion numbers down",
-      reason: "Too many lions are taking wildlife faster than the herds can recover.",
+      reason: "All three lion territories are active while the herds are shrinking. Reduce predator pressure before hunting for food.",
       priority: "URGENT",
-      location: "Track the lion in the bushveld and keep the village route safe.",
+      location: "Track a lion in the bushveld near one of the marked dens.",
       completion: "Take down one lion. The village will check the balance again.",
-      reward: "Less pressure on the herds gives wildlife room to recover.",
+      reward: "Fewer active predators give the herds more room to recover.",
     }];
   }
 
