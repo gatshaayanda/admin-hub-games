@@ -74,8 +74,8 @@ describe("getVillageTaskActionLabel", () => {
     expect(getVillageTaskActionLabel(generateVillageTasks({ ...healthy, predatorPressure: true })[0])).toBe("REDUCE LION NUMBERS");
     expect(getVillageTaskActionLabel(generateVillageTasks({ ...healthy, preyCondition: "recovering" })[0])).toBe("LET WILDLIFE RECOVER");
     expect(getVillageTaskActionLabel(generateVillageTasks({ ...healthy, foodStock: 0 })[0])).toBe("HUNT · RETURN CARCASS");
-    expect(getVillageTaskActionLabel(generateVillageTasks({ ...healthy, sticksStock: 0 })[0])).toBe("COLLECT STICKS");
-    expect(getVillageTaskActionLabel(generateVillageTasks({ ...healthy, rocksStock: 0 })[0])).toBe("COLLECT STONE");
+    expect(getVillageTaskActionLabel(generateVillageTasks({ ...healthy, sticksStock: 0, spearCount: 2 })[0])).toBe("COLLECT STICKS");
+    expect(getVillageTaskActionLabel(generateVillageTasks({ ...healthy, rocksStock: 0, spearCount: 2 })[0])).toBe("COLLECT STONE");
     expect(getVillageTaskActionLabel(generateVillageTasks(healthy)[0])).toBe("HUNT · RETURN CARCASS");
   });
   it("has a plain fallback before the first ecology reading", () => {
