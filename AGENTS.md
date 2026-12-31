@@ -6571,3 +6571,24 @@ Latest owner-supplied offline diagnostics (touch/mobile profile, 384×750, 8 CPU
 ### Verification boundary
 - Added focused tests for high predator pressure, balanced hunting, one-clean-hunt guidance, no-hunt recovery states, and absence of fake gathering tasks.
 - GitHub Actions build/test and actual Android QA must be checked against this exact main commit. This checkpoint does not claim that lion feeding, multiple-lion population, herd trends or gathering pickups are implemented.
+
+## Khoi Khoi Hunt — Lion Combat Lifecycle & Bounded Carcass Decay — December 31, 2026
+
+### First implementation slice
+
+- Keep the existing single locally bundled lion and procedural fallback; do not multiply predators in this slice.
+- Preserve the three-hit spear combat contract and swept projectile collision against the first solid blocker.
+- Persist a versioned local downed record with both `deadAt` and `deadUntil`. Existing saves containing only `deadUntil` remain readable by deriving the earlier timestamp.
+- The lion carcass has a bounded three-minute lifecycle. Its existing mesh/materials receive a low-cost visual decay treatment: cloned materials are darkened progressively and the existing visual is scaled/sunk slightly. No new model, geometry, particle system, texture, light, or animation mixer is created for decay.
+- At expiry, restore and dispose the temporary cloned materials, reset the existing lion visual, and resume the existing lion after the delayed local respawn. The lion remains one scene object; no corpse objects accumulate.
+- A downed lion stops its mixer and cannot chase, attack, or frighten prey. Existing prey carcass cleanup remains bounded at three minutes and removes expired carcass records from active collections.
+- Diagnostics now distinguish predator health from carcass decay progress and report the number of prey carcasses currently aging.
+- Added pure lifecycle timing helpers and tests for three-hit health, bounded decay progression, and backwards-compatible legacy timestamps.
+- No wildlife starting population, species target/cap, saved prey count, carcass debt, recovery policy, village monitor decision rule, spear loop, map, or player progression changes.
+- Service worker cache bumped to v74.
+
+### QA boundaries
+
+- CI/build and unit tests are source verification only. The owner must still test spear hits, blocker behaviour, visible carcass decay, reload persistence, respawn, and device performance on the installed Android PWA.
+- Capture PERF reports while the lion is alive, immediately after defeat, and near carcass expiry. Compare frame pacing, draw calls, geometries, textures, scene objects, JS heap and long tasks with the owner-supplied 44.6 FPS / 33.3 ms p95 baseline.
+- This slice is the combat/lifecycle foundation only. Real lion hunting/feeding, predator population pressure and prey trend integration remain subsequent ecology work; no village pressure signal is fabricated here.
