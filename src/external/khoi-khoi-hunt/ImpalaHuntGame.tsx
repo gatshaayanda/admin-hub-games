@@ -3496,10 +3496,14 @@ export default function ImpalaHuntGame() {
           const members = herd.filter((a) => a.userData.species === species && !a.userData.populationRetired);
           const living = members.filter((a) => !a.userData.hunted).length;
           const cappedPopulation = members.length + (savedWildlifeCarcassDebt[species] || 0);
+          const livingLionCount = (lionDead ? 0 : 1) + extraLions.filter((predator) => !predator.dead).length;
           const belowProsperityTarget = totalLivingPrey < 55;
-          if ((!belowProsperityTarget && living >= rule.recoveryThreshold) || cappedPopulation >= rule.cap) { populationRecoveryClock[species] = 0; return; }
+          const belowHuntable = totalLivingPrey < 40;
+          const predatorReprieve = livingLionCount < 3;
+          const recoveryAllowed = !belowHuntable || predatorReprieve;
+          if ((!belowProsperityTarget || !recoveryAllowed) && living >= rule.recoveryThreshold || cappedPopulation >= rule.cap) { populationRecoveryClock[species] = 0; return; }
           populationRecoveryClock[species] += elapsed;
-          if (populationRecoveryClock[species] < 30 || living >= rule.target) return;
+          if (populationRecoveryClock[species] < 30 || living >= rule.target || !belowProsperityTarget || !recoveryAllowed) return;
           const habitats = herdPlans.filter((p) => p.species === species);
           for (let attempt = 0; attempt < 12; attempt++) {
             const habitat = habitats[Math.floor(random() * habitats.length)];
@@ -4083,6 +4087,7 @@ export default function ImpalaHuntGame() {
           preyCondition,
           sticksStock,
           rocksStock,
+          spearCount: spearCountRef.current,
         });
         const nextEcoTask = nextEcoTasks[0];
         const nextEcoTaskSignature = nextEcoTask ? `${nextEcoTask.id}:${nextEcoTask.priority}:${nextEcoTask.reason}` : "";

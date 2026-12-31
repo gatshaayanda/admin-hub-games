@@ -21,11 +21,12 @@ export type VillageEcoState = {
   preyCondition: VillagePreyCondition;
   sticksStock?: number;
   rocksStock?: number;
+  spearCount?: number;
 };
 
 /**
- * Small, explainable village rules. Predator pressure always takes priority;
- * hunting is paused when the herd is under pressure or recovering.
+ * The ecology board prioritises ecosystem balance. Supply gathering is a fallback
+ * only when the hunter is running low on spears; it is never the main progression loop.
  */
 export function generateVillageTasks(state: VillageEcoState): VillageTask[] {
   if (state.predatorPressure) {
@@ -56,21 +57,7 @@ export function generateVillageTasks(state: VillageEcoState): VillageTask[] {
     }];
   }
 
-  if (state.foodStock < 2) {
-    return [{
-      id: "hunt",
-      title: "Bring one animal back for food",
-      reason: state.foodStock === 0
-        ? "The village food store is empty and wildlife is available."
-        : "The village food store is low and wildlife is available.",
-      priority: state.foodStock === 0 ? "HIGH" : "NORMAL",
-      location: "Track a nearby herd in the bushveld.",
-      completion: "Make one clean hunt and deliver the carcass to the village.",
-      reward: "The village gets food. Leave the rest of the herd alive.",
-    }];
-  }
-
-  if ((state.sticksStock ?? 0) < 2) {
+  if ((state.spearCount ?? 10) <= 3 && (state.sticksStock ?? 0) < 2) {
     return [{
       id: "gather-sticks",
       title: "Collect sticks for spears",
@@ -82,26 +69,38 @@ export function generateVillageTasks(state: VillageEcoState): VillageTask[] {
     }];
   }
 
-  if ((state.rocksStock ?? 0) < 2) {
+  if ((state.spearCount ?? 10) <= 3 && (state.rocksStock ?? 0) < 2) {
     return [{
       id: "gather-rocks",
-      title: "Collect stone for spearheads",
-      reason: "The village needs stone to make more spearheads.",
+      title: "Restock spear stone",
+      reason: "Your spear reserve is low; collect stone only if you want to craft a reserve.",
       priority: "NORMAL",
       location: "Visit the marked stone-gathering site in the bushveld.",
       completion: "Collect stones and deliver them to the village store.",
-      reward: "Stone and sticks can be crafted into new spears.",
+      reward: "Stone and sticks can be crafted into more spears.",
+    }];
+  }
+
+  if (state.livingPrey >= 40) {
+    return [{
+      id: "hunt",
+      title: "Hunt selectively · return a carcass",
+      reason: "The herds are huntable. A clean hunt replenishes spears and builds your field record.",
+      priority: "NORMAL",
+      location: "Track a nearby herd in the bushveld.",
+      completion: "Recover one prey carcass and deliver it to the village.",
+      reward: "Earn 2 spears on delivery; keep the prey population above the huntable threshold.",
     }];
   }
 
   return [{
     id: "observe",
-    title: "Explore and watch the herds",
-    reason: "Village food is healthy. No hunting job is needed right now.",
+    title: "Watch the recovering herds",
+    reason: "The ecosystem is rebuilding. Keep pressure off the remaining prey.",
     priority: "NORMAL",
-    location: "Explore the bushveld and keep an eye on the wildlife.",
-    completion: "Return when food is low or the village reports a wildlife problem.",
-    reward: "Healthy herds and supplies keep the world going.",
+    location: "Explore away from the herds and watch the wildlife balance.",
+    completion: "Let prey recover above the huntable threshold.",
+    reward: "A healthy population supports future hunting and lion territories.",
   }];
 }
 
@@ -112,7 +111,7 @@ export function getVillageTaskActionLabel(task: VillageTask | undefined): string
   switch (task.id) {
     case "protect": return "REDUCE LION NUMBERS";
     case "recover": return "LET WILDLIFE RECOVER";
-    case "hunt": return "HUNT 1 FOR FOOD";
+    case "hunt": return "HUNT · RETURN CARCASS";
     case "gather-sticks": return "COLLECT STICKS";
     case "gather-rocks": return "COLLECT STONE";
     case "observe": return "EXPLORE · NO HUNT NEEDED";
