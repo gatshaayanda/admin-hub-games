@@ -1953,6 +1953,7 @@ export default function ImpalaHuntGame() {
     let hunterActions: Record<string, any> = {};
     const archerBones: Array<{ bone: any; rest: any; side: "left" | "right"; forearm: boolean }> = [];
     let activeHunterAction = "";
+    let flightLegsPlaying = false;
     const loadStatus = { hunter: "loading", impala: "loading" };
     // The hunter is loaded from the owner's public Dropbox GLB link. Keep the
     // procedural model as an offline/network fallback; the asset itself is CC0.
@@ -2005,12 +2006,21 @@ export default function ImpalaHuntGame() {
         const walk = gltf.animations.find((clip: any) => /walk/i.test(clip.name));
         const run = gltf.animations.find((clip: any) => /run/i.test(clip.name));
         const fly = gltf.animations.find((clip: any) => /fly|flight|hover|airborne|glide/i.test(clip.name));
+        const isFlightLegTrack = (track: any) => /(left|right).*(up.?leg|thigh|leg|foot|toe)|((up.?leg|thigh|leg|foot|toe).*(left|right))/i.test(track.name);
         const takeoff = gltf.animations.find((clip: any) => /take.?off|jump.?start|launch|jump/i.test(clip.name));
         const land = gltf.animations.find((clip: any) => /land(ing)?|touch.?down|fall.?to.?ground/i.test(clip.name));
         if (idle) hunterActions.idle = hunterMixer.clipAction(idle);
         if (walk) hunterActions.walk = hunterMixer.clipAction(walk);
         if (run) hunterActions.run = hunterMixer.clipAction(run);
-        if (fly) hunterActions.fly = hunterMixer.clipAction(fly);
+        if (fly) {
+          // Keep the authored freehang upper-body pose, but leave the legs
+          // available for the retargeted running cycle during forward flight.
+          const upperBodyTracks = fly.tracks.filter((track: any) => !isFlightLegTrack(track));
+          const flightBodyClip = upperBodyTracks.length
+            ? new (THREE as any).AnimationClip("hunter-flight-upper-body", fly.duration, upperBodyTracks)
+            : fly;
+          hunterActions.fly = hunterMixer.clipAction(flightBodyClip);
+        }
         if (takeoff) hunterActions.takeoff = hunterMixer.clipAction(takeoff);
         if (land) hunterActions.land = hunterMixer.clipAction(land);
         // Flight transitions are authored one-shots; airborne flight loops continuously.
@@ -2073,8 +2083,24 @@ export default function ImpalaHuntGame() {
                 const tracks = retargeted.tracks.filter((track: any) =>
                   !(track.name.toLowerCase().includes("hips") && track.name.toLowerCase().endsWith(".position")),
                 );
+                const isFlightLegTrack = (track: any) => /(left|right).*(up.?leg|thigh|leg|foot|toe)|((up.?leg|thigh|leg|foot|toe).*(left|right))/i.test(track.name);
                 const clip = new (THREE as any).AnimationClip(`mixamo-${actionName}`, retargeted.duration, tracks);
-                const action = hunterMixer.clipAction(clip);
+                let actionClip = clip;
+                if (actionName === "fly") {
+                  const upperBodyTracks = tracks.filter((track: any) => !isFlightLegTrack(track));
+                  if (upperBodyTracks.length) actionClip = new (THREE as any).AnimationClip("mixamo-flight-upper-body", retargeted.duration, upperBodyTracks);
+                }
+                const action = hunterMixer.clipAction(actionClip);
+                if (actionName === "run") {
+                  const legTracks = tracks.filter(isFlightLegTrack);
+                  if (legTracks.length) {
+                    const legClip = new (THREE as any).AnimationClip("mixamo-flight-running-legs", retargeted.duration, legTracks);
+                    const legAction = hunterMixer.clipAction(legClip);
+                    legAction.setLoop((THREE as any).LoopRepeat, Infinity);
+                    legAction.setEffectiveWeight(.82);
+                    hunterActions.flightLegs = legAction;
+                  }
+                }
                 action.setLoop(repeats ? (THREE as any).LoopRepeat : (THREE as any).LoopOnce, repeats ? Infinity : 1);
                 action.clampWhenFinished = !repeats;
                 const previous = hunterActions[actionName];
@@ -2686,7 +2712,7 @@ export default function ImpalaHuntGame() {
         ? getFlightLean(actualSpeed, flightState)
         : flightState === "takeoff" || flightState === "ascending" ? -0.18
           : flightState === "landing" ? 0.12 : 0;
-      hunter.rotation.x = damp(hunter.rotation.x, flightLean, airborne ? 5.5 : 8, dt);
+      hunter.rotation.x = damp(hunter.rotation.x, flightLean, airborne ? 7.2 : 8, dt);
       // Character, aim and chase camera all share the joystick heading.
       // Collision response may reduce speed, but must never rotate the view.
       const facingDelta = Math.atan2(Math.sin(moveYaw - hunter.rotation.y), Math.cos(moveYaw - hunter.rotation.y));
@@ -2734,7 +2760,7 @@ export default function ImpalaHuntGame() {
         const desiredAction = now < hunterDeathUntil && hunterActions.death ? "death"
           : throwElapsed >= 0 && hunterActions.throw ? "throw"
           : flightMotion.state === "takeoff" ? (hunterActions.takeoff ? "takeoff" : hunterActions.fly ? "fly" : "idle")
-          : airborne ? (hunterActions.fly ? "fly" : hunterActions.idle ? "idle" : "run")
+          : airborne ? (hunterActions.fly ? "fly" : hunterActions.run ? "run" : hunterActions.idle ? "idle" : "run")
           : flightMotion.state === "landing" ? (hunterActions.land ? "land" : "idle")
           : sprinting && hunterActions.run ? "run" : moving && hunterActions.walk ? "walk" : hunterActions.idle ? "idle" : hunterActions.walk ? "walk" : "run";
         if (desiredAction !== activeHunterAction && hunterActions[desiredAction]) {
@@ -2749,6 +2775,19 @@ export default function ImpalaHuntGame() {
         if (activeHunterAction === "run") hunterActions.run?.setEffectiveTimeScale(clamp(actualSpeed / 6.8, .68, 1.28));
         if (activeHunterAction === "walk") hunterActions.walk?.setEffectiveTimeScale(clamp(actualSpeed / 4.6, .55, 1.3));
         if (activeHunterAction === "fly") hunterActions.fly?.setEffectiveTimeScale(1 + Math.sin(now * 0.002) * 0.05);
+        const flightLegsActive = airborne && activeHunterAction === "fly" && Boolean(hunterActions.flightLegs);
+        if (flightLegsActive && !flightLegsPlaying) {
+          hunterActions.flightLegs.reset().fadeIn(.24).play();
+          flightLegsPlaying = true;
+        } else if (!flightLegsActive && flightLegsPlaying) {
+          hunterActions.flightLegs?.fadeOut(.2);
+          flightLegsPlaying = false;
+        }
+        if (flightLegsActive) {
+          // A slower, slightly weighted running cycle gives the airborne body
+          // life without pumping the arms or replacing the freehang pose.
+          hunterActions.flightLegs?.setEffectiveTimeScale(clamp(actualSpeed / 7.2, .42, .88));
+        }
       }
       hunterMixer?.update(dt);
       const canHoldOrAimSpear = spearCountRef.current > 0;
