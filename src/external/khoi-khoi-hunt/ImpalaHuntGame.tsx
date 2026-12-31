@@ -1604,8 +1604,7 @@ export default function ImpalaHuntGame() {
     let playerHealth = 100;
     let lionMode: "patrol" | "stalk" | "chase" | "attack" | "watch" = "patrol";
     let lionLoaded = false, lionRequested = false;
-    const mountLion = (gltf: any) => {
-      const visual = gltf.scene as THREE.Group;
+    const mountLion = (visual: THREE.Group, animations: any[]) => {
       visual.rotation.y = Math.PI; // Animundo's GLB faces +Z; the game world faces -Z.
       const bounds = new (THREE as any).Box3().setFromObject(visual);
       const dimensions = bounds.getSize(new THREE.Vector3());
@@ -1620,9 +1619,9 @@ export default function ImpalaHuntGame() {
       lionVisualBaseY = visual.position.y;
       lion.add(visual);
       lionLoaded = true;
-      if (gltf.animations?.length) {
+      if (animations.length) {
         lionMixer = new (THREE as any).AnimationMixer(visual);
-        const find = (pattern: RegExp) => gltf.animations.find((clip: any) => pattern.test(clip.name));
+        const find = (pattern: RegExp) => animations.find((clip: any) => pattern.test(clip.name));
         const idle = find(/idle|rest/i);
         const walk = find(/walk|stalk/i);
         const run = find(/run|trot/i);
@@ -1675,20 +1674,23 @@ export default function ImpalaHuntGame() {
     const loadLion = () => {
       if (lionRequested) return;
       lionRequested = true;
-      const finishAsset = beginAssetLoad(ASSET_URLS.animatedLion);
-      modelLoader.load(ASSET_URLS.animatedLion, (gltf) => {
-        try { mountLion(gltf); finishAsset("loaded"); }
-        catch (error) {
-          finishAsset("failed");
-          recordRuntimeError("LION MODEL SETUP · " + (error instanceof Error ? error.message : String(error)));
-          mountLionFallback();
-        }
-      }, undefined, (error) => {
-        finishAsset("failed");
-        recordRuntimeError("LION MODEL LOAD · " + (error instanceof Error ? error.message : String(error)));
-        mountLionFallback();
+      // Prioritise the small, locally bundled predator model while the title
+      // screen is still open so it cannot introduce a new decode hitch when
+      // the hunter reaches its territory later in the run.
+      grab3DQueue.unshift({
+        url: ASSET_URLS.animatedLion,
+        onReady: (visual, animations) => {
+          try { mountLion(visual, animations); }
+          catch (error) {
+            recordRuntimeError("LION MODEL SETUP · " + (error instanceof Error ? error.message : String(error)));
+            mountLionFallback();
+          }
+        },
+        onError: mountLionFallback,
       });
+      pumpGrab3DQueue();
     };
+    loadLion();
     let hunterMixer: any = null;
     let hunterActions: Record<string, any> = {};
     const archerBones: Array<{ bone: any; rest: any; side: "left" | "right"; forearm: boolean }> = [];
