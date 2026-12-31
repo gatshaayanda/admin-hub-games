@@ -29,6 +29,7 @@ export function getFlightLean(speed: number, state: FlightState): number {
 
 /** A restrained bank into the steering turn while airborne. */
 export function getFlightBank(steer: number): number {
+  if (steer === 0) return 0;
   return clamp(-clamp(steer, -1, 1) * 0.14, -0.24, 0.24);
 }
 
