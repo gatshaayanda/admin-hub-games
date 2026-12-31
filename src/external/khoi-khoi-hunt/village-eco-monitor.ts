@@ -33,11 +33,11 @@ export function generateVillageTasks(state: VillageEcoState): VillageTask[] {
     return [{
       id: "protect",
       title: "Bring lion numbers down",
-      reason: "All three lion territories are active while the herds are shrinking. Reduce predator pressure before hunting for food.",
+      reason: "Prey has fallen below the huntable threshold while lions remain active. Take down one lion to give the herds a three-minute recovery window.",
       priority: "URGENT",
       location: "Track a lion in the bushveld near one of the marked dens.",
-      completion: "Take down one lion. The village will check the balance again.",
-      reward: "Fewer active predators give the herds more room to recover.",
+      completion: "Take down one lion. Its territory stays empty for three minutes while prey can recover.",
+      reward: "A three-minute predator reprieve gives the herds time to grow back above huntable.",
     }];
   }
 
