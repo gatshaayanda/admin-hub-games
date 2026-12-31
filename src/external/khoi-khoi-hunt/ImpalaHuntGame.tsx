@@ -11,6 +11,7 @@ import { getFlightBank, getFlightLean, updateFlightMotion, type FlightMotion } f
 import { getSpearThrowPose, SPEAR_THROW_DURATION, SPEAR_THROW_RELEASE_AT } from "./spear-throw-state";
 import { segmentSphereEntryT } from "./projectile-collision";
 import { generateVillageTasks, type VillageTask } from "./village-eco-monitor";
+import { LION_CARCASS_LIFETIME_MS, LION_MAX_HEALTH, getCarcassDecayProgress } from "./predator-lifecycle";
 
 type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean; lift: number; aimX: number; aimY: number };
 type TouchOrigin = { x: number; y: number; pointerId: number };
@@ -1675,14 +1676,17 @@ export default function ImpalaHuntGame() {
     const lion = new THREE.Group();
     lion.position.set(-25, 0, -86);
     scene.add(lion);
-    let lionHealth = 3;
+    let lionHealth = LION_MAX_HEALTH;
     let lionDead = false;
     let lionDeadUntil = 0;
+    let lionCarcassAt = 0;
+    let lionCarcassVisualUpdatedAt = 0;
     try {
       const savedPredator = JSON.parse(window.localStorage.getItem("khoi-hunt-predator-state") || "null");
       if (savedPredator && Number.isFinite(savedPredator.deadUntil) && savedPredator.deadUntil > Date.now()) {
         lionDead = true;
         lionDeadUntil = savedPredator.deadUntil;
+        lionCarcassAt = Number.isFinite(savedPredator.deadAt) ? savedPredator.deadAt : Math.max(0, lionDeadUntil - LION_CARCASS_LIFETIME_MS);
         lionHealth = 0;
         lion.rotation.z = -Math.PI / 2;
       }
@@ -1697,6 +1701,45 @@ export default function ImpalaHuntGame() {
     let playerHealth = 100;
     let lionMode: "patrol" | "stalk" | "chase" | "attack" | "watch" = "patrol";
     let lionLoaded = false, lionRequested = false;
+    let lionVisualBaseScale = new THREE.Vector3(1, 1, 1);
+    const lionCarcassTint = new THREE.Color("#554b3c");
+    const lionCarcassMaterials: Array<{ mesh: THREE.Mesh; original: THREE.Material | THREE.Material[]; decayed: THREE.Material | THREE.Material[] }> = [];
+    const applyLionCarcassDecay = (progress: number) => {
+      if (!lionVisual) return;
+      if (!lionCarcassMaterials.length) {
+        lionVisual.traverse((object: THREE.Object3D) => {
+          const mesh = object as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const original = mesh.material;
+          const cloneOne = (material: THREE.Material) => material.clone();
+          const decayed = Array.isArray(original) ? original.map(cloneOne) : cloneOne(original);
+          mesh.material = decayed;
+          lionCarcassMaterials.push({ mesh, original, decayed });
+        });
+      }
+      lionCarcassMaterials.forEach(({ original, decayed }) => {
+        const originals = Array.isArray(original) ? original : [original];
+        const decayedMaterials = Array.isArray(decayed) ? decayed : [decayed];
+        originals.forEach((material, index) => {
+          const sourceColor = (material as THREE.Material & { color?: THREE.Color }).color;
+          const targetColor = (decayedMaterials[index] as THREE.Material & { color?: THREE.Color }).color;
+          if (sourceColor && targetColor) targetColor.copy(sourceColor).lerp(lionCarcassTint, progress * .62);
+        });
+      });
+      lionVisual.scale.copy(lionVisualBaseScale).multiplyScalar(1 - progress * .08);
+      lionVisual.position.y = lionVisualBaseY - progress * .1;
+    };
+    const restoreLionCarcassVisual = () => {
+      lionCarcassMaterials.forEach(({ mesh, original, decayed }) => {
+        mesh.material = original;
+        (Array.isArray(decayed) ? decayed : [decayed]).forEach((material) => material.dispose());
+      });
+      lionCarcassMaterials.length = 0;
+      if (lionVisual) {
+        lionVisual.scale.copy(lionVisualBaseScale);
+        lionVisual.position.y = lionVisualBaseY;
+      }
+    };
     const mountLion = (visual: THREE.Group, animations: any[]) => {
       visual.rotation.y = Math.PI; // Animundo's GLB faces +Z; the game world faces -Z.
       const bounds = new (THREE as any).Box3().setFromObject(visual);
@@ -1710,9 +1753,13 @@ export default function ImpalaHuntGame() {
       });
       lionVisual = visual;
       lionVisualBaseY = visual.position.y;
+      lionVisualBaseScale.copy(visual.scale);
       lion.add(visual);
       lionLoaded = true;
-      if (lionDead) lion.rotation.z = -Math.PI / 2;
+      if (lionDead) {
+        lion.rotation.z = -Math.PI / 2;
+        applyLionCarcassDecay(getCarcassDecayProgress(Date.now(), lionCarcassAt));
+      }
       if (animations.length) {
         lionMixer = new (THREE as any).AnimationMixer(visual);
         const find = (pattern: RegExp) => animations.find((clip: any) => pattern.test(clip.name));
@@ -1762,9 +1809,13 @@ export default function ImpalaHuntGame() {
       });
       lionVisual = root;
       lionVisualBaseY = 0;
+      lionVisualBaseScale.copy(root.scale);
       lion.add(root);
       lionLoaded = true;
-      if (lionDead) lion.rotation.z = -Math.PI / 2;
+      if (lionDead) {
+        lion.rotation.z = -Math.PI / 2;
+        applyLionCarcassDecay(getCarcassDecayProgress(Date.now(), lionCarcassAt));
+      }
     };
     const loadLion = () => {
       if (lionRequested) return;
@@ -2225,7 +2276,8 @@ export default function ImpalaHuntGame() {
         "SCENE: " + sceneObjectStats.objects + " objects · " + sceneObjectStats.meshes + " meshes · " + sceneObjectStats.instanced + " instanced · " + sceneObjectStats.skinned + " skinned · " + sceneObjectStats.lights + " lights",
         "WILDLIFE: " + living + " living · " + herd.length + " retained records · " + mixers + " animal mixers · AI 12 Hz",
         "PREY BY SPECIES: " + (Object.keys(populationRules) as HerdSpecies[]).map((species) => species + " " + herd.filter((animal) => animal.userData.species === species && !animal.userData.hunted && !animal.userData.populationRetired).length).join(" · "),
-        "PREDATOR: " + (lionDead ? "CARCASS · respawn " + Math.max(0, Math.ceil((lionDeadUntil - Date.now()) / 1000)) + "s" : lionLoaded ? "ALIVE · " + lionHealth + "/3 · " + lionMode.toUpperCase() : "LOADING / FALLBACK"),
+        "CARCASSES: " + herd.filter((animal) => animal.userData.hunted && !animal.userData.carried && !animal.userData.populationRetired).length + " prey aging · " + (lionDead ? "1 lion aging" : "0 lions"),
+        "PREDATOR: " + (lionDead ? "CARCASS · decay " + Math.round(getCarcassDecayProgress(Date.now(), lionCarcassAt) * 100) + "% · respawn " + Math.max(0, Math.ceil((lionDeadUntil - Date.now()) / 1000)) + "s" : lionLoaded ? "ALIVE · " + lionHealth + "/" + LION_MAX_HEALTH + " · " + lionMode.toUpperCase() : "LOADING / FALLBACK"),
         "ASSETS: " + assetLoaded + " loaded · " + assetPending + " loading · " + grab3DQueue.length + " queued · " + activeGrab3DLoads + " active · " + assetFailed.length + " failed",
         memory ? "JS HEAP: " + (memory.usedJSHeapSize / 1048576).toFixed(1) + " MB / " + (memory.jsHeapSizeLimit / 1048576).toFixed(0) + " MB limit" : "JS HEAP: not exposed by this mobile browser",
         "GPU FRAME TIME: not exposed by standard WebGL; render submit is CPU-side only."
@@ -2689,14 +2741,17 @@ export default function ImpalaHuntGame() {
           spawnImpact(arrowPrevious.clone().addScaledVector(segment, lionHitT));
           if (lionHealth <= 0) {
             lionDead = true;
-            lionDeadUntil = Date.now() + 180000;
+            lionCarcassAt = Date.now();
+            lionDeadUntil = lionCarcassAt + LION_CARCASS_LIFETIME_MS;
+            lionCarcassVisualUpdatedAt = 0;
             lionMode = "watch";
             lion.rotation.z = -Math.PI / 2;
             lionMixer?.stopAllAction();
-            try { window.localStorage.setItem("khoi-hunt-predator-state", JSON.stringify({ deadUntil: lionDeadUntil })); } catch { /* the carcass remains for this session */ }
+            applyLionCarcassDecay(0);
+            try { window.localStorage.setItem("khoi-hunt-predator-state", JSON.stringify({ version: 2, deadAt: lionCarcassAt, deadUntil: lionDeadUntil })); } catch { /* the carcass remains for this session */ }
             setMessage("LION DOWN · Its carcass remains in the bushveld. The territory will recover in time.");
           } else {
-            setMessage(`LION HIT · ${lionHealth}/3 health remaining. Keep your distance — it is still dangerous.`);
+            setMessage(`LION HIT · ${lionHealth}/${LION_MAX_HEALTH} health remaining. Keep your distance — it is still dangerous.`);
           }
           scene.remove(arrow.mesh);
           arrows.splice(i, 1);
@@ -2767,10 +2822,17 @@ export default function ImpalaHuntGame() {
         porcupineActions[activePorcupineAction]?.fadeOut(0.2);
         activePorcupineAction = desiredPorcupineAction;
       }
+      if (lionDead && lionCarcassAt > 0 && Date.now() - lionCarcassVisualUpdatedAt >= 1000) {
+        applyLionCarcassDecay(getCarcassDecayProgress(Date.now(), lionCarcassAt));
+        lionCarcassVisualUpdatedAt = Date.now();
+      }
       if (lionDead && Date.now() >= lionDeadUntil) {
+        restoreLionCarcassVisual();
         lionDead = false;
-        lionHealth = 3;
+        lionHealth = LION_MAX_HEALTH;
         lionDeadUntil = 0;
+        lionCarcassAt = 0;
+        lionCarcassVisualUpdatedAt = 0;
         lion.rotation.set(0, 0, 0);
         lion.position.set(-25, 0, -86);
         lionMode = "patrol";
