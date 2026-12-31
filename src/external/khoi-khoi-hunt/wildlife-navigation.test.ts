@@ -37,4 +37,14 @@ describe("chooseWildlifeDetour", () => {
     const { findWildlifePath } = await import("./wildlife-navigation");
     expect(findWildlifePath(-8,0,8,0,(x) => Math.abs(x) > 1.2,1.5)).toBeNull();
   });
+
+  it("keeps a discovered escape heading clear on the following AI step", () => {
+    const blocked = (x: number, z: number) => !(x > 0.35 && x < 2.1 && Math.abs(z) < 0.42);
+    const first = chooseWildlifeDetour(0, 0, 1, 0, blocked);
+    expect(first).not.toBeNull();
+    // The flee state retains the returned detour heading after this step.
+    const next = chooseWildlifeDetour(first!.x * 0.22, first!.z * 0.22, first!.x, first!.z, blocked);
+    expect(next).not.toBeNull();
+    expect(next!.x * first!.x + next!.z * first!.z).toBeGreaterThan(0.9);
+  });
 });
