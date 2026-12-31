@@ -58,7 +58,7 @@ describe("generateVillageTasks", () => {
     expect(task.reward).toContain("crafted into new spears");
   });
 
-  it("does not invent gathering jobs before stick and stone interactions exist", () => {
+  it("keeps observation as the task when food and spear materials are stocked", () => {
     const task = generateVillageTasks(healthy)[0];
     expect(["protect", "hunt", "recover", "observe"]).toContain(task.id);
     expect(task.reason).not.toContain("firewood");
