@@ -1637,6 +1637,18 @@ export default function ImpalaHuntGame() {
     const lion = new THREE.Group();
     lion.position.set(-25, 0, -86);
     scene.add(lion);
+    let lionHealth = 3;
+    let lionDead = false;
+    let lionDeadUntil = 0;
+    try {
+      const savedPredator = JSON.parse(window.localStorage.getItem("khoi-hunt-predator-state") || "null");
+      if (savedPredator && Number.isFinite(savedPredator.deadUntil) && savedPredator.deadUntil > Date.now()) {
+        lionDead = true;
+        lionDeadUntil = savedPredator.deadUntil;
+        lionHealth = 0;
+        lion.rotation.z = -Math.PI / 2;
+      }
+    } catch { /* predator starts alive when no valid local state exists */ }
     let lionVisual: THREE.Group | null = null;
     let lionVisualBaseY = 0;
     let lionWalkPhase = 0;
@@ -1662,6 +1674,7 @@ export default function ImpalaHuntGame() {
       lionVisualBaseY = visual.position.y;
       lion.add(visual);
       lionLoaded = true;
+      if (lionDead) lion.rotation.z = -Math.PI / 2;
       if (animations.length) {
         lionMixer = new (THREE as any).AnimationMixer(visual);
         const find = (pattern: RegExp) => animations.find((clip: any) => pattern.test(clip.name));
@@ -1713,6 +1726,7 @@ export default function ImpalaHuntGame() {
       lionVisualBaseY = 0;
       lion.add(root);
       lionLoaded = true;
+      if (lionDead) lion.rotation.z = -Math.PI / 2;
     };
     const loadLion = () => {
       if (lionRequested) return;
@@ -2168,6 +2182,8 @@ export default function ImpalaHuntGame() {
         "CANVAS: " + diagnosticDrawingBuffer.x + "x" + diagnosticDrawingBuffer.y + " px · DPR " + renderer.getPixelRatio().toFixed(2) + " · shadows " + (renderer.shadowMap.enabled ? "ON" : "OFF") + " · WebGL " + (contextLost ? "LOST" : "OK"),
         "SCENE: " + sceneObjectStats.objects + " objects · " + sceneObjectStats.meshes + " meshes · " + sceneObjectStats.instanced + " instanced · " + sceneObjectStats.skinned + " skinned · " + sceneObjectStats.lights + " lights",
         "WILDLIFE: " + living + " living · " + herd.length + " retained records · " + mixers + " animal mixers · AI 12 Hz",
+        "PREY BY SPECIES: " + (Object.keys(populationRules) as HerdSpecies[]).map((species) => species + " " + herd.filter((animal) => animal.userData.species === species && !animal.userData.hunted && !animal.userData.populationRetired).length).join(" · "),
+        "PREDATOR: " + (lionDead ? "CARCASS · respawn " + Math.max(0, Math.ceil((lionDeadUntil - Date.now()) / 1000)) + "s" : lionLoaded ? "ALIVE · " + lionHealth + "/3 · " + lionMode.toUpperCase() : "LOADING / FALLBACK"),
         "ASSETS: " + assetLoaded + " loaded · " + assetPending + " loading · " + grab3DQueue.length + " queued · " + activeGrab3DLoads + " active · " + assetFailed.length + " failed",
         memory ? "JS HEAP: " + (memory.usedJSHeapSize / 1048576).toFixed(1) + " MB / " + (memory.jsHeapSizeLimit / 1048576).toFixed(0) + " MB limit" : "JS HEAP: not exposed by this mobile browser",
         "GPU FRAME TIME: not exposed by standard WebGL; render submit is CPU-side only."
@@ -2623,6 +2639,27 @@ export default function ImpalaHuntGame() {
         if (hit && bestAnimalT < firstBlockerT) (hit.userData as any).impactPoint = bestImpact;
         else hit = undefined;
         const blockedBySolid = firstBlockerT < Infinity;
+        const lionHitT = lionLoaded && !lionDead
+          ? segmentSphereEntryT(arrowPrevious, arrow.mesh.position, new THREE.Vector3(lion.position.x, 0.88, lion.position.z), 1.12)
+          : null;
+        if (lionHitT !== null && lionHitT < firstBlockerT && lionHitT < bestAnimalT) {
+          lionHealth = Math.max(0, lionHealth - 1);
+          spawnImpact(arrowPrevious.clone().addScaledVector(segment, lionHitT));
+          if (lionHealth <= 0) {
+            lionDead = true;
+            lionDeadUntil = Date.now() + 180000;
+            lionMode = "watch";
+            lion.rotation.z = -Math.PI / 2;
+            lionMixer?.stopAllAction();
+            try { window.localStorage.setItem("khoi-hunt-predator-state", JSON.stringify({ deadUntil: lionDeadUntil })); } catch { /* the carcass remains for this session */ }
+            setMessage("LION DOWN · Its carcass remains in the bushveld. The territory will recover in time.");
+          } else {
+            setMessage(`LION HIT · ${lionHealth}/3 health remaining. Keep your distance — it is still dangerous.`);
+          }
+          scene.remove(arrow.mesh);
+          arrows.splice(i, 1);
+          continue;
+        }
         if (hit) {
           hit.userData.hunted = true;
           persistWildlifePopulation();
@@ -2688,13 +2725,24 @@ export default function ImpalaHuntGame() {
         porcupineActions[activePorcupineAction]?.fadeOut(0.2);
         activePorcupineAction = desiredPorcupineAction;
       }
+      if (lionDead && Date.now() >= lionDeadUntil) {
+        lionDead = false;
+        lionHealth = 3;
+        lionDeadUntil = 0;
+        lion.rotation.set(0, 0, 0);
+        lion.position.set(-25, 0, -86);
+        lionMode = "patrol";
+        lionAttackCooldown = 2.5;
+        try { window.localStorage.removeItem("khoi-hunt-predator-state"); } catch { /* respawn remains active this session */ }
+        setMessage("PREDATOR TERRITORY RECOVERED · A lion has returned to its patrol.");
+      }
       if (!lionLoaded && lion.position.distanceTo(hunter.position) < 48) loadLion();
       lionAttackCooldown = Math.max(0, lionAttackCooldown - dt);
       lionToHunter.copy(hunter.position).sub(lion.position).setY(0);
       const lionDistance = lionToHunter.length();
       const playerEscapedVertically = flightMotion.height > 3.1;
       let desiredLionAction = "idle";
-      if (lionLoaded && lionDistance < 24 && !playerEscapedVertically) {
+      if (!lionDead && lionLoaded && lionDistance < 24 && !playerEscapedVertically) {
         const hunterIsQuiet = actualSpeed < 3.5 && now - lastShot >= 900;
         lionMode = lionDistance < 1.85 ? "attack" : hunterIsQuiet && lionDistance > 10 ? "stalk" : "chase";
         const directionX = lionToHunter.x / Math.max(lionDistance, .001);
@@ -2756,7 +2804,7 @@ export default function ImpalaHuntGame() {
         } else {
           desiredLionAction = lionActions.attack?.isRunning() ? "attack" : "idle";
         }
-      } else {
+      } else if (!lionDead) {
         lionMode = playerEscapedVertically && lionDistance < 24 ? "watch" : "patrol";
         desiredLionAction = lionActions.idle ? "idle" : "walk";
         if (lionDistance > 30) {
@@ -2777,7 +2825,7 @@ export default function ImpalaHuntGame() {
         current?.fadeOut(0.18);
         activeLionAction = desiredLionAction;
       }
-      if (lionMixer && lionDistance < 42) lionMixer.update(dt);
+      if (!lionDead && lionMixer && lionDistance < 42) lionMixer.update(dt);
       if (lionVisual && !lionMixer) {
         const lionMoving = lionMode === "patrol" || lionMode === "stalk" || lionMode === "chase";
         lionWalkPhase += dt * (lionMode === "chase" ? 7.5 : lionMode === "stalk" ? 3.2 : 1.8);
@@ -2997,7 +3045,7 @@ export default function ImpalaHuntGame() {
           data.hungerNeed = Math.min(1, (data.hungerNeed as number) + wildlifeStepDt * (.0022 + (data.temperament as number) * .0008));
           const herdAlarm = alarmedHerds.has(data.herdId);
           const lionDistance = lionLoaded ? animal.position.distanceTo(lion.position) : Infinity;
-          const lionThreat = lionLoaded && lionDistance < 12.5 * (data.awareness as number);
+          const lionThreat = lionLoaded && !lionDead && lionDistance < 12.5 * (data.awareness as number);
           const hunterEyeHeight = flightMotion.height + 1.55;
           const animalEyeHeight = species === "giraffe" ? 2.85 : species === "elephant" ? 2.15 : species === "rhino" ? 1.62 : 1.42;
           const sightRange = detectionBySpecies[species] * (data.awareness as number);
