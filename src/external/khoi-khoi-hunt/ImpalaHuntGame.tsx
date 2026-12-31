@@ -1741,9 +1741,12 @@ export default function ImpalaHuntGame() {
             "upperLeg.L": "mixamorig9:LeftUpLeg", "lowerLeg.L": "mixamorig9:LeftLeg", "foot.L": "mixamorig9:LeftFoot",
             "upperLeg.R": "mixamorig9:RightUpLeg", "lowerLeg.R": "mixamorig9:RightLeg", "foot.R": "mixamorig9:RightFoot",
           };
+          let mixamoLoadIndex = 0;
           const loadMixamoAction = (actionName: string, url: string, repeats: boolean) => {
-            const finishActionAsset = beginAssetLoad(url);
-            fbxLoader.load(url, (fbx: any) => {
+            const launchDelay = mixamoLoadIndex++ * (isTouchDevice ? 240 : 70);
+            window.setTimeout(() => {
+              const finishActionAsset = beginAssetLoad(url);
+              fbxLoader.load(url, (fbx: any) => {
               const sourceClip = fbx.animations?.[0];
               if (!sourceClip) {
                 finishActionAsset("failed");
@@ -1789,11 +1792,12 @@ export default function ImpalaHuntGame() {
               } finally {
                 sourceHelper.dispose();
               }
-            }, undefined, (error: unknown) => {
-              finishActionAsset("failed");
-              recordRuntimeError("ANIMATION FILE LOAD · " + actionName + " · " + (error instanceof Error ? error.message : String(error)));
-              // Dropbox/network failure leaves the embedded Grab3D animation intact.
-            });
+              }, undefined, (error: unknown) => {
+                finishActionAsset("failed");
+                recordRuntimeError("ANIMATION FILE LOAD · " + actionName + " · " + (error instanceof Error ? error.message : String(error)));
+                // Dropbox/network failure leaves the embedded Grab3D animation intact.
+              });
+            }, launchDelay);
           };
           const dropbox = "https://www.dropbox.com/scl/fi/";
           loadMixamoAction("death", `${dropbox}26vicb5s4y7b1fixnan5i/Dying.fbx?rlkey=e4290o4off7vstis6bmeu78cn&dl=1`, false);
