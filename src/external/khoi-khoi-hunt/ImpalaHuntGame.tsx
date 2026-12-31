@@ -365,6 +365,7 @@ export default function ImpalaHuntGame() {
     let lastPresentedFrame = 0;
     let diagnosticAt = 0, lastSceneScanAt = 0;
     let updateCostMs = 0, renderCostMs = 0, droppedSimulationMs = 0;
+    let wildlifeStepCostMs = 0, pathSearchCount = 0, pathSearchTotalMs = 0, pathSearchMaxMs = 0;
     let contextLost = false;
     const frameSamples: number[] = [];
     const recentRuntimeErrors: string[] = [];
@@ -2005,7 +2006,8 @@ export default function ImpalaHuntGame() {
       const lines = [
         "DEVICE: " + (isTouchDevice ? "TOUCH / MOBILE PROFILE" : "POINTER / DESKTOP PROFILE") + " · " + window.innerWidth + "x" + window.innerHeight,
         "FRAME: " + fps.toFixed(1) + " FPS avg · " + meanFrame.toFixed(1) + " ms avg · " + p95.toFixed(1) + " ms p95 · " + worst.toFixed(1) + " ms worst",
-        "CPU: update " + updateCostMs.toFixed(1) + " ms · render submit " + renderCostMs.toFixed(1) + " ms · clamped simulation time " + droppedSimulationMs.toFixed(0) + " ms",
+        "CPU: update " + updateCostMs.toFixed(1) + " ms · wildlife step " + wildlifeStepCostMs.toFixed(1) + " ms · render submit " + renderCostMs.toFixed(1) + " ms · clamped simulation " + droppedSimulationMs.toFixed(0) + " ms",
+        "PATHFINDING: " + pathSearchCount + " A* searches · " + pathSearchTotalMs.toFixed(1) + " ms total · " + pathSearchMaxMs.toFixed(1) + " ms worst (last report interval)",
         "GPU SUBMISSION: " + info.render.calls + " draw calls · " + info.render.triangles.toLocaleString() + " triangles · " + info.render.lines + " lines",
         "GPU RESOURCES: " + info.memory.geometries + " geometries · " + info.memory.textures + " textures · " + (info.programs?.length ?? "n/a") + " shader programs",
         "CANVAS: " + diagnosticDrawingBuffer.x + "x" + diagnosticDrawingBuffer.y + " px · DPR " + renderer.getPixelRatio().toFixed(2) + " · shadows " + (renderer.shadowMap.enabled ? "ON" : "OFF") + " · WebGL " + (contextLost ? "LOST" : "OK"),
@@ -2026,6 +2028,9 @@ export default function ImpalaHuntGame() {
       diagnosticsToggle.style.borderColor = recentRuntimeErrors.length || fps < 20 || p95 > 55 ? "#ff8a70" : "#d9e8bb99";
       diagnosticsToggle.style.color = recentRuntimeErrors.length || fps < 20 || p95 > 55 ? "#ffd5cb" : "#eff6e2";
       frameSamples.length = 0;
+      pathSearchCount = 0;
+      pathSearchTotalMs = 0;
+      pathSearchMaxMs = 0;
     };
 
     // Wildlife brain/navigation runs at 12 Hz; RAF remains continuous for camera and scene rendering.
@@ -2692,6 +2697,7 @@ export default function ImpalaHuntGame() {
       if (startedRef.current) wildlifeSimulationAccumulator += dt;
       else wildlifeSimulationAccumulator = 0;
       if (startedRef.current && wildlifeSimulationAccumulator >= 1 / 12) {
+        const wildlifeStepStartedAt = performance.now();
         const wildlifeStepDt = Math.min(.18, wildlifeSimulationAccumulator);
         wildlifeSimulationAccumulator = 0;
         // Wildlife state machine: graze/rest -> alert -> alarm/flee -> regroup.
@@ -2708,6 +2714,9 @@ export default function ImpalaHuntGame() {
           herdCentres.set(key, centre);
         });
         herdCentres.forEach((centre) => { if (centre.count) { centre.x /= centre.count; centre.z /= centre.count; } });
+        // A* can be expensive when a whole herd becomes thirsty together. Limit
+        // this tick to one route search; the other animals retry on a later tick.
+        let wildlifePathSearchBudget = 1;
         // Build a small spatial index per simulation step so each animal only checks
         // nearby herd-mates instead of scanning the entire population.
         const wildlifeCellSize = 8;
@@ -2875,11 +2884,23 @@ export default function ImpalaHuntGame() {
                 let route = data.waterRoute as NavigationPoint[] | undefined;
                 const routeTargetChanged = Math.hypot((data.waterRouteTargetX as number ?? Infinity)-targetX,(data.waterRouteTargetZ as number ?? Infinity)-targetZ) > 1;
                 if(!route?.length || data.waterRouteTimer<=0 || routeTargetChanged){
-                  route=findWildlifePath(animal.position.x,animal.position.z,targetX,targetZ,
-                    (x,z)=>wildlifeCanOccupy(x,z,bodyRadius,bodyHeight),2.2,6500) || undefined;
-                  data.waterRoute=route || [];
-                  data.waterRouteTargetX=targetX;data.waterRouteTargetZ=targetZ;
-                  data.waterRouteTimer=3.2;
+                  if (wildlifePathSearchBudget > 0) {
+                    wildlifePathSearchBudget--;
+                    const pathStartedAt = performance.now();
+                    route=findWildlifePath(animal.position.x,animal.position.z,targetX,targetZ,
+                      (x,z)=>wildlifeCanOccupy(x,z,bodyRadius,bodyHeight),2.2,4200) || undefined;
+                    const pathElapsed = performance.now() - pathStartedAt;
+                    pathSearchCount++;
+                    pathSearchTotalMs += pathElapsed;
+                    pathSearchMaxMs = Math.max(pathSearchMaxMs, pathElapsed);
+                    data.waterRoute=route || [];
+                    data.waterRouteTargetX=targetX;data.waterRouteTargetZ=targetZ;
+                    data.waterRouteTimer=route?.length ? 3.2 : .8;
+                  } else {
+                    // Defer another animal's A* work instead of stacking several
+                    // thousands-node searches into the same 12 Hz simulation tick.
+                    data.waterRouteTimer=.2;
+                  }
                 }
                 if(route?.length){
                   const waypoint=route[0];
@@ -3063,6 +3084,7 @@ export default function ImpalaHuntGame() {
           if (trackingModeRef.current) (data.trackStamps as THREE.Group[] | undefined)?.forEach((stamp) => { stamp.visible = true; });
         });
         rebuildActorCollisionGrid();
+        wildlifeStepCostMs = performance.now() - wildlifeStepStartedAt;
       }
       uiTimer += dt;
       if (uiTimer > .8) {
