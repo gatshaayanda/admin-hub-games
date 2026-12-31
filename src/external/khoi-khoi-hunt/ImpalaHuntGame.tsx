@@ -2006,7 +2006,7 @@ export default function ImpalaHuntGame() {
         const walk = gltf.animations.find((clip: any) => /walk/i.test(clip.name));
         const run = gltf.animations.find((clip: any) => /run/i.test(clip.name));
         const fly = gltf.animations.find((clip: any) => /fly|flight|hover|airborne|glide/i.test(clip.name));
-        const isFlightLegTrack = (track: any) => /(left|right).*(up.?leg|thigh|leg|foot|toe)|((up.?leg|thigh|leg|foot|toe).*(left|right))/i.test(track.name);
+        const isFlightLegTrack = (track: any) => /(left|right).*(up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe)|((up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe).*(left|right))|((upper|lower)leg\\.[lr]|foot\\.[lr])/i.test(track.name);
         const takeoff = gltf.animations.find((clip: any) => /take.?off|jump.?start|launch|jump/i.test(clip.name));
         const land = gltf.animations.find((clip: any) => /land(ing)?|touch.?down|fall.?to.?ground/i.test(clip.name));
         if (idle) hunterActions.idle = hunterMixer.clipAction(idle);
@@ -2083,7 +2083,7 @@ export default function ImpalaHuntGame() {
                 const tracks = retargeted.tracks.filter((track: any) =>
                   !(track.name.toLowerCase().includes("hips") && track.name.toLowerCase().endsWith(".position")),
                 );
-                const isFlightLegTrack = (track: any) => /(left|right).*(up.?leg|thigh|leg|foot|toe)|((up.?leg|thigh|leg|foot|toe).*(left|right))/i.test(track.name);
+                const isFlightLegTrack = (track: any) => /(left|right).*(up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe)|((up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe).*(left|right))|((upper|lower)leg\\.[lr]|foot\\.[lr])/i.test(track.name);
                 const clip = new (THREE as any).AnimationClip(`mixamo-${actionName}`, retargeted.duration, tracks);
                 let actionClip = clip;
                 if (actionName === "fly") {
@@ -2775,7 +2775,7 @@ export default function ImpalaHuntGame() {
         if (activeHunterAction === "run") hunterActions.run?.setEffectiveTimeScale(clamp(actualSpeed / 6.8, .68, 1.28));
         if (activeHunterAction === "walk") hunterActions.walk?.setEffectiveTimeScale(clamp(actualSpeed / 4.6, .55, 1.3));
         if (activeHunterAction === "fly") hunterActions.fly?.setEffectiveTimeScale(1 + Math.sin(now * 0.002) * 0.05);
-        const flightLegsActive = airborne && activeHunterAction === "fly" && Boolean(hunterActions.flightLegs);
+        const flightLegsActive = airborne && actualSpeed > .65 && activeHunterAction === "fly" && Boolean(hunterActions.flightLegs);
         if (flightLegsActive && !flightLegsPlaying) {
           hunterActions.flightLegs.reset().fadeIn(.24).play();
           flightLegsPlaying = true;
