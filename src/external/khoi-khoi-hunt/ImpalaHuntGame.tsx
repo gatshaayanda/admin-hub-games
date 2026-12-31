@@ -1109,20 +1109,26 @@ export default function ImpalaHuntGame() {
             addGrab3DFallback(task.url);
             return;
           }
+          const mountPreparedAsset = () => {
+            try {
+              task.onReady(root, gltf.animations || []);
+              complete("loaded");
+            } catch (error) {
+              complete("failed");
+              recordRuntimeError("ASSET MOUNT ERROR · " + (task.url.split("/").pop()?.split("?")[0] || "unknown") + " · " + (error instanceof Error ? error.message : String(error)));
+              if (task.onError) task.onError();
+              else addGrab3DFallback(task.url);
+            }
+          };
           try {
             prepareGrab3D(root);
             // Precompile an incoming asset against the live scene's lighting
             // before mounting it. This uses KHR_parallel_shader_compile where
-            // supported and avoids compiling a new material on the first frame
-            // the hunter looks at a newly arrived hut, animal or prop.
-            void renderer.compileAsync(root, camera, scene).then(() => {
-              task.onReady(root, gltf.animations || []);
-              complete("loaded");
-            }).catch((error) => {
+            // supported and avoids compiling a new material on its first frame.
+            void renderer.compileAsync(root, camera, scene).then(mountPreparedAsset).catch((error) => {
               recordRuntimeError("ASSET SHADER PREP · " + (task.url.split("/").pop()?.split("?")[0] || "unknown") + " · " + (error instanceof Error ? error.message : String(error)));
               // Shader precompile is an optimisation, never a reason to lose an asset.
-              task.onReady(root, gltf.animations || []);
-              complete("loaded");
+              mountPreparedAsset();
             });
           } catch (error) {
             complete("failed");
