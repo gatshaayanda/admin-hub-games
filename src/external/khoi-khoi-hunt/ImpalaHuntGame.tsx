@@ -278,17 +278,112 @@ function makeHerdAnimal(species: HerdSpecies, seed: number) {
   const legs: THREE.Group[] = [];
   const legMaterial = species === "zebra" ? dark : coat;
   const legScale = species === "elephant" ? 1.35 : species === "rhino" ? 1.12 : species === "giraffe" ? 1.35 : 1;
+  // Elephant and kudu use two articulated sections per leg. The knee/ankle
+  // hierarchy gives the procedural meshes real joint motion instead of four
+  // rigid cylinders swinging like paddles.
   for (const x of [-1, 1]) for (const z of [-1, 1]) {
     const pivot = new THREE.Group();
-    pivot.position.set(x * (species === "elephant" ? .38 : species === "rhino" ? .3 : .2), species === "elephant" ? 1.0 : species === "rhino" ? .78 : .7, z * .34);
-    const leg = new THREE.Mesh(
-      new THREE.CylinderGeometry(species === "elephant" ? .14 : species === "rhino" ? .09 : species === "giraffe" ? .035 : .045, species === "elephant" ? .17 : species === "rhino" ? .11 : species === "giraffe" ? .05 : .055, .68 * legScale, 7),
-      legMaterial,
-    );
-    leg.position.y = -.32 * legScale; leg.castShadow = true; pivot.add(leg);
+    const isElephant = species === "elephant";
+    const isKudu = species === "kudu";
+    const hipY = isElephant ? 1.0 : species === "rhino" ? .78 : .7;
+    pivot.position.set(x * (isElephant ? .38 : species === "rhino" ? .3 : isKudu ? .19 : .2), hipY, z * (isElephant ? .34 : isKudu ? .31 : .34));
+    if (isElephant || isKudu) {
+      const upperLength = isElephant ? .48 : .39;
+      const lowerLength = isElephant ? .43 : .38;
+      const upperRadius = isElephant ? .145 : .058;
+      const lowerRadius = isElephant ? .13 : .043;
+      const upper = new THREE.Mesh(new THREE.CapsuleGeometry(upperRadius, upperLength * .48, 4, 7), legMaterial);
+      upper.position.y = -upperLength * .36;
+      upper.castShadow = true;
+      pivot.add(upper);
+      const knee = new THREE.Group();
+      knee.position.y = -upperLength * .72;
+      pivot.add(knee);
+      const lower = new THREE.Mesh(new THREE.CapsuleGeometry(lowerRadius, lowerLength * .48, 4, 7), legMaterial);
+      lower.position.y = -lowerLength * .36;
+      lower.castShadow = true;
+      knee.add(lower);
+      const foot = new THREE.Mesh(
+        isElephant ? new THREE.SphereGeometry(.19, 10, 8) : new THREE.CylinderGeometry(.075, .09, .13, 6),
+        isElephant ? coat : dark,
+      );
+      foot.scale.set(isElephant ? 1.05 : 1, isElephant ? .62 : 1, isElephant ? 1.22 : 1.45);
+      foot.position.set(0, -lowerLength * .72, isElephant ? -.025 : -.045);
+      foot.castShadow = true;
+      knee.add(foot);
+      pivot.userData.knee = knee;
+      pivot.userData.foot = foot;
+      // Diagonal pairs alternate weight, producing a stable four-beat elephant
+      // walk and a quicker springing kudu gait.
+      pivot.userData.phaseOffset = x * z < 0 ? 0 : Math.PI;
+    } else {
+      const leg = new THREE.Mesh(
+        new THREE.CylinderGeometry(species === "rhino" ? .09 : species === "giraffe" ? .035 : .045, species === "rhino" ? .11 : species === "giraffe" ? .05 : .055, .68 * legScale, 7),
+        legMaterial,
+      );
+      leg.position.y = -.32 * legScale; leg.castShadow = true; pivot.add(leg);
+    }
     root.add(pivot); legs.push(pivot);
   }
-  root.userData.parts = { legs, head, body };
+
+  const ears: THREE.Group[] = [];
+  let trunk: THREE.Group | null = null;
+  let tail: THREE.Group | null = null;
+  if (species === "elephant") {
+    for (const side of [-1, 1]) {
+      const earPivot = new THREE.Group();
+      earPivot.position.set(side * .31, .08, -.08);
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(.34, 12, 9), coat);
+      ear.scale.set(.18, 1, .82);
+      ear.castShadow = true;
+      earPivot.add(ear);
+      head.add(earPivot);
+      ears.push(earPivot);
+    }
+    // A two-link trunk swings independently from the head and responds to gait.
+    trunk = new THREE.Group();
+    trunk.position.set(0, -.12, -.35);
+    head.add(trunk);
+    const trunkUpper = new THREE.Mesh(new THREE.CapsuleGeometry(.105, .34, 5, 8), coat);
+    trunkUpper.position.set(0, -.2, -.035);
+    trunkUpper.rotation.x = -.12;
+    trunkUpper.castShadow = true;
+    trunk.add(trunkUpper);
+    const trunkTip = new THREE.Group();
+    trunkTip.position.set(0, -.39, -.09);
+    trunk.add(trunkTip);
+    const trunkLower = new THREE.Mesh(new THREE.CapsuleGeometry(.085, .3, 5, 8), coat);
+    trunkLower.position.set(0, -.17, -.025);
+    trunkLower.rotation.x = -.2;
+    trunkLower.castShadow = true;
+    trunkTip.add(trunkLower);
+    trunk.userData.tip = trunkTip;
+  } else if (species === "kudu") {
+    for (const side of [-1, 1]) {
+      const earPivot = new THREE.Group();
+      earPivot.position.set(side * .23, .08, -.06);
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(.075, .34, 7), coat);
+      ear.position.y = .13;
+      ear.rotation.z = side * -.12;
+      earPivot.add(ear);
+      head.add(earPivot);
+      ears.push(earPivot);
+    }
+  }
+  if (species === "elephant" || species === "kudu") {
+    tail = new THREE.Group();
+    tail.position.set(0, species === "elephant" ? 1.55 : 1.12, .62);
+    root.add(tail);
+    const tailStem = new THREE.Mesh(new THREE.CapsuleGeometry(species === "elephant" ? .045 : .025, species === "elephant" ? .34 : .28, 4, 6), coat);
+    tailStem.position.set(0, -.18, .08);
+    tailStem.rotation.x = -.28;
+    tail.add(tailStem);
+    const tuft = new THREE.Mesh(new THREE.ConeGeometry(species === "elephant" ? .075 : .06, .2, 6), dark);
+    tuft.position.set(0, -.39, .12);
+    tuft.rotation.x = Math.PI;
+    tail.add(tuft);
+  }
+  root.userData.parts = { legs, head, body, ears, trunk, tail, baseBodyY: body.position.y };
   return root;
 }
 
@@ -3680,7 +3775,7 @@ export default function ImpalaHuntGame() {
               data.fleeZ = detour.z;
             }
             const fleeHeadingX = data.fleeX as number, fleeHeadingZ = data.fleeZ as number;
-            animal.rotation.y = damp(animal.rotation.y, Math.atan2(-fleeHeadingX, -fleeHeadingZ), 8, wildlifeStepDt);
+            animal.rotation.y = damp(animal.rotation.y, Math.atan2(-fleeHeadingX, -fleeHeadingZ), species === "elephant" ? 5.2 : species === "kudu" ? 10.5 : 8, wildlifeStepDt);
             if (data.stateTimer <= 0 && distance > detectionBySpecies[species] + 18) {
               data.state = "recover";
               data.stateTimer = 2.5 + (i % 3) * .5;
@@ -3700,7 +3795,7 @@ export default function ImpalaHuntGame() {
               const directionX = toHomeX / homeDistance + separationX * .22, directionZ = toHomeZ / homeDistance + separationZ * .22;
               const directionLength = Math.hypot(directionX, directionZ) || 1;
               moveActorWithWorldCollision(animal.position, directionX / directionLength * wildlifeStepDt * speedBySpecies[species] * .38, directionZ / directionLength * wildlifeStepDt * speedBySpecies[species] * .38, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 4.2 : species === "rhino" ? 1.95 : 1.72, true);
-              animal.rotation.y = damp(animal.rotation.y, Math.atan2(-directionX, -directionZ), 3, wildlifeStepDt);
+              animal.rotation.y = damp(animal.rotation.y, Math.atan2(-directionX, -directionZ), species === "elephant" ? 2.5 : species === "kudu" ? 4.8 : 3, wildlifeStepDt);
             }
             if (data.stateTimer <= 0 || homeDistance < 1.5) {
               data.state = "graze";
@@ -3727,17 +3822,58 @@ export default function ImpalaHuntGame() {
             }
           }
   
-          const parts = herdFallbacks[i]?.userData.parts as { legs: THREE.Group[]; head: THREE.Group; body: THREE.Mesh } | undefined;
-          const moving = data.state === "flee" || data.state === "recover";
-          const stride = moving ? (data.state === "flee" ? 1 : .42) : 0;
+          const parts = herdFallbacks[i]?.userData.parts as {
+            legs: THREE.Group[]; head: THREE.Group; body: THREE.Mesh;
+            ears?: THREE.Group[]; trunk?: THREE.Group | null; tail?: THREE.Group | null; baseBodyY?: number;
+          } | undefined;
+          const moving = data.state === "flee" || data.state === "recover" || data.state === "waterApproach";
+          const isElephant = species === "elephant";
+          const isKudu = species === "kudu";
+          const gaitAmount = data.state === "flee" ? 1 : data.state === "recover" ? .62 : data.state === "waterApproach" ? .42 : data.state === "graze" ? .2 : 0;
           if (!data.modelLoaded && parts) {
+            const gaitRate = isElephant ? (data.state === "flee" ? .009 : .0052) : isKudu ? (data.state === "flee" ? .019 : .0105) : (moving ? .012 : .002);
+            const gaitPhase = now * gaitRate + data.phase;
+            const stridePower = isElephant ? .43 : isKudu ? .76 : .62;
             parts.legs.forEach((leg, legIndex) => {
-              const phase = now * (moving ? .012 : .002) + data.phase + (legIndex % 2) * Math.PI;
-              leg.rotation.x = Math.sin(phase) * stride * .62;
+              const phaseOffset = typeof leg.userData.phaseOffset === "number" ? leg.userData.phaseOffset : (legIndex % 2) * Math.PI;
+              const phase = gaitPhase + phaseOffset;
+              const swing = Math.sin(phase);
+              leg.rotation.x = swing * gaitAmount * stridePower;
+              const knee = leg.userData.knee as THREE.Group | undefined;
+              if (knee) {
+                // Bend the trailing leg on recovery and lift the leading hoof/foot.
+                knee.rotation.x = Math.max(0, -swing) * gaitAmount * (isElephant ? .34 : .62);
+                const foot = leg.userData.foot as THREE.Object3D | undefined;
+                if (foot) foot.rotation.x = Math.max(0, swing) * gaitAmount * (isElephant ? -.12 : -.24);
+              }
             });
             const grazing = data.state === "graze" ? Math.max(0, Math.sin(now * .0018 + data.phase)) : data.state === "drink" ? .72 : 0;
-            parts.head.rotation.x = damp(parts.head.rotation.x, grazing * .34 + (data.state === "alert" || data.state === "alarm" ? -.12 : 0), 4, wildlifeStepDt);
-            parts.body.position.y = damp(parts.body.position.y, (species === "elephant" ? 1.35 : species === "rhino" ? 1.08 : .98) - (data.state === "rest" ? .08 : 0) + (moving ? Math.abs(Math.sin(now * .012 + data.phase)) * .08 : 0), 5, wildlifeStepDt);
+            const turnRate = typeof data.animationPreviousHeading === "number"
+              ? Math.atan2(Math.sin(animal.rotation.y - data.animationPreviousHeading), Math.cos(animal.rotation.y - data.animationPreviousHeading)) / Math.max(wildlifeStepDt, .001)
+              : 0;
+            data.animationPreviousHeading = animal.rotation.y;
+            const turnLean = clamp(turnRate, -2.2, 2.2);
+            const headTarget = grazing * .34 + (data.state === "alert" || data.state === "alarm" ? -.12 : 0) + (moving ? Math.sin(gaitPhase) * gaitAmount * (isKudu ? .055 : .025) : 0);
+            parts.head.rotation.x = damp(parts.head.rotation.x, headTarget, 4.5, wildlifeStepDt);
+            parts.head.rotation.y = damp(parts.head.rotation.y, isKudu ? -turnLean * .045 : -turnLean * .025, 4, wildlifeStepDt);
+            const baseBodyY = typeof parts.baseBodyY === "number" ? parts.baseBodyY : (isElephant ? 1.35 : species === "rhino" ? 1.08 : .98);
+            const bob = moving ? Math.abs(Math.sin(gaitPhase * (isElephant ? 1 : 1.35))) * gaitAmount * (isElephant ? .045 : isKudu ? .075 : .08) : 0;
+            parts.body.position.y = damp(parts.body.position.y, baseBodyY - (data.state === "rest" ? .08 : 0) + bob, 6, wildlifeStepDt);
+            parts.body.rotation.z = damp(parts.body.rotation.z, (moving ? Math.sin(gaitPhase) * gaitAmount * (isElephant ? .018 : .035) : 0) - turnLean * (isElephant ? .012 : .02), 5, wildlifeStepDt);
+            parts.ears?.forEach((ear, earIndex) => {
+              const side = earIndex === 0 ? -1 : 1;
+              const flap = Math.sin(now * (isElephant ? .006 : .009) + data.phase + side) * (isElephant ? .075 : .11);
+              ear.rotation.z = damp(ear.rotation.z, flap + turnLean * side * .012, 4, wildlifeStepDt);
+            });
+            if (parts.trunk) {
+              parts.trunk.rotation.x = damp(parts.trunk.rotation.x, -.08 + Math.sin(gaitPhase * .65) * (data.state === "flee" ? .16 : .075), 3.5, wildlifeStepDt);
+              const trunkTip = parts.trunk.userData.tip as THREE.Group | undefined;
+              if (trunkTip) trunkTip.rotation.x = damp(trunkTip.rotation.x, Math.sin(gaitPhase * .8 + .7) * .13, 3.5, wildlifeStepDt);
+            }
+            if (parts.tail) {
+              parts.tail.rotation.x = damp(parts.tail.rotation.x, -.12 + Math.sin(gaitPhase * .7 + data.phase) * (isElephant ? .1 : .16), 3, wildlifeStepDt);
+              parts.tail.rotation.z = damp(parts.tail.rotation.z, Math.sin(gaitPhase * .45) * .08 - turnLean * .018, 3, wildlifeStepDt);
+            }
           }
           const mixer = data.mixer as any;
           const actions = data.animationActions as Record<string, any> | undefined;
