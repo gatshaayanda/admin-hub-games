@@ -344,11 +344,11 @@ export default function ImpalaHuntGame() {
     } catch { return 0; }
   });
   const [carriedCount, setCarriedCount] = useState(0);
-  const [carriedSticks, setCarriedSticks] = useState(0);
-  const [carriedRocks, setCarriedRocks] = useState(0);
+  const [carriedSticks, setCarriedSticks] = useState(() => { try { const record = JSON.parse(window.localStorage.getItem("khoi-hunt-camp-progress") || "{}"); return Number.isFinite(record.sticks) ? Math.max(0, Math.min(5, Math.floor(record.sticks))) : 0; } catch { return 0; } });
+  const [carriedRocks, setCarriedRocks] = useState(() => { try { const record = JSON.parse(window.localStorage.getItem("khoi-hunt-camp-progress") || "{}"); return Number.isFinite(record.rocks) ? Math.max(0, Math.min(5, Math.floor(record.rocks))) : 0; } catch { return 0; } });
   const [villageSticks, setVillageSticks] = useState(() => { try { const n = Number(window.localStorage.getItem("khoi-hunt-village-sticks") || 0); return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0; } catch { return 0; } });
   const [villageRocks, setVillageRocks] = useState(() => { try { const n = Number(window.localStorage.getItem("khoi-hunt-village-rocks") || 0); return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0; } catch { return 0; } });
-  const resourceCarryRef = useRef({ sticks: 0, rocks: 0 });
+  const resourceCarryRef = useRef({ sticks: carriedSticks, rocks: carriedRocks });
   const spearCountRef = useRef(spearCount);
   const interactionRequestRef = useRef(false);
   const nearbyInteractionRef = useRef<"spears" | "dropoff" | "sticks" | "rocks" | "craft" | null>(null);
@@ -359,8 +359,8 @@ export default function ImpalaHuntGame() {
 
   useEffect(() => {
     spearCountRef.current = spearCount;
-    try { window.localStorage.setItem("khoi-hunt-camp-progress", JSON.stringify({ hunts, deaths, spears: spearCount })); } catch { /* session progress still works */ }
-  }, [hunts, deaths, spearCount]);
+    try { window.localStorage.setItem("khoi-hunt-camp-progress", JSON.stringify({ hunts, deaths, spears: spearCount, sticks: carriedSticks, rocks: carriedRocks })); } catch { /* session progress still works */ }
+  }, [hunts, deaths, spearCount, carriedSticks, carriedRocks]);
   useEffect(() => {
     const visibleName = hunterName.trim().slice(0, 18) || "Hunter";
     try { window.localStorage.setItem("khoi-hunt-player-name", visibleName); } catch { /* name remains available for this session */ }
@@ -1800,6 +1800,7 @@ export default function ImpalaHuntGame() {
         });
         predator.visual = visual;
         visual.userData.baseScale = visual.scale.x;
+        visual.userData.baseY = visual.position.y;
         predator.root.add(visual);
         predator.loaded = true;
         if (predator.dead) predator.root.rotation.z = -Math.PI / 2;
@@ -2539,8 +2540,11 @@ export default function ImpalaHuntGame() {
           if (resourceCarryRef.current.rocks >= 5) setMessage("STONE GATHERING · Your pack is full. Return the stones to the village store.");
           else { resourceCarryRef.current.rocks += 1; setCarriedRocks(resourceCarryRef.current.rocks); setMessage(`STONE COLLECTED · ${resourceCarryRef.current.rocks}/5 carried. Gather sticks too, then return to the village.`); }
         } else if (nearVillageCraft) {
-          const storedSticks = Math.max(0, Number(window.localStorage.getItem("khoi-hunt-village-sticks") || 0));
-          const storedRocks = Math.max(0, Number(window.localStorage.getItem("khoi-hunt-village-rocks") || 0));
+          let storedSticks = 0, storedRocks = 0;
+          try {
+            storedSticks = Math.max(0, Math.floor(Number(window.localStorage.getItem("khoi-hunt-village-sticks") || 0)));
+            storedRocks = Math.max(0, Math.floor(Number(window.localStorage.getItem("khoi-hunt-village-rocks") || 0)));
+          } catch { /* in-memory inventory remains available */ }
           const craftable = Math.min(storedSticks, storedRocks, 10 - spearCountRef.current);
           if (craftable > 0) {
             const nextSticks = storedSticks - craftable, nextRocks = storedRocks - craftable;
@@ -3113,13 +3117,13 @@ export default function ImpalaHuntGame() {
           if (predator.visual && timestamp - predator.carcassUpdatedAt >= 1000) {
             const progress = getCarcassDecayProgress(timestamp, predator.deadAt);
             predator.visual.scale.setScalar((predator.visual.userData.baseScale as number || 1) * (1 - progress * .08));
-            predator.visual.position.y = -(progress * .1);
+            predator.visual.position.y = (predator.visual.userData.baseY as number || 0) - progress * .1;
             predator.carcassUpdatedAt = timestamp;
           }
           if (timestamp >= predator.deadUntil) {
             predator.dead = false; predator.health = LION_MAX_HEALTH; predator.deadAt = 0; predator.deadUntil = 0;
             predator.carcassUpdatedAt = 0; predator.root.rotation.set(0, 0, 0); predator.root.position.copy(predator.home);
-            if (predator.visual) { predator.visual.scale.setScalar((predator.visual.userData.baseScale as number) || 1); predator.visual.position.y = 0; }
+            if (predator.visual) { predator.visual.scale.setScalar((predator.visual.userData.baseScale as number) || 1); predator.visual.position.y = (predator.visual.userData.baseY as number || 0); }
             predator.mode = "patrol"; predator.cooldown = 2.5; persistPredatorState();
             setMessage(`LION ${predator.id} TERRITORY RECOVERED · A lion has returned to its den.`);
           }
