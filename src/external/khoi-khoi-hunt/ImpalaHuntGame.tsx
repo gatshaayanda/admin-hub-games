@@ -1147,7 +1147,7 @@ export default function ImpalaHuntGame() {
             // Precompile an incoming asset against the live scene's lighting
             // before mounting it. This uses KHR_parallel_shader_compile where
             // supported and avoids compiling a new material on its first frame.
-            void renderer.compileAsync(root, camera, scene).then(mountPreparedAsset).catch((error) => {
+            void renderer.compileAsync(root, camera, scene).then(mountPreparedAsset).catch((error: unknown) => {
               recordRuntimeError("ASSET SHADER PREP · " + (task.url.split("/").pop()?.split("?")[0] || "unknown") + " · " + (error instanceof Error ? error.message : String(error)));
               // Shader precompile is an optimisation, never a reason to lose an asset.
               mountPreparedAsset();
