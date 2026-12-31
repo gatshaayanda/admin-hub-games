@@ -2702,9 +2702,9 @@ export default function ImpalaHuntGame() {
           if (visual) mixer.uncacheRoot(visual);
         }
         if (visual) {
-          const skeletons = new Set<THREE.Skeleton>();
+          const skeletons = new Set<any>();
           visual.traverse((object: THREE.Object3D) => {
-            const mesh = object as THREE.SkinnedMesh;
+            const mesh = object as any;
             if (mesh.isSkinnedMesh && mesh.skeleton) skeletons.add(mesh.skeleton);
           });
           skeletons.forEach((skeleton) => skeleton.dispose());
