@@ -7,7 +7,7 @@ This document records the active-field rules introduced for the Khoi Khoi Hunt g
 - The player hunts prey, retrieves a carcass and delivers it to the village.
 - Each delivered prey carcass adds **2 spears**, subject to a **20-spear carrying cap**.
 - Each lion kill records a **lion trophy** and adds **5 spears**, subject to the same cap.
-- Sticks and stones remain optional supply gathering and crafting paths when the spear reserve is low.
+- Sticks and stones remain optional supply gathering and crafting paths only when the carried spear reserve is three or fewer. Selective hunting and returning carcasses is the normal field objective.
 - Local career records retain lion trophies, carcasses delivered, spears earned and successful carcass hunts. Death-milestone archives include trophy and delivery counts. Wildlife extinction creates a separate local field archive.
 
 ## Wildlife balance
@@ -24,7 +24,7 @@ The live prey count is summarized against these player-facing thresholds:
 
 Three lion territories feed locally. Each living lion can take a nearby prey animal on a staggered 90-second feeding interval. Lion kills become ordinary recoverable prey carcasses and count against the population.
 
-When the total prey count is below the prosperity target, each species may recover toward its species target on a 30-second recovery clock, subject to its habitat cap and carcass-retention limits. A lion carcass remains in its three-minute lifecycle before that territory's lion returns. The player can use this reprieve to let the herds recover toward the prosperous threshold.
+When prey is between 40 and 54, species may recover toward their targets. Below 40, recovery is deliberately gated until at least one of the three lions has been killed, creating the intended three-minute reprieve. Recovery then advances on a 30-second per-species clock, subject to habitat caps and carcass-retention limits. A lion carcass remains in its three-minute lifecycle before that territory's lion returns. The player can use this reprieve to let the herds recover toward the prosperous threshold.
 
 ## Simulation boundary
 

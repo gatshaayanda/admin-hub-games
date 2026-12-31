@@ -3501,9 +3501,12 @@ export default function ImpalaHuntGame() {
           const belowHuntable = totalLivingPrey < 40;
           const predatorReprieve = livingLionCount < 3;
           const recoveryAllowed = !belowHuntable || predatorReprieve;
-          if ((!belowProsperityTarget || !recoveryAllowed) && living >= rule.recoveryThreshold || cappedPopulation >= rule.cap) { populationRecoveryClock[species] = 0; return; }
+          if (!belowProsperityTarget || !recoveryAllowed || cappedPopulation >= rule.cap || living >= rule.target) {
+            populationRecoveryClock[species] = 0;
+            return;
+          }
           populationRecoveryClock[species] += elapsed;
-          if (populationRecoveryClock[species] < 30 || living >= rule.target || !belowProsperityTarget || !recoveryAllowed) return;
+          if (populationRecoveryClock[species] < 30) return;
           const habitats = herdPlans.filter((p) => p.species === species);
           for (let attempt = 0; attempt < 12; attempt++) {
             const habitat = habitats[Math.floor(random() * habitats.length)];
