@@ -2012,12 +2012,16 @@ export default function ImpalaHuntGame() {
         (puff.material as THREE.MeshBasicMaterial).opacity = .25 + strength * .06;
       }
     };
-    // Subtle, narrow airflow streaks sit beside the hunter during sprint-flight.
-    // They move rearward with the slipstream; ground dust remains a separate
-    // grounded-running effect. A small pool avoids per-frame allocations.
+    // Visible aerodynamic slipstream: longer pale wind ribbons peel off both
+    // sides of the hunter and stream behind the body in flight. Keep a fixed
+    // pool so the stronger Superman-like effect adds no per-frame allocations
+    // or extra draw calls beyond the existing ten-particle budget.
     const flightGustPool: THREE.Mesh[] = [];
-    const flightGustGeometry = new THREE.CapsuleGeometry(.028, .36, 2, 5);
-    const flightGustMaterial = new THREE.MeshBasicMaterial({ color: "#e7eee9", transparent: true, opacity: .16, depthWrite: false });
+    const flightGustGeometry = new THREE.CapsuleGeometry(.022, .64, 2, 5);
+    const flightGustMaterial = new THREE.MeshBasicMaterial({
+      color: "#eaf5f7", transparent: true, opacity: .24, depthWrite: false,
+      blending: (THREE as any).AdditiveBlending,
+    });
     for (let i = 0; i < 10; i += 1) {
       const gust = new THREE.Mesh(flightGustGeometry, flightGustMaterial.clone());
       gust.visible = false;
@@ -2841,28 +2845,38 @@ export default function ImpalaHuntGame() {
         }
       }
       dustPool.forEach(puff => { if (!puff.visible) return; const life = (puff.userData.life as number) - dt; puff.userData.life = life; puff.position.y += dt * ((puff.userData.riseSpeed as number) || .65); puff.scale.multiplyScalar(1 + dt * 1.8); (puff.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / .65) * .3; if (life <= 0) puff.visible = false; });
-      const sprintFlying = flightMotion.height > 1.35 && boosting && moving;
-      if (sprintFlying) {
+      // Airflow follows all moving flight, not only boosted flight. Sprinting
+      // makes the slipstream longer/brighter; a gentle glide still has visible air.
+      const flyingWithMotion = flightMotion.height > 1.35 && moving;
+      const flightWindIntensity = clamp(actualSpeed / 8.2, .24, 1);
+      if (flyingWithMotion) {
         flightGustClock += dt;
-        if (flightGustClock >= .085) {
+        const gustInterval = .095 - flightWindIntensity * .035;
+        if (flightGustClock >= gustInterval) {
           flightGustClock = 0;
           const gust = flightGustPool.find(particle => !particle.visible);
           if (gust) {
             gust.visible = true;
             const lateral = new THREE.Vector3(movementForward.z, 0, -movementForward.x);
             const side = Math.random() < .5 ? -1 : 1;
-            const crosswind = (Math.random() - .5) * .55;
+            const crosswind = (Math.random() - .5) * (.38 + flightWindIntensity * .42);
+            const sideOffset = .48 + Math.random() * .28;
             gust.position.set(
-              hunter.position.x + lateral.x * side * (.48 + Math.random() * .16),
-              hunter.position.y + .38 + Math.random() * .32,
-              hunter.position.z + lateral.z * side * (.48 + Math.random() * .16),
+              hunter.position.x + lateral.x * side * sideOffset - movementForward.x * .12,
+              hunter.position.y + .32 + Math.random() * 1.05,
+              hunter.position.z + lateral.z * side * sideOffset - movementForward.z * .12,
             );
-            const slipstream = movementForward.clone().multiplyScalar(-1).addScaledVector(lateral, crosswind).normalize();
+            const slipstream = movementForward.clone().multiplyScalar(-1)
+              .addScaledVector(lateral, crosswind)
+              .add(new THREE.Vector3(0, (Math.random() - .5) * .16, 0))
+              .normalize();
             gust.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), slipstream);
-            gust.scale.set(.82 + Math.random() * .2, .82 + Math.random() * .22, .82 + Math.random() * .2);
-            gust.userData.life = .24 + Math.random() * .1;
-            gust.userData.drift = slipstream.multiplyScalar(1.8 + actualSpeed * .1);
-            gust.userData.baseOpacity = .11 + Math.random() * .07;
+            const width = .76 + Math.random() * .3;
+            gust.scale.set(width, 1.25 + flightWindIntensity * 1.05 + Math.random() * .45, width);
+            gust.userData.life = .38 + Math.random() * .14;
+            gust.userData.drift = slipstream.multiplyScalar(2.35 + actualSpeed * .16);
+            gust.userData.baseOpacity = .18 + flightWindIntensity * .11 + Math.random() * .055;
+            gust.userData.phase = Math.random() * Math.PI * 2;
             (gust.material as THREE.MeshBasicMaterial).opacity = gust.userData.baseOpacity;
           }
         }
@@ -2874,8 +2888,9 @@ export default function ImpalaHuntGame() {
         const life = (gust.userData.life as number) - dt;
         gust.userData.life = life;
         gust.position.addScaledVector(gust.userData.drift as THREE.Vector3, dt);
-        gust.scale.multiplyScalar(1 + dt * .45);
-        (gust.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / .34) * (gust.userData.baseOpacity as number);
+        gust.position.y += Math.sin(now * .008 + (gust.userData.phase as number)) * dt * .12;
+        gust.scale.multiplyScalar(1 + dt * .3);
+        (gust.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / .52) * (gust.userData.baseOpacity as number);
         if (life <= 0) gust.visible = false;
       });
 
