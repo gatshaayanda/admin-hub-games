@@ -2593,6 +2593,8 @@ export default function ImpalaHuntGame() {
 
     // Wildlife brain/navigation runs at 12 Hz; RAF remains continuous for camera and scene rendering.
     let wildlifeSimulationAccumulator = 0;
+    let predatorFeedingClock = 0;
+    const lastLionFeedAt: Record<number, number> = { 1: 0, 2: 30, 3: 60 };
     const render = (now: number) => {
       if (now - lastPresentedFrame < targetFrameMs) { raf = requestAnimationFrame(render); return; }
       const rawFrameMs = lastPresentedFrame ? now - lastPresentedFrame : targetFrameMs;
@@ -2731,8 +2733,8 @@ export default function ImpalaHuntGame() {
             try { window.localStorage.setItem("khoi-hunt-village-sticks", String(nextSticks)); window.localStorage.setItem("khoi-hunt-village-rocks", String(nextRocks)); } catch { /* session inventory remains available */ }
             setVillageSticks(nextSticks); setVillageRocks(nextRocks);
             spearCountRef.current += craftable; setSpearCount(spearCountRef.current);
-            setMessage(`SPEAR CRAFTING · Made ${craftable} spear${craftable === 1 ? "" : "s"} from ${craftable} sticks and ${craftable} stones. Stock: ${spearCountRef.current}/10.`);
-          } else setMessage("SPEAR CRAFTING · Bring one stick and one stone per spear, or make room in your 10-spear supply.");
+            setMessage(`SPEAR CRAFTING · Made ${craftable} spear${craftable === 1 ? "" : "s"} from ${craftable} sticks and ${craftable} stones. Stock: ${spearCountRef.current}/20.`);
+          } else setMessage("SPEAR CRAFTING · Bring one stick and one stone per spear, or make room in your 20-spear supply.");
         } else setMessage("MOVE CLOSER TO A GATHERING SITE OR VILLAGE WORKBENCH TO INTERACT.");
       }
       const steer = input.steer;
@@ -3270,6 +3272,8 @@ export default function ImpalaHuntGame() {
                 huntedBySpecies: { ...archiveRunSpecies },
                 lionTrophies: archiveRunLionTrophies,
                 carcassesDelivered: archiveRunCarcassesDelivered,
+                lionTrophies: archiveRunLionTrophies,
+                carcassesDelivered: archiveRunCarcassesDelivered,
               };
               try {
                 const prior = JSON.parse(window.localStorage.getItem("khoi-hunt-death-archive") || "[]");
@@ -3526,6 +3530,44 @@ export default function ImpalaHuntGame() {
         savedWildlifeAt = 0; carcassPopulationChanged = true;
       }
       if (carcassPopulationChanged) persistWildlifePopulation();
+      // Territory lions hunt locally on a slow ecological clock. Their kills
+      // become real recoverable carcasses and count against the shared prey population.
+      if (startedRef.current) {
+        predatorFeedingClock += dt;
+        if (predatorFeedingClock >= 1) {
+          predatorFeedingClock = 0;
+          const predators = [
+            { id: 1, root: lion, dead: lionDead },
+            ...extraLions.map((predator) => ({ id: predator.id, root: predator.root, dead: predator.dead })),
+          ];
+          predators.forEach((predator) => {
+            if (predator.dead || now - lastLionFeedAt[predator.id] < 90000) return;
+            let nearest: THREE.Group | undefined;
+            let nearestDistance = 17;
+            herd.forEach((animal) => {
+              if (animal.userData.hunted || animal.userData.populationRetired) return;
+              const distance = animal.position.distanceTo(predator.root.position);
+              if (distance < nearestDistance) { nearest = animal; nearestDistance = distance; }
+            });
+            if (!nearest) return;
+            const prey = nearest;
+            prey.userData.hunted = true;
+            prey.userData.predatorKilled = true;
+            prey.userData.hitStart = now;
+            prey.userData.fallStart = now;
+            prey.userData.fallComplete = true;
+            prey.userData.hitOrigin = prey.position.clone();
+            prey.userData.hitDirection = new THREE.Vector3(prey.position.x - predator.root.position.x, 0, prey.position.z - predator.root.position.z).normalize();
+            prey.userData.fallRotation = prey.rotation.z;
+            prey.userData.fallRotationY = prey.rotation.y;
+            prey.userData.fallDirection = prey.userData.hitDirection.x >= 0 ? 1 : -1;
+            prey.position.y = .025;
+            prey.rotation.z += prey.userData.fallDirection * Math.PI / 2;
+            lastLionFeedAt[predator.id] = now;
+            persistWildlifePopulation();
+          });
+        }
+      }
       if (startedRef.current) wildlifeSimulationAccumulator += dt;
       else wildlifeSimulationAccumulator = 0;
       if (startedRef.current && wildlifeSimulationAccumulator >= 1 / 12) {
@@ -4000,12 +4042,12 @@ export default function ImpalaHuntGame() {
           preyTrendSampleAt = now;
         }
         const livingLions = (lionLoaded && !lionDead ? 1 : 0) + extraLions.filter((predator) => predator.loaded && !predator.dead).length;
-        const predatorPressure = ecosystem.shouldReducePredators;
         const ecosystem = getEcosystemReading(livingPrey, livingLions);
+        const predatorPressure = ecosystem.shouldReducePredators;
         setEcoReading(ecosystem);
         const preyCondition = ecosystem.stage === "critical" || ecosystem.stage === "extinct" ? "critical"
           : ecosystem.stage === "under-pressure" ? "under-pressure"
-            : ecosystem.stage === "huntable" ? "recovering" : "balanced";
+            : "balanced";
         const sticksStock = Math.max(0, Number(window.localStorage.getItem("khoi-hunt-village-sticks") || 0));
         const rocksStock = Math.max(0, Number(window.localStorage.getItem("khoi-hunt-village-rocks") || 0));
         const nextEcoTasks = generateVillageTasks({
