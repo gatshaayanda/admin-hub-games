@@ -361,7 +361,9 @@ export default function ImpalaHuntGame() {
     }
     // Lower the raster workload on handhelds and keep a modest cap on desktop.
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.0 : 1.25));
-    const targetFrameMs = isTouchDevice ? 1000 / 30 : 1000 / 60;
+    // Keep the phone's original responsive 60 Hz feel; do not impose an
+    // artificial 30 FPS ceiling that makes controls and locomotion look choppy.
+    const targetFrameMs = 1000 / 60;
     let lastPresentedFrame = 0;
     let diagnosticAt = 0, lastSceneScanAt = 0;
     let updateCostMs = 0, renderCostMs = 0, droppedSimulationMs = 0;
@@ -420,15 +422,21 @@ export default function ImpalaHuntGame() {
     diagnosticsPanel.append(diagnosticsHeading, diagnosticsReport, diagnosticsActions);
     diagnosticsRoot.append(diagnosticsToggle, diagnosticsPanel);
     host.appendChild(diagnosticsRoot);
+    const sampleWebGLErrorOnDemand = () => {
+      const glError = renderer.getContext().getError();
+      if (glError !== 0) recordRuntimeError("WEBGL ERROR · code 0x" + glError.toString(16));
+    };
     diagnosticsToggle.addEventListener("click", () => {
       diagnosticsPanel.hidden = !diagnosticsPanel.hidden;
       diagnosticsToggle.setAttribute("aria-expanded", String(!diagnosticsPanel.hidden));
+      if (!diagnosticsPanel.hidden) sampleWebGLErrorOnDemand();
     });
     diagnosticsClose.addEventListener("click", () => {
       diagnosticsPanel.hidden = true;
       diagnosticsToggle.setAttribute("aria-expanded", "false");
     });
     diagnosticsCopy.addEventListener("click", () => {
+      sampleWebGLErrorOnDemand();
       const textToCopy = latestDiagnosticText || diagnosticsReport.textContent || "No diagnostics captured yet.";
       if (!navigator.clipboard?.writeText) {
         diagnosticsCopy.textContent = "COPY NOT AVAILABLE";
@@ -2021,8 +2029,6 @@ export default function ImpalaHuntGame() {
       const p95 = samples.length ? samples[Math.min(samples.length - 1, Math.floor(samples.length * .95))] : 0;
       const worst = samples.length ? samples[samples.length - 1] : 0;
       const info = renderer.info;
-      const glError = renderer.getContext().getError();
-      if (glError !== 0) recordRuntimeError("WEBGL ERROR · code 0x" + glError.toString(16));
       if (now - lastSceneScanAt >= 5000) {
         sceneObjectStats = { objects: 0, meshes: 0, instanced: 0, skinned: 0, lights: 0 };
         scene.traverse((object: THREE.Object3D) => {
