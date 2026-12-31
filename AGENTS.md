@@ -6629,3 +6629,11 @@ Latest owner-supplied offline diagnostics (touch/mobile profile, 384×750, 8 CPU
 - The existing Running and Stand-To-Freehang FBX assets remain the sources; no new model, download, geometry, particles or animation mixer was added.
 - Added flight-lean boundary assertions. Service-worker cache is admin-hub-games-v80.
 - QA boundary: verify CI/build first, then check online Android flight at slow/fast speed, hover, turning, descent and landing. Source/CI verification does not prove the retargeted leg tracks bind correctly or that the resulting pose looks natural on the phone.
+
+
+## Khoi Khoi Hunt — Mobile HUD, Toast & Diagnostics Layout — December 31, 2026
+
+- Keep the gameplay HUD compact on narrow touch screens: status readouts occupy their own clipped rows and action toggles wrap instead of competing for one horizontal line.
+- Player messages are brief, non-interactive toast overlays below the HUD and fade away automatically; changing the message restarts the toast lifetime.
+- Keep the optional PERF toggle out of the upper HUD/toast stack, positioned above the touch controls. Its detailed report remains hidden until the player explicitly opens it.
+- This is a presentation-only correction. Do not change gameplay state, simulation cadence, diagnostic measurements, or controls while adjusting these overlays.
