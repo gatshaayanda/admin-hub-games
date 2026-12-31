@@ -2,34 +2,52 @@ import { describe, expect, it } from "vitest";
 import { generateVillageTasks } from "./village-eco-monitor";
 
 describe("generateVillageTasks", () => {
-  const healthy = { livingPrey: 20, foodStock: 4, lionThreat: false, firewoodStock: 4, stoneStock: 4 };
+  const healthy = {
+    livingPrey: 55,
+    foodStock: 3,
+    predatorPressure: false,
+    preyCondition: "balanced" as const,
+  };
 
-  it("does not issue a lion-kill task just because a lion exists", () => {
+  it("does not ask for a lion kill merely because one lion exists or is nearby", () => {
     const tasks = generateVillageTasks(healthy);
-    expect(tasks.some((task) => task.id === "protect")).toBe(false);
     expect(tasks).toHaveLength(1);
-    expect(tasks[0].title).toBe("Explore and observe");
+    expect(tasks[0].id).toBe("observe");
   });
 
-  it("asks for food only when stores are low and living prey is available", () => {
-    expect(generateVillageTasks({ ...healthy, foodStock: 0 }).some((task) => task.id === "hunt")).toBe(true);
-    expect(generateVillageTasks({ ...healthy, foodStock: 0, livingPrey: 0 }).some((task) => task.id === "hunt")).toBe(false);
+  it("asks for one clean food hunt when stores are low and herds are healthy", () => {
+    const task = generateVillageTasks({ ...healthy, foodStock: 0 })[0];
+    expect(task.id).toBe("hunt");
+    expect(task.completion).toContain("one clean hunt");
+    expect(task.reward).toContain("Leave the rest of the herd alive");
   });
 
-  it("prioritises an active predator threat", () => {
-    const tasks = generateVillageTasks({ ...healthy, lionThreat: true });
-    expect(tasks[0].id).toBe("protect");
-    expect(tasks[0].priority).toBe("URGENT");
+  it("prioritises reducing lions when predator pressure is genuinely high", () => {
+    const task = generateVillageTasks({ ...healthy, predatorPressure: true })[0];
+    expect(task.id).toBe("protect");
+    expect(task.priority).toBe("URGENT");
+    expect(task.title).toBe("Bring lion numbers down");
   });
 
-  it("issues transparent gathering tasks when stores are low", () => {
-    const tasks = generateVillageTasks({ ...healthy, firewoodStock: 0, stoneStock: 0 });
-    expect(tasks.map((task) => task.id)).toEqual(["sticks", "stones"]);
-    expect(tasks.every((task) => task.reason && task.location && task.completion && task.reward)).toBe(true);
+  it("pauses hunting while prey are under pressure", () => {
+    const task = generateVillageTasks({ ...healthy, foodStock: 0, preyCondition: "under-pressure" })[0];
+    expect(task.id).toBe("recover");
+    expect(task.priority).toBe("HIGH");
   });
 
-  it("does not tell the hunter to hunt when no prey remains", () => {
-    const tasks = generateVillageTasks({ ...healthy, foodStock: 0, livingPrey: 0 });
-    expect(tasks.some((task) => task.id === "hunt")).toBe(false);
+  it("pauses hunting while prey are recovering", () => {
+    expect(generateVillageTasks({ ...healthy, foodStock: 0, preyCondition: "recovering" })[0].id).toBe("recover");
+  });
+
+  it("treats critical or absent wildlife as a no-hunt state", () => {
+    expect(generateVillageTasks({ ...healthy, foodStock: 0, preyCondition: "critical" })[0].id).toBe("recover");
+    expect(generateVillageTasks({ ...healthy, livingPrey: 0, preyCondition: "unknown" })[0].id).toBe("recover");
+  });
+
+  it("does not invent gathering jobs before stick and stone interactions exist", () => {
+    const task = generateVillageTasks(healthy)[0];
+    expect(["protect", "hunt", "recover", "observe"]).toContain(task.id);
+    expect(task.reason).not.toContain("firewood");
+    expect(task.reason).not.toContain("building materials");
   });
 });
