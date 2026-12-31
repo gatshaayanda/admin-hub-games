@@ -968,6 +968,14 @@ export default function ImpalaHuntGame() {
     });
     const wildlifeModelTemplates = new Map<HerdSpecies, { source: THREE.Group; animations: any[] }>();
     const modelLoader = new GLTFLoader();
+    type PendingGrab3DLoad = {
+      url: string;
+      onReady: (root: THREE.Group, animations: any[]) => void;
+      onError?: () => void;
+    };
+    const grab3DQueue: PendingGrab3DLoad[] = [];
+    let activeGrab3DLoads = 0;
+    const maxConcurrentGrab3DLoads = isTouchDevice ? 2 : 4;
     const beginAssetLoad = (url: string) => {
       const name = url.split("/").filter(Boolean).pop()?.split("?")[0] || "unknown asset";
       const startedAt = performance.now();
@@ -1068,35 +1076,52 @@ export default function ImpalaHuntGame() {
         addCollider(well.position.x,well.position.z,1.15,2.5);addProjectileBlocker(well.position.x,well.position.z,1.15,2.5);
       }
     };
+    const pumpGrab3DQueue = () => {
+      while (activeGrab3DLoads < maxConcurrentGrab3DLoads && grab3DQueue.length) {
+        const task = grab3DQueue.shift()!;
+        activeGrab3DLoads++;
+        const finishAsset = beginAssetLoad(task.url);
+        let settled = false;
+        const complete = (status: "loaded" | "failed") => {
+          if (settled) return;
+          settled = true;
+          finishAsset(status);
+          activeGrab3DLoads = Math.max(0, activeGrab3DLoads - 1);
+          // Let the current frame return before admitting the next model parse.
+          window.setTimeout(pumpGrab3DQueue, isTouchDevice ? 110 : 35);
+        };
+        modelLoader.load(task.url, (gltf) => {
+          const root = gltf.scene as THREE.Group;
+          let meshCount = 0;
+          root.traverse((object: THREE.Object3D) => { if ((object as THREE.Mesh).isMesh) meshCount++; });
+          if (meshCount === 0) {
+            complete("failed");
+            recordRuntimeError("EMPTY GLB · " + (task.url.split("/").pop()?.split("?")[0] || "unknown") + " · fallback used");
+            console.warn("[Khoi Hunt] Grab3D returned an empty scene; using visible camp fallback:", task.url);
+            addGrab3DFallback(task.url);
+            return;
+          }
+          try {
+            prepareGrab3D(root);
+            task.onReady(root, gltf.animations || []);
+            complete("loaded");
+          } catch (error) {
+            complete("failed");
+            recordRuntimeError("ASSET SETUP ERROR · " + (task.url.split("/").pop()?.split("?")[0] || "unknown") + " · " + (error instanceof Error ? error.message : String(error)));
+            if (task.onError) task.onError();
+            else addGrab3DFallback(task.url);
+          }
+        }, undefined, (error) => {
+          complete("failed");
+          recordRuntimeError("ASSET LOAD FAILED · " + (task.url.split("/").pop()?.split("?")[0] || "unknown") + " · " + (error instanceof Error ? error.message : String(error)));
+          if (task.onError) task.onError();
+          else addGrab3DFallback(task.url);
+        });
+      }
+    };
     const loadGrab3D = (url: string, onReady: (root: THREE.Group, animations: any[]) => void, onError?: () => void) => {
-      const finishAsset = beginAssetLoad(url);
-      modelLoader.load(url, (gltf) => {
-        const root = gltf.scene as THREE.Group;
-        let meshCount = 0;
-        root.traverse((object: THREE.Object3D) => { if ((object as THREE.Mesh).isMesh) meshCount++; });
-        if (meshCount === 0) {
-          finishAsset("failed");
-          recordRuntimeError("EMPTY GLB · " + (url.split("/").pop()?.split("?")[0] || "unknown") + " · fallback used");
-          console.warn("[Khoi Hunt] Grab3D returned an empty scene; using visible camp fallback:", url);
-          addGrab3DFallback(url);
-          return;
-        }
-        try {
-          prepareGrab3D(root);
-          onReady(root, gltf.animations || []);
-          finishAsset("loaded");
-        } catch (error) {
-          finishAsset("failed");
-          recordRuntimeError("ASSET SETUP ERROR · " + (url.split("/").pop()?.split("?")[0] || "unknown") + " · " + (error instanceof Error ? error.message : String(error)));
-          if (onError) onError();
-          else addGrab3DFallback(url);
-        }
-      }, undefined, (error) => {
-        finishAsset("failed");
-        recordRuntimeError("ASSET LOAD FAILED · " + (url.split("/").pop()?.split("?")[0] || "unknown") + " · " + (error instanceof Error ? error.message : String(error)));
-        if (onError) onError();
-        else addGrab3DFallback(url);
-      });
+      grab3DQueue.push({ url, onReady, onError });
+      pumpGrab3DQueue();
     };
     type StaticModelPlacement = { x: number; y: number; z: number; rotationY?: number; scale?: number };
     const addInstancedModelGrid = (source: THREE.Object3D, placements: StaticModelPlacement[], target: THREE.Group | THREE.Scene = scene) => {
@@ -2035,7 +2060,7 @@ export default function ImpalaHuntGame() {
         "CANVAS: " + diagnosticDrawingBuffer.x + "x" + diagnosticDrawingBuffer.y + " px · DPR " + renderer.getPixelRatio().toFixed(2) + " · shadows " + (renderer.shadowMap.enabled ? "ON" : "OFF") + " · WebGL " + (contextLost ? "LOST" : "OK"),
         "SCENE: " + sceneObjectStats.objects + " objects · " + sceneObjectStats.meshes + " meshes · " + sceneObjectStats.instanced + " instanced · " + sceneObjectStats.skinned + " skinned · " + sceneObjectStats.lights + " lights",
         "WILDLIFE: " + living + " living · " + herd.length + " retained records · " + mixers + " animal mixers · AI 12 Hz",
-        "ASSETS: " + assetLoaded + " loaded · " + assetPending + " pending · " + assetFailed.length + " failed (tracked GLBs/FBX)",
+        "ASSETS: " + assetLoaded + " loaded · " + assetPending + " loading · " + grab3DQueue.length + " queued · " + activeGrab3DLoads + " active · " + assetFailed.length + " failed",
         memory ? "JS HEAP: " + (memory.usedJSHeapSize / 1048576).toFixed(1) + " MB / " + (memory.jsHeapSizeLimit / 1048576).toFixed(0) + " MB limit" : "JS HEAP: not exposed by this mobile browser",
         "GPU FRAME TIME: not exposed by standard WebGL; render submit is CPU-side only."
       ];
