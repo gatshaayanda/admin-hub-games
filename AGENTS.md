@@ -6555,3 +6555,19 @@ Latest owner-supplied offline diagnostics (touch/mobile profile, 384×750, 8 CPU
 - GitHub Actions build/test verification and owner Android QA must be checked against the exact resulting main commit before claiming success.
 - The gathering pickup/inventory system remains a separate next slice; the current task board surfaces those needs and completion criteria without pretending that the interaction already works.
 - This checkpoint does not expand the animal population or claim a complete ecosystem model. Keep the current population architecture and mobile performance gates unchanged.
+
+## Khoi Khoi Hunt — Village Eco-Monitor Decision Rules Checkpoint — December 31, 2026
+
+### Implemented on main
+- Simplified village guidance to one clear current job: reduce genuinely high lion pressure, pause hunting while prey are under pressure/recovering/critical, hunt one clean animal only when food is low and herds are available, otherwise explore and observe.
+- Replaced the previous active-chase lion trigger. The monitor now accepts an explicit `predatorPressure` signal from the future predator simulation; a lion merely existing, patrolling or approaching the hunter is not treated as proof of excessive population.
+- Added an explicit `preyCondition` input (`balanced`, `recovering`, `under-pressure`, `critical`, `unknown`). Until the predator/ecology layer supplies a measured trend, the live game reports `unknown`; it does not invent a recovery or pressure state.
+- The live monitor currently reads living prey and delivered village food. The single-lion predator population/feeding model is the next gameplay slice and will supply the pressure and prey-condition signals.
+- Removed fake firewood/stone tasks. They will return only after their pickup/inventory interactions are real and completable.
+- Updated the saved/new field-record guidance and the board note to explain the current job in plain language and state exactly which ecology readings are live versus awaiting the lion simulation.
+- Preserved wildlife counts, saved populations, carcass debt, recovery policy, hunting/carrying, flight, map and performance cadence. No new animals, models or rendering work.
+- Advanced service-worker cache from v72 to v73.
+
+### Verification boundary
+- Added focused tests for high predator pressure, balanced hunting, one-clean-hunt guidance, no-hunt recovery states, and absence of fake gathering tasks.
+- GitHub Actions build/test and actual Android QA must be checked against this exact main commit. This checkpoint does not claim that lion feeding, multiple-lion population, herd trends or gathering pickups are implemented.
