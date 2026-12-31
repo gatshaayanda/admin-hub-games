@@ -10,6 +10,7 @@ const base = {
   movingNoise: false,
   shotNoise: false,
   lionThreat: false,
+  weaponHeld: true,
 };
 
 describe("evaluateWildlifeAwareness", () => {
@@ -42,8 +43,15 @@ describe("evaluateWildlifeAwareness", () => {
     expect(result.detected).toBe(false);
   });
 
-  it("keeps lion threat independent of ground wildlife awareness", () => {
-    const result = evaluateWildlifeAwareness({ ...base, hunterHeight: 20, lionThreat: true });
+  it("lets prey continue normal behaviour while the hunter is unarmed", () => {
+    const result = evaluateWildlifeAwareness({ ...base, weaponHeld: false, movingNoise: true, shotNoise: true });
+    expect(result.seesHunter).toBe(false);
+    expect(result.hearsHunter).toBe(false);
+    expect(result.detected).toBe(false);
+  });
+
+  it("keeps lion threat independent of whether the hunter is armed", () => {
+    const result = evaluateWildlifeAwareness({ ...base, weaponHeld: false, hunterHeight: 20, lionThreat: true });
     expect(result.detected).toBe(true);
   });
 });
