@@ -1,0 +1,50 @@
+# Khoi Khoi Hunt — Wildlife Asset Expansion Status
+
+**Status date:** 2026-12-31  
+**Branch:** `main`  
+**Scope:** wildlife asset expansion and asset-delivery readiness
+
+## Current implementation baseline
+
+- The game currently declares seven herd species: impala, zebra, wildebeest, kudu, elephant, rhino, and giraffe.
+- `makeHerdAnimal()` supplies procedural fallback meshes.
+- Existing wildlife construction uses species population plans, model attachment through `attachWildlifeModel`, and the shared Three.js GLTF loading infrastructure.
+- The source inspected on 2026-12-31 is `src/external/khoi-khoi-hunt/ImpalaHuntGame.tsx` at blob SHA `453e3061a27ba4830b066ee07ff948abd8022220`.
+- New candidate assets have been located in the user's Dropbox and temporary download URLs were successfully generated. This confirms file metadata/link availability, not binary integrity, rig compatibility, animation behavior, or game integration.
+
+## Newly supplied candidate models
+
+| Candidate species | File | Dropbox-reported size | Status |
+|---|---|---:|---|
+| Grizzly bear | `grizzly-bear-rigged.glb` | 21,541,456 bytes (~21.5 MB) | Not yet downloaded into repository workspace or inspected for clips/rig |
+| Golden hamster | `golden-hamster-rigged.glb` | 18,632,700 bytes (~18.6 MB) | Not yet downloaded into repository workspace or inspected for clips/rig |
+| Dromedary camel | `dromedary-camel-rigged.glb` | 15,747,964 bytes (~15.7 MB) | Not yet downloaded into repository workspace or inspected for clips/rig |
+| Ostrich (Animundo) | `animundo-ostrich.glb` | 68,232 bytes (~68 KB) | Candidate lightweight asset; animation/rig validation still pending |
+
+Source links supplied by the owner:
+- Grizzly bear: https://www.dropbox.com/scl/fi/rjk6wj4blwnpld2hb7tso/grizzly-bear-rigged.glb?rlkey=4hvqcpplp2wetsw0m8rexscvl&st=wiwobr82&dl=0
+- Golden hamster: https://www.dropbox.com/scl/fi/ybpf2c3plu2rv3h2hmmgl/golden-hamster-rigged.glb?rlkey=hpyaghbmzaqbvdxjnfvljfrbe&st=lyvieuar&dl=0
+- Dromedary camel: https://www.dropbox.com/scl/fi/jd8ume8g74kvzgczc405v/dromedary-camel-rigged.glb?rlkey=n19mjtl08cxkqf5h4wnsh276p&st=azysrhbp&dl=0
+- Ostrich: https://www.dropbox.com/scl/fi/uz2djdxop2prvfrccnsp3/animundo-ostrich.glb?rlkey=5ttuhjpj5gpabowsiykshreee&st=8gybjjg1&dl=0
+
+## Delivery blocker / honest boundary
+
+The available Dropbox integration can generate temporary download links and report file sizes, but the present repository-editing path has not provided the binary bytes in a workspace that can validate and commit them. GitHub's connected file APIs support UTF-8 text updates and explicitly reject binary downloads; the local container download attempt previously failed due to unavailable network DNS.
+
+**Therefore, none of these four models is currently committed, referenced by the game, or claimed as tested.** Do not add loader paths pointing at absent files and do not claim animation retargeting, build success, deployed QA, or mobile QA until those steps are actually performed.
+
+## Next integration steps
+
+1. Transfer the GLB binary files into the repository workspace; verify each file's GLB header and exact byte count against the supplied Dropbox metadata.
+2. Inspect scene hierarchy, meshes/materials, skeleton/bone names, animation clip names/durations, and scale/orientation for each model using a GLTF inspection script/tool.
+3. Establish whether clips can be played directly with Three.js AnimationMixer or need retargeting; use fallback procedural movement when a model has no usable locomotion clip.
+4. Add assets and attribution/license records where applicable. Ostrich credit/license must be verified from its source asset metadata/provider before public distribution.
+5. Integrate species in a controlled population budget. Reuse loaded templates and cloned skeletons; avoid creating an unbounded per-animal animation/mixer workload.
+6. Add tests for species configuration, asset loading/fallback behavior, and population constraints. Run typecheck, tests, production build, and the repo's relevant checks.
+7. Push implementation separately from this status-only documentation change; verify CI status and deployment availability. Phone QA remains owner/device validation.
+
+## Work log
+
+- 2026-12-31: Inspected current wildlife roster, procedural fallback, and GLTF integration entry point.
+- 2026-12-31: Resolved temporary Dropbox download-link metadata for the four supplied GLBs; binary transfer and model inspection are still pending.
+- 2026-12-31: Added this status handoff to accurately record the current state and avoid implying completed integration.
