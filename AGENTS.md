@@ -6536,3 +6536,22 @@ Latest owner-supplied offline diagnostics (touch/mobile profile, 384×750, 8 CPU
 - Online reference research was used to inform the procedural village shapes/material cues: round mud/earthen walls, conical thatch roofs, decorated earthen surfaces, and family-yard/compound forms. These are broad visual cues, not a claim that the game recreates a specific historical homestead or community.
 - GitHub CI/build verification is still required for this source checkpoint.
 - This commit has not yet received a new deployed-device QA session. Preserve the owner-confirmed prior gold baseline; once a deployment from this checkpoint is available, compare the village visuals and PERF report, then repeat offline launch/play. Do not claim the new fallback art is device-verified before that test.
+
+## Khoi Khoi Hunt — Village Eco-Monitor & Field Guidance Checkpoint — December 31, 2026
+
+### Implemented on main
+- Added a pure, deterministic village-eco-monitor.ts rules module and focused Vitest coverage. It derives transparent tasks from living prey, delivered village food, and an explicit active-lion-threat signal; it does not infer danger merely from the lion existing.
+- Added a phone-readable VILLAGE ECO-MONITOR board showing why each task exists, priority, where to go, completion condition and village benefit.
+- The live monitor reads the current retained wildlife records and the existing locally saved village delivery count. A hunt task is issued only when food deliveries are low and living prey remains.
+- The lion task is issued only while the lion is actively chasing/attacking and is close to the village or hunter. A patrolling lion alone does not trigger a kill request.
+- Stick and stone needs are shown as the next resource priorities, but the board explicitly says their collection actions are not yet connected. Do not claim these gathering tasks can be completed until the shared pickup/inventory interaction slice is implemented and device-tested.
+- Replaced the opening saved-record toast with plain-language direction to open the task board. Simplified the HUD to player-facing travel, carry, spear, health and delivered-food information.
+- Corrected the world-map facing arrow convention: north-facing (the hunter's zero-yaw forward direction) now points up instead of down. Added a separate gold travel-direction line derived from actual world-space X/Z velocity, so facing and movement can differ visibly.
+- Preserved the field camp spawn, village stations, spear supply, hunting, carcass delivery, wildlife population, wildlife AI cadence, chase camera and flight logic. No new meshes, models, animation clips or recurring rendering work were added.
+- Advanced the service-worker cache from v71 to v72.
+
+### Verification boundary
+- Pure rules tests cover healthy stores/no urgent work, no prey/no hunt task, active lion threat priority, and explicit stick/stone gathering needs.
+- GitHub Actions build/test verification and owner Android QA must be checked against the exact resulting main commit before claiming success.
+- The gathering pickup/inventory system remains a separate next slice; the current task board surfaces those needs and completion criteria without pretending that the interaction already works.
+- This checkpoint does not expand the animal population or claim a complete ecosystem model. Keep the current population architecture and mobile performance gates unchanged.
