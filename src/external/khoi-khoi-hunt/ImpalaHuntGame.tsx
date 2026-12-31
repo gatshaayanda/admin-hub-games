@@ -394,7 +394,7 @@ export default function ImpalaHuntGame() {
 
     // Touch-accessible diagnostics stay inside the game; desktop developer tools are not required.
     const diagnosticsRoot = document.createElement("div");
-    diagnosticsRoot.style.cssText = "position:absolute;z-index:40;top:8px;left:8px;max-width:calc(100% - 16px);font:10px/1.4 ui-monospace,monospace;color:#edf4df;pointer-events:auto";
+    diagnosticsRoot.style.cssText = "position:absolute;z-index:40;top:118px;left:8px;max-width:calc(100% - 16px);font:10px/1.4 ui-monospace,monospace;color:#edf4df;pointer-events:auto";
     const diagnosticsToggle = document.createElement("button");
     diagnosticsToggle.type = "button";
     diagnosticsToggle.textContent = "PERF · measuring";
