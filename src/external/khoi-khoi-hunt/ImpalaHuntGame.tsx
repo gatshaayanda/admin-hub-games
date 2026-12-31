@@ -3272,8 +3272,6 @@ export default function ImpalaHuntGame() {
                 huntedBySpecies: { ...archiveRunSpecies },
                 lionTrophies: archiveRunLionTrophies,
                 carcassesDelivered: archiveRunCarcassesDelivered,
-                lionTrophies: archiveRunLionTrophies,
-                carcassesDelivered: archiveRunCarcassesDelivered,
               };
               try {
                 const prior = JSON.parse(window.localStorage.getItem("khoi-hunt-death-archive") || "[]");
