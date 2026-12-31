@@ -6396,3 +6396,46 @@ A feature or asset expansion is not complete because it compiles or appears in s
 - report source/build/deployment/device QA evidence separately.
 
 **Operating principle:** protect the playable world first. Expand its depth, behaviour, visual quality and enjoyment without quietly sacrificing responsiveness, wildlife, navigation or existing gameplay.
+
+
+## Khoi Khoi Hunt — Living Bushveld / Predator Ecosystem Roadmap — December 31, 2026
+
+The approved product direction is a living Botswana bushveld, not a chain of hunting missions. The player should be able to gather and observe peacefully, respond to genuine predator danger, hunt selectively, return resources to the village, and see wildlife populations recover over time. Preserve the existing third-person hunt, camp, separate village, map, spear controls, local saves, offline operation and phone-first performance.
+
+### Product rules
+- Keep the ecosystem deterministic and local-first. No Firebase, live network service, matchmaking or server-authoritative simulation is required for single-player ecology.
+- Use a bounded simulation clock and advance background ecology at intervals, never once per rendered frame. Persist meaningful state locally and resume it safely after reload/offline launch.
+- Ecological pressure must be evidence-led and legible: prey availability, food/water access, habitat and predator success influence pressure. Do not invent constant predation or force a hunting mission.
+- Village messages should communicate broad states (balanced, rising predator pressure, prey under pressure, critical, recovering) with hysteresis/cooldowns so messages do not flicker.
+- Hunting quality should reward accuracy, clean hunts, survival and conservation. Do not make raw kill count the only measure, and do not award bonus spears for wasteful firing.
+- Do not introduce illness/injury as an artificial way to make prey easy to hunt.
+
+### Predator implementation layers
+1. **Combat/lifecycle foundation (first implementation):** make the existing locally bundled lion huntable with individual health, spear collision that respects solid blockers, clear hit feedback, a persistent downed/carcass state and a delayed local respawn. Preserve the current fallback model and animation path. This first slice deliberately proves the lifecycle with the existing lion before multiplying active predators.
+2. **Combat readability:** add a readable attack wind-up, context-sensitive brace/block using the existing spear control (without adding another mobile button), and meaningful hunter damage/escape outcomes. Correct model-facing/animation orientation from evidence; never reverse movement blindly.
+3. **Three-lion territory:** after layer 1 and 2 pass mobile QA, introduce three individual lions with independent health, injury, patrol/stalk/chase/attack/retreat/feeding states, distance-tiered animation and bounded AI. Do not simply duplicate expensive full-rate animation.
+4. **Ecological connection:** connect actual predator feeding/success and prey population trends to the local ecosystem clock and village warnings. Predator replacement/recruitment must be delayed and pressure-dependent; avoid infinite respawn loops.
+5. **Hunting records/rewards:** extend the existing local archive with hit accuracy, clean hunts, lion encounters survived, lions defeated, earned spear bonuses and conservation outcomes. Keep historical archive data backwards compatible.
+
+### First-slice acceptance
+- A thrown spear can hit the lion only when its swept path reaches the lion before the first solid blocker; missed/blocked spears remain wasted and are not silently refunded.
+- The lion has multiple hits worth of health; a single spear does not instantly kill it.
+- A defeated lion remains visibly down as a carcass and its dead/respawn timestamp survives reload on the same device.
+- A delayed respawn restores the existing lion safely without resetting prey populations or player field records.
+- A dead lion cannot chase, attack, animate as living, or trigger prey fear.
+- The mobile diagnostics report predator state/health and per-species prey counts so the next phone report can distinguish population state from animation/asset state.
+- The existing local lion GLB and procedural fallback remain available offline. Do not add new remote model dependencies in this slice.
+
+### Performance and release boundaries
+- Preserve the current 12 Hz wildlife decision cadence, existing local GLB animation recovery, spear collision broad phase and phone diagnostics.
+- Keep the first slice to the existing lion; defer three-lion expansion until measured mobile performance supports it.
+- Do not alter the approved 64-animal initial habitat plan, species targets/caps, saved population, carcass debt, or wildlife recovery policy as part of predator combat.
+- Bump the service-worker cache version for a production release boundary. A build or precache entry is not proof of offline asset availability; the owner must perform the installed-PWA airplane-mode test.
+- Report source changes, CI/build, deployment and real Android/offline QA as separate evidence.
+
+### Next owner QA after this checkpoint
+1. Launch online once so the updated worker and local lion/prey assets are cached.
+2. Reload after the deployment is available; continue the existing field record rather than creating a new one unless intentionally testing a fresh save.
+3. Try the lion encounter and spear hit/carcass lifecycle if the lion is encountered.
+4. Open PERF → COPY REPORT after a sustained session and share the complete report, especially predator and per-species population diagnostics.
+5. Repeat launch in airplane mode. Report which assets still fail; do not infer success from the source manifest alone.
