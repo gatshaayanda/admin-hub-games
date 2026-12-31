@@ -27,18 +27,18 @@ const damp = (current: number, target: number, rate: number, dt: number) => curr
 const getWorldMapFacingAngle = (heading: number) => Math.atan2(-Math.sin(heading), Math.cos(heading)) + Math.PI;
 const ASSET_URLS = {
   // Grab3D CC0 environment basket supplied for Khoi Khoi Impala Hunt.
-  baobab: "https://grab3d.com/dl/baobab-tree/baobab-tree.glb",
-  firewoodPile: "https://grab3d.com/dl/firewood-pile/firewood-pile.glb",
-  miningNode: "https://grab3d.com/dl/mining-node-stone/mining-node-stone.glb",
-  deadTree: "https://grab3d.com/dl/dead-tree/dead-tree.glb",
-  villageWell: "https://grab3d.com/dl/village-well/village-well.glb",
-  craftingTable: "https://grab3d.com/dl/crafting-table/crafting-table.glb",
-  boulderRockSet: "https://grab3d.com/dl/boulder-rock-set/boulder-rock-set.glb",
-  woodLogBundle: "https://grab3d.com/dl/wood-log-bundle/wood-log-bundle.glb",
-  strawHut: "https://grab3d.com/dl/straw-hut/straw-hut.glb",
-  treeBranch: "https://grab3d.com/dl/tree-branch/tree-branch.glb",
-  woodenFence: "https://grab3d.com/dl/wooden-fence/wooden-fence.glb",
-  campfire: "https://grab3d.com/dl/campfire/campfire.glb",
+  baobab: "/assets/khoi-khoi-hunt/environment/baobab-tree/baobab-tree.glb",
+  firewoodPile: "/assets/khoi-khoi-hunt/environment/firewood-pile/firewood-pile.glb",
+  miningNode: "/assets/khoi-khoi-hunt/environment/mining-node-stone/mining-node-stone.glb",
+  deadTree: "/assets/khoi-khoi-hunt/environment/dead-tree/dead-tree.glb",
+  villageWell: "/assets/khoi-khoi-hunt/environment/village-well/village-well.glb",
+  craftingTable: "/assets/khoi-khoi-hunt/environment/crafting-table/crafting-table.glb",
+  boulderRockSet: "/assets/khoi-khoi-hunt/environment/boulder-rock-set/boulder-rock-set.glb",
+  woodLogBundle: "/assets/khoi-khoi-hunt/environment/wood-log-bundle/wood-log-bundle.glb",
+  strawHut: "/assets/khoi-khoi-hunt/environment/straw-hut/straw-hut.glb",
+  treeBranch: "/assets/khoi-khoi-hunt/environment/tree-branch/tree-branch.glb",
+  woodenFence: "/assets/khoi-khoi-hunt/environment/wooden-fence/wooden-fence.glb",
+  campfire: "/assets/khoi-khoi-hunt/environment/campfire/campfire.glb",
   crater: "https://dl.dropboxusercontent.com/scl/fi/wwj1pzqh2ta0tg64k9pf9/crater.glb?rlkey=4nlpsdctdm3f16u3jo9nmcbyj&dl=0",
   porcupine: "https://dl.dropboxusercontent.com/scl/fi/yxudb10sntuydbuie0f3u/crested-porcupine-rigged.glb?rlkey=3quzi74wh4gxnib5ok8x3kf8p&dl=0",
   clover: "https://dl.dropboxusercontent.com/scl/fi/v0z05bg69djy3w44s83e0/clover-patch.glb?rlkey=u8n800vsrtvv1jvgslkk2xybd&dl=0",
@@ -52,9 +52,9 @@ const ASSET_URLS = {
   animatedGiraffe: "/assets/khoi-khoi-hunt/wildlife/giraffe.glb",
   animatedRhino: "/assets/khoi-khoi-hunt/wildlife/rhino.glb",
   animatedWildebeest: "/assets/khoi-khoi-hunt/wildlife/wildebeest.glb",
-  beachSegment: "https://grab3d.com/dl/beach-segment/beach-segment.glb",
-  oceanWaveTile: "https://grab3d.com/dl/ocean-wave-tile/ocean-wave-tile.glb",
-  sandDune: "https://grab3d.com/dl/sand-dune/sand-dune.glb",
+  beachSegment: "/assets/khoi-khoi-hunt/environment/beach-segment/beach-segment.glb",
+  oceanWaveTile: "/assets/khoi-khoi-hunt/environment/ocean-wave-tile/ocean-wave-tile.glb",
+  sandDune: "/assets/khoi-khoi-hunt/environment/sand-dune/sand-dune.glb",
 };
 
 function makeHunter() {
@@ -1336,7 +1336,7 @@ export default function ImpalaHuntGame() {
             const angle = step / 12 * Math.PI * 2;
             const x = villageCenter.x + offsetX + Math.cos(angle) * radius;
             const z = villageCenter.z + offsetZ + Math.sin(angle) * radius;
-            if (!villageAreaClear(x, z, 2.8)) continue;
+            if (!villageAreaClear(x, z, 3.4)) continue;
             if (usedHutPositions.some((point) => Math.hypot(point.x - x, point.z - z) < 8)) continue;
             usedHutPositions.push({ x, z });
             return { x, z };
@@ -1345,13 +1345,13 @@ export default function ImpalaHuntGame() {
         return { x: villageCenter.x + offsetX, z: villageCenter.z + offsetZ };
       };
       const hutPlacements: StaticModelPlacement[] = [{ x: -2.7, y: 0, z: -2.1, rotationY: Math.PI / 4 }];
-      addCollider(-2.7, -2.1, 1.25, 5.6);
-      addProjectileBlocker(-2.7, -2.1, 1.25, 5.6);
+      addCollider(-2.7, -2.1, 3.25, 5.6);
+      addProjectileBlocker(-2.7, -2.1, 3.25, 5.6);
       desiredHuts.forEach(([offsetX, offsetZ], index) => {
         const point = findHutPosition(offsetX, offsetZ);
         hutPlacements.push({ x: point.x, y: 0, z: point.z, rotationY: (index % 4) * Math.PI / 2 + (index % 2 ? .12 : -.08) });
-        addCollider(point.x, point.z, 2.1, 5.6);
-        addProjectileBlocker(point.x, point.z, 2.1, 5.6);
+        addCollider(point.x, point.z, 3.25, 5.6);
+        addProjectileBlocker(point.x, point.z, 3.25, 5.6);
       });
       // One instanced batch per source mesh replaces six independent hut trees.
       addInstancedModelGrid(source, hutPlacements);
@@ -1464,8 +1464,13 @@ export default function ImpalaHuntGame() {
       ];
       addInstancedModelGrid(source, sections.map((section) => ({ x: section.x, y: 0, z: section.z, rotationY: section.rotationY })));
       sections.forEach((section) => {
-        addCollider(section.x, section.z, .18, 1.25, 0, .22, 1.45);
-        addProjectileBlocker(section.x, section.z, .18, 1.25, .22, 1.45);
+        // The source fence runs along +X. Rotate its collision footprint with
+        // the visible section so horizontal and vertical rails both block correctly.
+        const rotated = Math.abs(Math.sin(section.rotationY)) > .5;
+        const radiusX = rotated ? .22 : 1.45;
+        const radiusZ = rotated ? 1.45 : .22;
+        addCollider(section.x, section.z, .18, 1.25, 0, radiusX, radiusZ);
+        addProjectileBlocker(section.x, section.z, .18, 1.25, radiusX, radiusZ);
       });
     });
     loadGrab3D(ASSET_URLS.crater, (crater) => {
