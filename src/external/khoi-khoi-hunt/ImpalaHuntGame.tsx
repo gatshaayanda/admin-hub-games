@@ -25,7 +25,7 @@ const LION_DENS = [
 ] as const;
 const damp = (current: number, target: number, rate: number, dt: number) => current + (target - current) * (1 - Math.exp(-rate * dt));
 // CSS triangle points north; Three.js yaw rotates local -Z, so this maps the same world-facing vector onto the north-up map.
-const getWorldMapFacingAngle = (heading: number) => Math.atan2(-Math.sin(heading), Math.cos(heading));
+const getWorldMapFacingAngle = (heading: number) => Math.atan2(-Math.sin(heading), Math.cos(heading)) + Math.PI;
 const ASSET_URLS = {
   // Grab3D CC0 environment basket supplied for Khoi Khoi Impala Hunt.
   baobab: "https://grab3d.com/dl/baobab-tree/baobab-tree.glb",
