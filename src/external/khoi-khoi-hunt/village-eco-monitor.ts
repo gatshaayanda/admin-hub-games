@@ -104,3 +104,17 @@ export function generateVillageTasks(state: VillageEcoState): VillageTask[] {
     reward: "Healthy herds and supplies keep the world going.",
   }];
 }
+
+
+/** Compact player-facing instruction for the always-visible field HUD. */
+export function getVillageTaskActionLabel(task: VillageTask | undefined): string {
+  if (!task) return "OBSERVE THE HERDS";
+  switch (task.id) {
+    case "protect": return "REDUCE LION NUMBERS";
+    case "recover": return "LET WILDLIFE RECOVER";
+    case "hunt": return "HUNT 1 FOR FOOD";
+    case "gather-sticks": return "COLLECT STICKS";
+    case "gather-rocks": return "COLLECT STONE";
+    case "observe": return "EXPLORE · NO HUNT NEEDED";
+  }
+}
