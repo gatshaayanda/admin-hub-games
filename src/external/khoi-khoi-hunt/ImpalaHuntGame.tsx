@@ -1787,39 +1787,43 @@ export default function ImpalaHuntGame() {
         lionVisual.position.y = lionVisualBaseY;
       }
     };
+    let lionTemplateVisual: THREE.Group | null = null;
+    let lionTemplateAnimations: any[] = [];
     const mountAdditionalLions = (sourceVisual: THREE.Group, animations: any[]) => {
-      extraLions.forEach((predator) => {
-        if (predator.loaded) return;
-        const visual = SkeletonUtils.clone(sourceVisual) as THREE.Group;
-        visual.scale.copy(sourceVisual.scale);
-        visual.position.y = sourceVisual.position.y;
-        visual.rotation.copy(sourceVisual.rotation);
-        visual.traverse((object: THREE.Object3D) => {
-          const mesh = object as THREE.Mesh;
-          if (mesh.isMesh) mesh.castShadow = mesh.receiveShadow = !isTouchDevice;
-        });
-        predator.visual = visual;
-        visual.userData.baseScale = visual.scale.x;
-        visual.userData.baseY = visual.position.y;
-        predator.root.add(visual);
-        predator.loaded = true;
-        if (predator.dead) predator.root.rotation.z = -Math.PI / 2;
-        if (animations.length) {
-          predator.mixer = new (THREE as any).AnimationMixer(visual);
-          const find = (pattern: RegExp) => animations.find((clip: any) => pattern.test(clip.name));
-          const idle = find(/idle|rest/i), walk = find(/walk|stalk/i), run = find(/run|trot/i), attack = find(/attack|bite|pounce|eat/i);
-          if (idle) predator.actions.idle = predator.mixer.clipAction(idle);
-          if (walk) predator.actions.walk = predator.mixer.clipAction(walk);
-          if (run) predator.actions.run = predator.mixer.clipAction(run);
-          if (attack) {
-            predator.actions.attack = predator.mixer.clipAction(attack);
-            predator.actions.attack.setLoop((THREE as any).LoopOnce, 1);
-            predator.actions.attack.clampWhenFinished = true;
-          }
-          if (predator.actions.idle) { predator.actions.idle.play(); predator.activeAction = "idle"; }
-          if (predator.dead) predator.mixer.stopAllAction();
-        }
+      lionTemplateVisual = sourceVisual;
+      lionTemplateAnimations = animations;
+    };
+    const mountAdditionalLion = (predator: typeof extraLions[number]) => {
+      if (predator.loaded || !lionTemplateVisual) return;
+      const visual = SkeletonUtils.clone(lionTemplateVisual) as THREE.Group;
+      visual.scale.copy(lionTemplateVisual.scale);
+      visual.position.y = lionTemplateVisual.position.y;
+      visual.rotation.copy(lionTemplateVisual.rotation);
+      visual.traverse((object: THREE.Object3D) => {
+        const mesh = object as THREE.Mesh;
+        if (mesh.isMesh) mesh.castShadow = mesh.receiveShadow = !isTouchDevice;
       });
+      predator.visual = visual;
+      visual.userData.baseScale = visual.scale.x;
+      visual.userData.baseY = visual.position.y;
+      predator.root.add(visual);
+      predator.loaded = true;
+      if (predator.dead) predator.root.rotation.z = -Math.PI / 2;
+      if (lionTemplateAnimations.length) {
+        predator.mixer = new (THREE as any).AnimationMixer(visual);
+        const find = (pattern: RegExp) => lionTemplateAnimations.find((clip: any) => pattern.test(clip.name));
+        const idle = find(/idle|rest/i), walk = find(/walk|stalk/i), run = find(/run|trot/i), attack = find(/attack|bite|pounce|eat/i);
+        if (idle) predator.actions.idle = predator.mixer.clipAction(idle);
+        if (walk) predator.actions.walk = predator.mixer.clipAction(walk);
+        if (run) predator.actions.run = predator.mixer.clipAction(run);
+        if (attack) {
+          predator.actions.attack = predator.mixer.clipAction(attack);
+          predator.actions.attack.setLoop((THREE as any).LoopOnce, 1);
+          predator.actions.attack.clampWhenFinished = true;
+        }
+        if (predator.actions.idle) { predator.actions.idle.play(); predator.activeAction = "idle"; }
+        if (predator.dead) predator.mixer.stopAllAction();
+      }
     };
     const mountLion = (visual: THREE.Group, animations: any[]) => {
       visual.rotation.y = Math.PI; // Animundo's GLB faces +Z; the game world faces -Z.
@@ -3018,6 +3022,7 @@ export default function ImpalaHuntGame() {
       lionAttackCooldown = Math.max(0, lionAttackCooldown - dt);
       lionToHunter.copy(hunter.position).sub(lion.position).setY(0);
       const lionDistance = lionToHunter.length();
+      if (lionVisual) lionVisual.visible = lionDistance < 90;
       const playerEscapedVertically = flightMotion.height > 3.1;
       let desiredLionAction = "idle";
       if (!lionDead && lionLoaded && lionDistance < 24 && !playerEscapedVertically) {
@@ -3111,7 +3116,6 @@ export default function ImpalaHuntGame() {
         lionVisual.rotation.x = lionMoving ? Math.sin(lionWalkPhase * 2) * .01 : 0;
       }
       for (const predator of extraLions) {
-        if (!predator.loaded) continue;
         const timestamp = Date.now();
         if (predator.dead) {
           if (predator.visual && timestamp - predator.carcassUpdatedAt >= 1000) {
@@ -3129,9 +3133,15 @@ export default function ImpalaHuntGame() {
           }
           continue;
         }
-        predator.cooldown = Math.max(0, predator.cooldown - dt);
         const toHunter = hunter.position.clone().sub(predator.root.position).setY(0);
         const distance = toHunter.length();
+        if (!predator.loaded && distance < 90) mountAdditionalLion(predator);
+        if (predator.visual) predator.visual.visible = distance < 90;
+        const farTerritory = distance >= 90;
+        if (farTerritory && now - predator.lastFarUpdate < 500) continue;
+        const simulationDt = farTerritory ? Math.min(.5, Math.max(.016, (now - (predator.lastFarUpdate || now - 500)) / 1000)) : dt;
+        predator.lastFarUpdate = now;
+        predator.cooldown = Math.max(0, predator.cooldown - simulationDt);
         const escaped = flightMotion.height > 3.1;
         let desired = "idle";
         if (distance < 24 && !escaped) {
@@ -3139,10 +3149,10 @@ export default function ImpalaHuntGame() {
           predator.root.rotation.y = Math.atan2(-dx, -dz);
           predator.mode = distance < 1.85 ? "attack" : actualSpeed < 3.5 && distance > 10 && now - lastShot >= 900 ? "stalk" : "chase";
           if (predator.mode === "stalk") {
-            moveActorWithWorldCollision(predator.root.position, dx * dt * 1.2, dz * dt * 1.2, .95, 2.25, true);
+            moveActorWithWorldCollision(predator.root.position, dx * simulationDt * 1.2, dz * simulationDt * 1.2, .95, 2.25, true);
             desired = predator.actions.walk ? "walk" : "idle";
           } else if (predator.mode === "chase") {
-            const speed = dt * (distance < 8 ? 3.8 : 2.8);
+            const speed = simulationDt * (distance < 8 ? 3.8 : 2.8);
             moveActorWithWorldCollision(predator.root.position, dx * speed, dz * speed, .95, 2.25, true);
             desired = predator.actions.run ? "run" : predator.actions.walk ? "walk" : "idle";
           } else if (predator.cooldown <= 0) {
@@ -3165,8 +3175,8 @@ export default function ImpalaHuntGame() {
           const phase = now * .00013 + predator.id * 2.1;
           const patrolX = predator.home.x + Math.cos(phase) * 17;
           const patrolZ = predator.home.z + Math.sin(phase) * 14;
-          const dx = damp(predator.root.position.x, patrolX, .08, dt) - predator.root.position.x;
-          const dz = damp(predator.root.position.z, patrolZ, .08, dt) - predator.root.position.z;
+          const dx = damp(predator.root.position.x, patrolX, .08, simulationDt) - predator.root.position.x;
+          const dz = damp(predator.root.position.z, patrolZ, .08, simulationDt) - predator.root.position.z;
           moveActorWithWorldCollision(predator.root.position, dx, dz, .95, 2.25, true);
           desired = predator.actions.idle ? "idle" : "walk";
         }
