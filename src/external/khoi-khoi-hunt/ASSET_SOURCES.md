@@ -52,25 +52,25 @@ The actual GLB 2.0 binaries were downloaded and parsed. All 15 have valid GLB he
 | Ocean wave tile | 388,404 | 6,254 | 4.000 × 0.825 × 4.000 | 24 shared-geometry coastal tiles |
 | Sand dune | 680,924 | 11,572 | 5.999 × 1.777 × 5.044 | 6 coastal dunes; collision matches fitted footprint |
 
-**Delivery footprint:** 15 models, 15,? bytes total (individual sizes above). All files are self-contained. The six wildlife GLBs remain unchanged. All 15 environment files are in the service worker core precache; failed optional loads still use the existing procedural fallbacks.
+**Delivery footprint:** 15 models, 15,434,136 bytes (14.72 MiB). All files are self-contained. The six wildlife GLBs remain unchanged. All 15 environment files are in the service worker core precache; failed optional loads still use the existing procedural fallbacks.
 
 **Collision review:** baobab, well, boulders, dead tree, resources, dunes and coast retain their dedicated collider/blocker rules. Hut collision radius is widened to 3.25 m to match the recovered 6.845 m footprint. Wooden-fence collider axes now rotate with the visible fence sections; the previous fixed axes were transposed on unrotated sections. Beach and ocean remain traversable visual surfaces.
 
-- baobab-tree: [Grab3D model metadata](https://grab3d.com/api/v1/models/baobab-tree.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/baobab-tree/LICENSE.txt)
-- firewood-pile: [Grab3D model metadata](https://grab3d.com/api/v1/models/firewood-pile.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/firewood-pile/LICENSE.txt)
-- mining-node-stone: [Grab3D model metadata](https://grab3d.com/api/v1/models/mining-node-stone.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/mining-node-stone/LICENSE.txt)
-- dead-tree: [Grab3D model metadata](https://grab3d.com/api/v1/models/dead-tree.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/dead-tree/LICENSE.txt)
-- village-well: [Grab3D model metadata](https://grab3d.com/api/v1/models/village-well.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/village-well/LICENSE.txt)
-- crafting-table: [Grab3D model metadata](https://grab3d.com/api/v1/models/crafting-table.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/crafting-table/LICENSE.txt)
-- boulder-rock-set: [Grab3D model metadata](https://grab3d.com/api/v1/models/boulder-rock-set.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/boulder-rock-set/LICENSE.txt)
-- wood-log-bundle: [Grab3D model metadata](https://grab3d.com/api/v1/models/wood-log-bundle.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/wood-log-bundle/LICENSE.txt)
-- straw-hut: [Grab3D model metadata](https://grab3d.com/api/v1/models/straw-hut.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/straw-hut/LICENSE.txt)
-- tree-branch: [Grab3D model metadata](https://grab3d.com/api/v1/models/tree-branch.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/tree-branch/LICENSE.txt)
-- wooden-fence: [Grab3D model metadata](https://grab3d.com/api/v1/models/wooden-fence.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/wooden-fence/LICENSE.txt)
-- campfire: [Grab3D model metadata](https://grab3d.com/api/v1/models/campfire.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/campfire/LICENSE.txt)
-- beach-segment: [Grab3D model metadata](https://grab3d.com/api/v1/models/beach-segment.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/beach-segment/LICENSE.txt)
-- ocean-wave-tile: [Grab3D model metadata](https://grab3d.com/api/v1/models/ocean-wave-tile.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/ocean-wave-tile/LICENSE.txt)
-- sand-dune: [Grab3D model metadata](https://grab3d.com/api/v1/models/sand-dune.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/sand-dune/LICENSE.txt)
+- baobab-tree: [source GLB](https://grab3d.com/dl/baobab-tree/baobab-tree.glb) · [model metadata](https://grab3d.com/api/v1/models/baobab-tree.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/baobab-tree/LICENSE.txt)
+- firewood-pile: [source GLB](https://grab3d.com/dl/firewood-pile/firewood-pile.glb) · [model metadata](https://grab3d.com/api/v1/models/firewood-pile.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/firewood-pile/LICENSE.txt)
+- mining-node-stone: [source GLB](https://grab3d.com/dl/mining-node-stone/mining-node-stone.glb) · [model metadata](https://grab3d.com/api/v1/models/mining-node-stone.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/mining-node-stone/LICENSE.txt)
+- dead-tree: [source GLB](https://grab3d.com/dl/dead-tree/dead-tree.glb) · [model metadata](https://grab3d.com/api/v1/models/dead-tree.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/dead-tree/LICENSE.txt)
+- village-well: [source GLB](https://grab3d.com/dl/village-well/village-well.glb) · [model metadata](https://grab3d.com/api/v1/models/village-well.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/village-well/LICENSE.txt)
+- crafting-table: [source GLB](https://grab3d.com/dl/crafting-table/crafting-table.glb) · [model metadata](https://grab3d.com/api/v1/models/crafting-table.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/crafting-table/LICENSE.txt)
+- boulder-rock-set: [source GLB](https://grab3d.com/dl/boulder-rock-set/boulder-rock-set.glb) · [model metadata](https://grab3d.com/api/v1/models/boulder-rock-set.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/boulder-rock-set/LICENSE.txt)
+- wood-log-bundle: [source GLB](https://grab3d.com/dl/wood-log-bundle/wood-log-bundle.glb) · [model metadata](https://grab3d.com/api/v1/models/wood-log-bundle.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/wood-log-bundle/LICENSE.txt)
+- straw-hut: [source GLB](https://grab3d.com/dl/straw-hut/straw-hut.glb) · [model metadata](https://grab3d.com/api/v1/models/straw-hut.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/straw-hut/LICENSE.txt)
+- tree-branch: [source GLB](https://grab3d.com/dl/tree-branch/tree-branch.glb) · [model metadata](https://grab3d.com/api/v1/models/tree-branch.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/tree-branch/LICENSE.txt)
+- wooden-fence: [source GLB](https://grab3d.com/dl/wooden-fence/wooden-fence.glb) · [model metadata](https://grab3d.com/api/v1/models/wooden-fence.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/wooden-fence/LICENSE.txt)
+- campfire: [source GLB](https://grab3d.com/dl/campfire/campfire.glb) · [model metadata](https://grab3d.com/api/v1/models/campfire.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/campfire/LICENSE.txt)
+- beach-segment: [source GLB](https://grab3d.com/dl/beach-segment/beach-segment.glb) · [model metadata](https://grab3d.com/api/v1/models/beach-segment.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/beach-segment/LICENSE.txt)
+- ocean-wave-tile: [source GLB](https://grab3d.com/dl/ocean-wave-tile/ocean-wave-tile.glb) · [model metadata](https://grab3d.com/api/v1/models/ocean-wave-tile.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/ocean-wave-tile/LICENSE.txt)
+- sand-dune: [source GLB](https://grab3d.com/dl/sand-dune/sand-dune.glb) · [model metadata](https://grab3d.com/api/v1/models/sand-dune.json) · [CC0 license and origin disclosure](https://grab3d.com/dl/sand-dune/LICENSE.txt)
 ## Deliberately not loaded
 
 The basket's high-detail lion, elephant, rhino, giraffe and zebra are large static models (roughly 14–31 MB and hundreds of thousands of triangles each). They do not provide rigged locomotion, so loading them into a phone-first scene would add download, texture and GPU cost without solving animation. The smaller rigged Animundo animals above are used instead.
