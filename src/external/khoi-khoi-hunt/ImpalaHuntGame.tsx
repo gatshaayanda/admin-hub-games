@@ -1283,12 +1283,26 @@ export default function ImpalaHuntGame() {
     const waterRim = new THREE.Mesh(new (THREE as any).RingGeometry(waterhole.radius + .25, waterhole.shoreRadius, 48), new THREE.MeshStandardMaterial({ color: "#b29a68", roughness: 1, side: (THREE as any).DoubleSide }));
     waterRim.rotation.x = -Math.PI / 2; waterRim.position.set(waterhole.x, -.035, waterhole.z); scene.add(waterRim);
     const reedMat = new THREE.MeshStandardMaterial({ color: "#7c8750", roughness: 1 });
+    const reedGeometry = new THREE.ConeGeometry(.09, 1, 4);
+    const reedInstances = new (THREE as any).InstancedMesh(reedGeometry, reedMat, 30);
+    const reedTransform = new THREE.Object3D();
     for (let i = 0; i < 30; i++) {
       const angle = i / 30 * Math.PI * 2;
-      const reed = new THREE.Mesh(new THREE.ConeGeometry(.09, .72 + (i % 3) * .12, 4), reedMat);
-      reed.position.set(waterhole.x + Math.cos(angle) * (waterhole.radius + .65), .36, waterhole.z + Math.sin(angle) * (waterhole.radius + .65));
-      reed.rotation.z = Math.cos(angle) * .12; scene.add(reed);
+      const height = .72 + (i % 3) * .12;
+      reedTransform.position.set(
+        waterhole.x + Math.cos(angle) * (waterhole.radius + .65),
+        height / 2,
+        waterhole.z + Math.sin(angle) * (waterhole.radius + .65),
+      );
+      reedTransform.rotation.set(0, 0, Math.cos(angle) * .12);
+      reedTransform.scale.set(1, height, 1);
+      reedTransform.updateMatrix();
+      reedInstances.setMatrixAt(i, reedTransform.matrix);
     }
+    reedInstances.instanceMatrix.needsUpdate = true;
+    reedInstances.computeBoundingSphere();
+    reedInstances.castShadow = false;
+    scene.add(reedInstances);
     const waterRipples: THREE.Mesh[] = [];
     for (let i = 0; i < 3; i++) {
       const ripple = new THREE.Mesh(new (THREE as any).RingGeometry(.45, .52, 32), new THREE.MeshBasicMaterial({ color: "#c4e0d1", transparent: true, opacity: .42, side: (THREE as any).DoubleSide, depthWrite: false }));
