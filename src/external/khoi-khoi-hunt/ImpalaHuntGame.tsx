@@ -3207,7 +3207,7 @@ export default function ImpalaHuntGame() {
       const porcupineDistance = porcupine.position.distanceTo(hunter.position);
       if (porcupineMixer && porcupineDistance < 36) porcupineMixer.update(dt);
       if (porcupineDistance < 42) loadPorcupine();
-      const porcupineThreatened = porcupineDistance < 5.5 && flightMotion.height < 1.2;
+      const porcupineThreatened = porcupineDistance < 5.5 && flightMotion.height < 1.2 && input.fire && spearCountRef.current > 0;
       if (porcupineThreatened) {
         porcupineRetreat.copy(porcupine.position).sub(hunter.position).setY(0).normalize();
         moveActorWithWorldCollision(porcupine.position, porcupineRetreat.x * dt * 2.2, porcupineRetreat.z * dt * 2.2, .62, 1.5);
