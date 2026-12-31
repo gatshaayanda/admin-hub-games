@@ -1,5 +1,5 @@
 // Bump this cache version for each production app release so installed PWAs detect a new worker.
-const CACHE_NAME = 'admin-hub-games-v74';
+const CACHE_NAME = 'admin-hub-games-v75';
 const CORE_ASSETS = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.svg', '/icons/icon-512.svg', '/assets/khoi-khoi-hunt/wildlife/lion.glb', '/assets/khoi-khoi-hunt/wildlife/impala.glb', '/assets/khoi-khoi-hunt/wildlife/zebra.glb', '/assets/khoi-khoi-hunt/wildlife/giraffe.glb', '/assets/khoi-khoi-hunt/wildlife/rhino.glb', '/assets/khoi-khoi-hunt/wildlife/wildebeest.glb'];
 
 self.addEventListener('install', (event) => {
