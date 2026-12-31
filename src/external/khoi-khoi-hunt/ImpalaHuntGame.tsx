@@ -326,6 +326,7 @@ export default function ImpalaHuntGame() {
   const [worldMapPlayer, setWorldMapPlayer] = useState({ x: 0, z: 0, heading: 0, moveX: 0, moveZ: 0 });
   const [villageBoardOpen, setVillageBoardOpen] = useState(false);
   const [ecoTasks, setEcoTasks] = useState<VillageTask[]>([]);
+  const lastEcoTaskSignatureRef = useRef("");
   const [trackingMapTarget, setTrackingMapTarget] = useState({ dx: 0, dz: 0, species: "", distance: 0 });
   const [nearbyInteraction, setNearbyInteraction] = useState<"spears" | "dropoff" | "sticks" | "rocks" | "craft" | null>(null);
   const [spearCount, setSpearCount] = useState(() => {
@@ -3788,14 +3789,21 @@ export default function ImpalaHuntGame() {
           : preyTrend === "recovering" ? "recovering" : "balanced";
         const sticksStock = Math.max(0, Number(window.localStorage.getItem("khoi-hunt-village-sticks") || 0));
         const rocksStock = Math.max(0, Number(window.localStorage.getItem("khoi-hunt-village-rocks") || 0));
-        setEcoTasks(generateVillageTasks({
+        const nextEcoTasks = generateVillageTasks({
           livingPrey,
           foodStock,
           predatorPressure,
           preyCondition,
           sticksStock,
           rocksStock,
-        }));
+        });
+        const nextEcoTask = nextEcoTasks[0];
+        const nextEcoTaskSignature = nextEcoTask ? `${nextEcoTask.id}:${nextEcoTask.priority}:${nextEcoTask.reason}` : "";
+        if (nextEcoTaskSignature && nextEcoTaskSignature !== lastEcoTaskSignatureRef.current) {
+          lastEcoTaskSignatureRef.current = nextEcoTaskSignature;
+          setMessage(`VILLAGE UPDATE · ${nextEcoTask.title.toUpperCase()}. ${nextEcoTask.reason}`);
+        }
+        setEcoTasks(nextEcoTasks);
         if (trackingModeRef.current) {
           const nearest = herd.filter((animal) => !animal.userData.hunted)
             .map((animal) => ({ animal, species: animal.userData.species as HerdSpecies, distance: animal.position.distanceTo(hunter.position) }))
