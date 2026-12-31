@@ -2680,6 +2680,7 @@ export default function ImpalaHuntGame() {
         raf = requestAnimationFrame(render);
         return;
       }
+      if (gameOverRef.current) { renderer.render(scene, camera); raf = requestAnimationFrame(render); return; }
       const input = now < hunterDeathUntil || gameOverRef.current
         ? { steer: 0, throttle: 0, sprint: false, fire: false, lift: 0, aimX: 0, aimY: 0 }
         : inputRef.current;
@@ -2944,7 +2945,6 @@ export default function ImpalaHuntGame() {
         }
       }
       hunterMixer?.update(dt);
-      if (gameOverRef.current) { renderer.render(scene, camera); raf = requestAnimationFrame(animate); return; }
       const canHoldOrAimSpear = spearCountRef.current > 0;
       drawAmount=damp(drawAmount,input.fire && canHoldOrAimSpear ? 1 : 0,input.fire && canHoldOrAimSpear ? 13 : 18,dt);
       shotKick=damp(shotKick,0,11,dt);
