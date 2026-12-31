@@ -5,6 +5,8 @@ describe("generateVillageTasks", () => {
   const healthy = {
     livingPrey: 55,
     foodStock: 3,
+    sticksStock: 2,
+    rocksStock: 2,
     predatorPressure: false,
     preyCondition: "balanced" as const,
   };
