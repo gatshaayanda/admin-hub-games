@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateVillageTasks } from "./village-eco-monitor";
+import { generateVillageTasks, getVillageTaskActionLabel } from "./village-eco-monitor";
 
 describe("generateVillageTasks", () => {
   const healthy = {
@@ -63,5 +63,21 @@ describe("generateVillageTasks", () => {
     expect(["protect", "hunt", "recover", "observe"]).toContain(task.id);
     expect(task.reason).not.toContain("firewood");
     expect(task.reason).not.toContain("building materials");
+  });
+});
+
+
+describe("getVillageTaskActionLabel", () => {
+  const healthy = { livingPrey: 55, foodStock: 3, sticksStock: 2, rocksStock: 2, predatorPressure: false, preyCondition: "balanced" as const };
+  it("turns each current village task into a short direct HUD instruction", () => {
+    expect(getVillageTaskActionLabel(generateVillageTasks({ ...healthy, predatorPressure: true })[0])).toBe("REDUCE LION NUMBERS");
+    expect(getVillageTaskActionLabel(generateVillageTasks({ ...healthy, preyCondition: "recovering" })[0])).toBe("LET WILDLIFE RECOVER");
+    expect(getVillageTaskActionLabel(generateVillageTasks({ ...healthy, foodStock: 0 })[0])).toBe("HUNT 1 FOR FOOD");
+    expect(getVillageTaskActionLabel(generateVillageTasks({ ...healthy, sticksStock: 0 })[0])).toBe("COLLECT STICKS");
+    expect(getVillageTaskActionLabel(generateVillageTasks({ ...healthy, rocksStock: 0 })[0])).toBe("COLLECT STONE");
+    expect(getVillageTaskActionLabel(generateVillageTasks(healthy)[0])).toBe("EXPLORE · NO HUNT NEEDED");
+  });
+  it("has a plain fallback before the first ecology reading", () => {
+    expect(getVillageTaskActionLabel(undefined)).toBe("OBSERVE THE HERDS");
   });
 });
