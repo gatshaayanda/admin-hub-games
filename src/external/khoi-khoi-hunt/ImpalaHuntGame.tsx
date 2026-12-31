@@ -1078,7 +1078,7 @@ export default function ImpalaHuntGame() {
       root.updateMatrixWorld(true);
     };
     const addGrab3DFallback = (url: string) => {
-      console.warn("[Khoi Hunt] Grab3D asset failed; using visible camp fallback:", url);
+      console.warn("[Khoi Hunt] Grab3D asset failed; using visible local world fallback:", url);
       const slug = url.split("/").filter(Boolean).slice(-2, -1)[0] || "";
       const straw = new THREE.MeshStandardMaterial({ color: "#9a8152", roughness: 1 });
       const thatch = new THREE.MeshStandardMaterial({ color: "#75613c", roughness: 1 });
@@ -1087,12 +1087,22 @@ export default function ImpalaHuntGame() {
       const dark = new THREE.MeshStandardMaterial({ color: "#30251b", roughness: 1 });
       const placeHut = (x: number, z: number, rotation: number) => {
         const hut = new THREE.Group();
-        const walls = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.95, 2.45, 9, 1, true), straw);
+        // Local round mud-wall and thatch detail keeps the Botswana village legible
+        // when a remote CC0 hut model cannot be fetched.
+        const walls = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.95, 2.45, 12, 1, true), straw);
         walls.position.y = 1.22; hut.add(walls);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(2.35, 1.75, 9), thatch);
+        const plinth = new THREE.Mesh(new THREE.TorusGeometry(1.82, .11, 5, 12), stone);
+        plinth.rotation.x = Math.PI / 2; plinth.position.y = .12; hut.add(plinth);
+        const paintedBand = new THREE.Mesh(new THREE.TorusGeometry(1.78, .045, 4, 12), new THREE.MeshStandardMaterial({ color: "#b77a43", roughness: 1 }));
+        paintedBand.rotation.x = Math.PI / 2; paintedBand.position.y = 1.78; hut.add(paintedBand);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(2.35, 1.75, 12), thatch);
         roof.position.y = 3.25; hut.add(roof);
         const door = new THREE.Mesh(new THREE.BoxGeometry(.72,1.45,.12),dark);
         door.position.set(0,.72,1.82); hut.add(door);
+        const doorHeader = new THREE.Mesh(new THREE.BoxGeometry(.9,.12,.16),wood);
+        doorHeader.position.set(0,1.48,1.82); hut.add(doorHeader);
+        const roundWindow = new THREE.Mesh(new THREE.CircleGeometry(.17,8),dark);
+        roundWindow.position.set(.72,1.55,1.66); hut.add(roundWindow);
         hut.position.set(x,0,z); hut.rotation.y=rotation; scene.add(hut);
         addCollider(x,z,1.8,4.2); addProjectileBlocker(x,z,1.8,4.2);
       };
@@ -1110,8 +1120,32 @@ export default function ImpalaHuntGame() {
         for(const dx of [-.82,.82])for(const dz of [-.38,.38]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.14,1,.14),wood);leg.position.set(dx,.5,dz);table.add(leg);}
         table.position.set(x,0,z);scene.add(table);addCollider(x,z,.85,1.2);
       };
-      const placeLogs = (x:number,z:number) => {
-        for(let i=0;i<7;i++){const log=new THREE.Mesh(new THREE.CylinderGeometry(.13,.15,1.5,6),wood);log.rotation.z=Math.PI/2;log.rotation.y=(i%3)*.16;log.position.set(x+(i%2)*.12,.18+Math.floor(i/2)*.16,z+(i%3)*.12);scene.add(log);}
+      const placeLogs = (x:number,z:number,kind:"firewood"|"bundle" = "firewood") => {
+        // Cross-laid layers distinguish the firewood pile from the parallel,
+        // fibre-bound log bundle, using lightweight low-poly meshes.
+        const logGeometry = new THREE.CylinderGeometry(.13,.15,1.5,6);
+        if (kind === "firewood") {
+          for (let layer = 0; layer < 3; layer++) {
+            for (let across = 0; across < 2; across++) {
+              const log = new THREE.Mesh(logGeometry,wood);
+              log.rotation.z = layer % 2 ? 0 : Math.PI / 2;
+              log.rotation.x = layer % 2 ? Math.PI / 2 : 0;
+              log.position.set(x + (layer % 2 ? (across - .5) * .28 : 0), .18 + layer * .27, z + (layer % 2 ? 0 : (across - .5) * .28));
+              scene.add(log);
+            }
+          }
+        } else {
+          for (let i = 0; i < 7; i++) {
+            const log = new THREE.Mesh(logGeometry,wood);
+            log.rotation.z = Math.PI / 2;
+            log.rotation.y = (i % 3) * .04;
+            log.position.set(x + (i % 2) * .08, .18 + Math.floor(i / 2) * .14, z + (i % 3) * .09);
+            scene.add(log);
+          }
+          const binding = new THREE.Mesh(new THREE.TorusGeometry(.34,.035,4,8),new THREE.MeshStandardMaterial({color:"#b9a078",roughness:1}));
+          binding.rotation.y = Math.PI / 2; binding.position.set(x - .36,.48,z + .16); scene.add(binding);
+          const binding2 = binding.clone(); binding2.position.x = x + .36; scene.add(binding2);
+        }
       };
       if (slug === "straw-hut") {
         placeHut(-2.7,-2.1,Math.PI/4);
@@ -1121,8 +1155,9 @@ export default function ImpalaHuntGame() {
       } else if (slug === "crafting-table") {
         placeTable(3.1,-1); placeTable(villageCenter.x-8,villageCenter.z+5);
       } else if (slug === "firewood-pile" || slug === "wood-log-bundle") {
-        placeLogs(slug === "firewood-pile" ? -4.7 : 4.45,slug === "firewood-pile" ? 1.8 : 2.65);
-        placeLogs(villageCenter.x+(slug === "firewood-pile"?5.5:-5.5),villageCenter.z+9.2);
+        const kind = slug === "firewood-pile" ? "firewood" : "bundle";
+        placeLogs(slug === "firewood-pile" ? -4.7 : 4.45,slug === "firewood-pile" ? 1.8 : 2.65,kind);
+        placeLogs(villageCenter.x+(slug === "firewood-pile"?5.5:-5.5),villageCenter.z+9.2,kind);
       } else if (slug === "village-well") {
         const well=new THREE.Group();
         const base=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.18,.85,12),stone);base.position.y=.42;well.add(base);
