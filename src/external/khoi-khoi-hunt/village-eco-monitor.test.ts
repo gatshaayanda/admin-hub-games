@@ -21,7 +21,7 @@ describe("generateVillageTasks", () => {
   it("keeps selective hunting as the main action when herds are healthy", () => {
     const task = generateVillageTasks({ ...healthy, foodStock: 0 })[0];
     expect(task.id).toBe("hunt");
-    expect(task.completion).toContain("recover one prey carcass");
+    expect(task.completion).toContain("Recover one prey carcass");
     expect(task.reward).toContain("2 spears");
   });
 
@@ -56,7 +56,7 @@ describe("generateVillageTasks", () => {
   it("assigns stone gathering when the village lacks spearhead material", () => {
     const task = generateVillageTasks({ ...healthy, sticksStock: 4, rocksStock: 0, spearCount: 2 })[0];
     expect(task.id).toBe("gather-rocks");
-    expect(task.reward).toContain("crafted into new spears");
+    expect(task.reward).toContain("crafted into more spears");
   });
 
   it("does not make supply gathering the default progression loop", () => {
