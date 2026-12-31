@@ -1,5 +1,5 @@
 export type VillageTaskPriority = "URGENT" | "HIGH" | "NORMAL";
-export type VillageTaskKind = "protect" | "hunt" | "recover" | "observe";
+export type VillageTaskKind = "protect" | "hunt" | "recover" | "gather-sticks" | "gather-rocks" | "observe";
 export type VillagePreyCondition = "balanced" | "recovering" | "under-pressure" | "critical" | "unknown";
 
 export type VillageTask = {
@@ -19,6 +19,8 @@ export type VillageEcoState = {
   predatorPressure: boolean;
   /** Until population trends are connected, the live game must report this as unknown. */
   preyCondition: VillagePreyCondition;
+  sticksStock?: number;
+  rocksStock?: number;
 };
 
 /**
@@ -65,6 +67,30 @@ export function generateVillageTasks(state: VillageEcoState): VillageTask[] {
       location: "Track a nearby herd in the bushveld.",
       completion: "Make one clean hunt and deliver the carcass to the village.",
       reward: "The village gets food. Leave the rest of the herd alive.",
+    }];
+  }
+
+  if ((state.sticksStock ?? 0) < 2) {
+    return [{
+      id: "gather-sticks",
+      title: "Collect sticks for spears",
+      reason: "The village is short of straight wood for new hunting spears.",
+      priority: "NORMAL",
+      location: "Visit the marked stick-gathering site in the bushveld.",
+      completion: "Collect sticks and deliver them to the village store.",
+      reward: "Wood is ready for spear making at the village workbench.",
+    }];
+  }
+
+  if ((state.rocksStock ?? 0) < 2) {
+    return [{
+      id: "gather-rocks",
+      title: "Collect stone for spearheads",
+      reason: "The village needs stone to make more spearheads.",
+      priority: "NORMAL",
+      location: "Visit the marked stone-gathering site in the bushveld.",
+      completion: "Collect stones and deliver them to the village store.",
+      reward: "Stone and sticks can be crafted into new spears.",
     }];
   }
 
