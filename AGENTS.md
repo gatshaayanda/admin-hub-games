@@ -6439,3 +6439,71 @@ The approved product direction is a living Botswana bushveld, not a chain of hun
 3. Try the lion encounter and spear hit/carcass lifecycle if the lion is encountered.
 4. Open PERF → COPY REPORT after a sustained session and share the complete report, especially predator and per-species population diagnostics.
 5. Repeat launch in airplane mode. Report which assets still fail; do not infer success from the source manifest alone.
+
+## Khoi Khoi Hunt — Current Progress Track & Device QA Baseline — December 31, 2026
+
+### Owner-confirmed state
+
+The product owner has completed an online Android/mobile QA session against the current pre-next-change `main` build and reports that the game is "playing marvellously". Treat this as a positive playable online baseline. Do not infer that offline acceptance has passed; the owner has not yet supplied a fresh airplane-mode report for this checkpoint.
+
+Reported device: touch/mobile, 384×750 viewport, 8 CPU threads, 4 GB RAM.
+
+Reported diagnostics:
+- 37.7 FPS average; 26.6 ms average frame; 50.0 ms p95; 58.3 ms worst.
+- CPU: update 0.3 ms; wildlife step 51.7 ms; render submit 2.5 ms; 26,450 ms cumulative clamped simulation.
+- Pathfinding: 9 A* searches; 303.1 ms total; 50.2 ms worst in the report interval.
+- Main thread: 3 long tasks over 50 ms; 161 ms total; 55.0 ms worst.
+- GPU submission: 40 draw calls; 31,444 triangles. GPU frame time is not exposed by standard WebGL.
+- Scene: 1,278 objects, 498 meshes, 73 instanced, 66 skinned; 53 living wildlife, 40 animal mixers, AI at 12 Hz.
+- JS heap: 28.0 MB.
+- 12 assets loaded and 20 failed. The hunter GLB is absent from the failed list, unlike the previous QA report; this is encouraging evidence that the rigged hunter loaded online.
+
+### Asset failure investigation
+
+The 20 failed entries in the owner's report separate into:
+- 15 Grab3D environment GLBs: baobab-tree, straw-hut, campfire, crafting-table, firewood-pile, wood-log-bundle, village-well, dead-tree, boulder-rock-set, mining-node-stone, tree-branch, wooden-fence, beach-segment, ocean-wave-tile and sand-dune.
+- Five Dropbox FBX retarget clips: Dying, Hard-Landing, Running, Stand-To-Freehang and Throwing.
+
+Investigation performed on December 31:
+- The official Grab3D API metadata endpoint returned HTTP 200 for all 15 model slugs. Each is still listed as CC0-1.0 and exposes an official GLB URL.
+- Direct live fetches of the baobab and straw-hut GLBs returned HTTP 200 with `model/gltf-binary` content.
+- The Dying FBX Dropbox share URL returned HTTP 200 with binary content.
+- The current game source retains procedural fallbacks for huts, campfires, tables, logs and the village well. Beach, wave and dune have simple fallback geometry. Several optional landmarks/props (including baobab, dead tree, boulder set, mining node, tree branches and fence) do not have equivalent model-quality fallbacks.
+- The hunter GLB is still served from an external Dropbox URL and is not part of the service worker's core precache. The five FBX files are optional retargets: the hunter's embedded GLB clips remain the fallback when they fail.
+- The service worker install precache currently includes the shell and six locally bundled wildlife GLBs. External approved-host assets are runtime-cached only after a successful fetch and cache write.
+
+A generic browser `Failed to fetch` does not identify whether a particular failure is caused by transient network delivery, CORS, a redirect, browser policy, or cache behaviour. Do not claim a single root cause without a device-side status/header/console capture. The verified HTTP 200 responses show that the checked source URLs and model records still exist; they do not prove that every player's browser can fetch them reliably.
+
+### Release and development track
+
+**Current milestone — playable online baseline:** preserve the current feel, movement, wildlife animation, predator behaviour and owner-approved visual quality. No broad rewrite or speculative reduction of wildlife is authorised.
+
+**Next milestone — offline parity and asset reliability:**
+1. Make the rigged hunter a same-origin bundled asset so the intended character does not depend on Dropbox availability. Retain the procedural hunter as a last-resort fallback.
+2. Bundle the essential village identity and interaction assets locally (huts, well, campfire, crafting/work station and wood props), plus the most important savanna landmarks. Prefer lightweight variants and optimise file size/texture cost before adding them to the initial precache.
+3. Keep optional decoration lazy-loaded and runtime-cacheable; a missing optional model must never remove a gameplay interaction or make a route impassable.
+4. Decide whether the five Mixamo FBX retargets add enough visible value to justify local storage. Prefer embedded hunter GLB animations when they provide equivalent quality; if an FBX clip is essential, bundle it same-origin rather than relying on a redirecting third-party URL.
+5. Bump the service-worker cache version only with the release that actually introduces the local assets. Verify first online install/cache completion, then real Android airplane-mode relaunch and play. A successful build is not offline proof.
+
+**Performance investigation track:**
+1. Preserve the 12 Hz wildlife cadence and the current 40 animated animal mixers until profiling identifies a reproducible cost.
+2. Investigate the 50.2 ms worst A* search and 51.7 ms wildlife-step sample. Profile the occupancy callback and repeated walkability checks before changing pathfinding limits. Candidate scoped optimisation: memoise walkability per grid cell during a single A* search and measure before/after; retain route quality and deterministic behaviour.
+3. Treat 26,450 ms clamped simulation as cumulative discarded frame delta, not queued catch-up work. Do not add catch-up processing.
+4. Keep FPS, p95/worst frame, wildlife-step max, A* max, long-task max, asset status and offline success as separate signals. Do not use CPU render-submit time as GPU frame time.
+
+**World-completeness track:**
+1. Restore reliable village and landmark asset delivery without making the settlement dependent on the network.
+2. Verify village visibility and every interaction station in the actual deployed build.
+3. Continue ecosystem balance and predator lifecycle only after asset/offline reliability and performance are stable.
+4. Keep the experience locally playable: wildlife, hunting, village interactions, saved field records and core environment must not require Firebase or live services.
+
+### Owner QA checkpoint
+
+Latest owner-confirmed online baseline is the report above. Next device QA should use the deployment built from the new checkpoint:
+- launch online and confirm the rigged hunter, village, landmarks and flight effect;
+- verify all core village interactions;
+- install/cache the new release fully online;
+- close the app, enable airplane mode, relaunch the installed PWA and play;
+- report asset status, FPS/p95, wildlife-step and A* maxima, and any missing visual/interaction.
+
+Do not describe this checkpoint as offline-verified until the airplane-mode test has passed.
