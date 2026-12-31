@@ -2419,28 +2419,56 @@ export default function ImpalaHuntGame() {
         let bestAnimalT = Infinity;
         let hit: THREE.Group | undefined;
         let bestImpact: THREE.Vector3 | undefined;
-        herd.forEach((animal, animalIndex) => {
-          if (animal.userData.hunted) return;
-          // Cheap segment-distance broad phase: most animals are nowhere near this
-          // spear's swept path, so avoid updating their world matrices and building
-          // expensive Box3 bounds unless they are plausible candidates.
-          const projectedT = lengthSq > 0 ? clamp(animal.position.clone().sub(arrowPrevious).dot(segment) / lengthSq, 0, 1) : 0;
-          const broadPhasePoint = arrowPrevious.clone().addScaledVector(segment, projectedT);
-          if (animal.position.distanceToSquared(broadPhasePoint) > 6.5 * 6.5) return;
-          animal.updateMatrixWorld(true);
-          const visual = (animal.userData.modelVisual as THREE.Object3D | undefined) || herdFallbacks[animalIndex];
-          const bounds = new THREE.Box3().setFromObject(visual);
-          const center = bounds.getCenter(new THREE.Vector3());
-          const size = bounds.getSize(new THREE.Vector3());
-          const t = lengthSq > 0 ? clamp(center.clone().sub(arrowPrevious).dot(segment) / lengthSq, 0, 1) : 0;
-          const closest = arrowPrevious.clone().addScaledVector(segment, t);
-          const hitRadius = Math.max(.58, Math.hypot(size.x, size.y, size.z) * .38);
-          if (closest.distanceTo(center) <= hitRadius && t < bestAnimalT) {
-            bestAnimalT = t;
-            hit = animal;
-            bestImpact = closest.clone();
+        // Query only the spatial cells crossed by this spear, expanded by the
+        // existing 6.5 m broad-phase radius. The previous loop cloned vectors
+        // and checked all 64 herd records every frame while a spear was flying.
+        const animalSearchRadius = 6.5;
+        const minAnimalCellX = Math.floor((Math.min(arrowPrevious.x, arrow.mesh.position.x) - animalSearchRadius) / actorCollisionCellSize);
+        const maxAnimalCellX = Math.floor((Math.max(arrowPrevious.x, arrow.mesh.position.x) + animalSearchRadius) / actorCollisionCellSize);
+        const minAnimalCellZ = Math.floor((Math.min(arrowPrevious.z, arrow.mesh.position.z) - animalSearchRadius) / actorCollisionCellSize);
+        const maxAnimalCellZ = Math.floor((Math.max(arrowPrevious.z, arrow.mesh.position.z) + animalSearchRadius) / actorCollisionCellSize);
+        for (let cellX = minAnimalCellX; cellX <= maxAnimalCellX; cellX++) {
+          for (let cellZ = minAnimalCellZ; cellZ <= maxAnimalCellZ; cellZ++) {
+            const candidates = actorCollisionCells.get(cellX + ":" + cellZ) || [];
+            for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
+              const animal = candidates[candidateIndex];
+              if (animal.userData.hunted) continue;
+              const fromX = animal.position.x - arrowPrevious.x;
+              const fromY = animal.position.y - arrowPrevious.y;
+              const fromZ = animal.position.z - arrowPrevious.z;
+              const projectedT = lengthSq > 0 ? clamp((fromX * segment.x + fromY * segment.y + fromZ * segment.z) / lengthSq, 0, 1) : 0;
+              const closestX = arrowPrevious.x + segment.x * projectedT;
+              const closestY = arrowPrevious.y + segment.y * projectedT;
+              const closestZ = arrowPrevious.z + segment.z * projectedT;
+              const broadDx = animal.position.x - closestX;
+              const broadDy = animal.position.y - closestY;
+              const broadDz = animal.position.z - closestZ;
+              if (broadDx * broadDx + broadDy * broadDy + broadDz * broadDz > animalSearchRadius * animalSearchRadius) continue;
+              animal.updateMatrixWorld(true);
+              const animalIndex = herd.indexOf(animal);
+              if (animalIndex < 0) continue;
+              const visual = (animal.userData.modelVisual as THREE.Object3D | undefined) || herdFallbacks[animalIndex];
+              if (!visual) continue;
+              const bounds = new THREE.Box3().setFromObject(visual);
+              const center = bounds.getCenter(new THREE.Vector3());
+              const size = bounds.getSize(new THREE.Vector3());
+              const offsetX = center.x - arrowPrevious.x;
+              const offsetY = center.y - arrowPrevious.y;
+              const offsetZ = center.z - arrowPrevious.z;
+              const t = lengthSq > 0 ? clamp((offsetX * segment.x + offsetY * segment.y + offsetZ * segment.z) / lengthSq, 0, 1) : 0;
+              const hitX = arrowPrevious.x + segment.x * t;
+              const hitY = arrowPrevious.y + segment.y * t;
+              const hitZ = arrowPrevious.z + segment.z * t;
+              const hitDx = hitX - center.x, hitDy = hitY - center.y, hitDz = hitZ - center.z;
+              const hitRadius = Math.max(.58, Math.hypot(size.x, size.y, size.z) * .38);
+              if (hitDx * hitDx + hitDy * hitDy + hitDz * hitDz <= hitRadius * hitRadius && t < bestAnimalT) {
+                bestAnimalT = t;
+                hit = animal;
+                bestImpact = new THREE.Vector3(hitX, hitY, hitZ);
+              }
+            }
           }
-        });
+        }
         // A target is hittable only when it is in front of the first solid
         // blocker. Do not discard a valid animal hit just because a later
         // mountain/rock cell is also touched during this frame.
@@ -2910,26 +2938,30 @@ export default function ImpalaHuntGame() {
               } else {
                 const bodyRadius = species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48;
                 const bodyHeight = species === "elephant" ? 2.55 : species === "giraffe" ? 4.2 : species === "rhino" ? 1.95 : 1.72;
-                data.waterRouteTimer = Math.max(0,(data.waterRouteTimer as number || 0)-wildlifeStepDt);
+                data.waterRouteTimer = Math.max(0, (data.waterRouteTimer as number || 0) - wildlifeStepDt);
                 let route = data.waterRoute as NavigationPoint[] | undefined;
-                const routeTargetChanged = Math.hypot((data.waterRouteTargetX as number ?? Infinity)-targetX,(data.waterRouteTargetZ as number ?? Infinity)-targetZ) > 1;
-                if(!route?.length || data.waterRouteTimer<=0 || routeTargetChanged){
+                const routeTargetChanged = Math.hypot((data.waterRouteTargetX as number ?? Infinity) - targetX, (data.waterRouteTargetZ as number ?? Infinity) - targetZ) > 1;
+                const routeNeedsSearch = !Array.isArray(route) || routeTargetChanged || data.waterRouteTimer <= 0;
+                if (routeNeedsSearch) {
                   if (wildlifePathSearchBudget > 0) {
                     wildlifePathSearchBudget--;
                     const pathStartedAt = performance.now();
-                    route=findWildlifePath(animal.position.x,animal.position.z,targetX,targetZ,
-                      (x,z)=>wildlifeCanOccupy(x,z,bodyRadius,bodyHeight),2.2,4200) || undefined;
+                    route = findWildlifePath(animal.position.x, animal.position.z, targetX, targetZ,
+                      (x, z) => wildlifeCanOccupy(x, z, bodyRadius, bodyHeight), 2.2, 4200) || undefined;
                     const pathElapsed = performance.now() - pathStartedAt;
                     pathSearchCount++;
                     pathSearchTotalMs += pathElapsed;
                     pathSearchMaxMs = Math.max(pathSearchMaxMs, pathElapsed);
-                    data.waterRoute=route || [];
-                    data.waterRouteTargetX=targetX;data.waterRouteTargetZ=targetZ;
-                    data.waterRouteTimer=route?.length ? 3.2 : .8;
+                    data.waterRoute = route || [];
+                    data.waterRouteTargetX = targetX; data.waterRouteTargetZ = targetZ;
+                    data.waterRouteTimer = route?.length ? 3.2 : .8;
                   } else {
-                    // Defer another animal's A* work instead of stacking several
-                    // thousands-node searches into the same 12 Hz simulation tick.
-                    data.waterRouteTimer=.2;
+                    // Store an explicit empty, deferred result so this animal does
+                    // not consume the next tick's only A* slot again and again.
+                    route = [];
+                    data.waterRoute = route;
+                    data.waterRouteTargetX = targetX; data.waterRouteTargetZ = targetZ;
+                    data.waterRouteTimer = .2;
                   }
                 }
                 if(route?.length){
@@ -2950,10 +2982,6 @@ export default function ImpalaHuntGame() {
                     if(Math.hypot(animal.position.x-beforeX,animal.position.z-beforeZ)<.015)data.waterRouteTimer=0;
                     animal.rotation.y=damp(animal.rotation.y,Math.atan2(-nextX,-nextZ),4,wildlifeStepDt);
                   }
-                } else {
-                  // If a search was deferred by the per-tick budget, keep its short
-                  // retry delay. Failed searches retain their longer backoff.
-                  data.waterRouteTimer = Math.max((data.waterRouteTimer as number) || 0, .2);
                 }
               }
             }
