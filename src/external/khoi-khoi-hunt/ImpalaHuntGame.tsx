@@ -1107,12 +1107,12 @@ export default function ImpalaHuntGame() {
       });
       source.updateMatrixWorld(true);
       const transform = new THREE.Object3D();
-      const combined = new THREE.Matrix4();
+      const combined = new (THREE as any).Matrix4();
       source.traverse((object: THREE.Object3D) => {
         const mesh = object as THREE.Mesh;
         if (!mesh.isMesh) return;
         placementChunks.forEach((chunkPlacements) => {
-          const instances = new THREE.InstancedMesh(mesh.geometry, mesh.material, chunkPlacements.length);
+          const instances = new (THREE as any).InstancedMesh(mesh.geometry, mesh.material, chunkPlacements.length);
           chunkPlacements.forEach((placement, index) => {
             transform.position.set(placement.x, placement.y, placement.z);
             transform.rotation.set(0, placement.rotationY || 0, 0);
@@ -1736,7 +1736,7 @@ export default function ImpalaHuntGame() {
               } finally {
                 sourceHelper.dispose();
               }
-            }, undefined, (error) => {
+            }, undefined, (error: unknown) => {
               finishActionAsset("failed");
               recordRuntimeError("ANIMATION FILE LOAD · " + actionName + " · " + (error instanceof Error ? error.message : String(error)));
               // Dropbox/network failure leaves the embedded Grab3D animation intact.
