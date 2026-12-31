@@ -1,5 +1,5 @@
 export type VillageTaskPriority = "URGENT" | "HIGH" | "NORMAL";
-export type VillageTaskKind = "protect" | "hunt" | "sticks" | "stones";
+export type VillageTaskKind = "protect" | "hunt" | "sticks" | "stones" | "observe";
 
 export type VillageTask = {
   id: VillageTaskKind;
@@ -33,7 +33,7 @@ export function generateVillageTasks(state: VillageEcoState): VillageTask[] {
       title: "Protect the hunting grounds",
       reason: "The lion is actively threatening the settlement or a nearby hunter.",
       priority: "URGENT",
-      location: "Follow the lion's current position on the world map.",
+      location: "Stay near the current encounter area and keep a safe distance.",
       completion: "The lion is no longer actively threatening the area.",
       reward: "The village and nearby herds are safer.",
     });
@@ -79,7 +79,7 @@ export function generateVillageTasks(state: VillageEcoState): VillageTask[] {
 
   if (tasks.length === 0) {
     tasks.push({
-      id: "stones",
+      id: "observe",
       title: "Explore and observe",
       reason: "Food, firewood and building supplies are healthy, and no active predator threat is detected.",
       priority: "NORMAL",
