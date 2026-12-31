@@ -2006,7 +2006,7 @@ export default function ImpalaHuntGame() {
         const walk = gltf.animations.find((clip: any) => /walk/i.test(clip.name));
         const run = gltf.animations.find((clip: any) => /run/i.test(clip.name));
         const fly = gltf.animations.find((clip: any) => /fly|flight|hover|airborne|glide/i.test(clip.name));
-        const isFlightLegTrack = (track: any) => /(left|right).*(up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe)|((up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe).*(left|right))|((upper|lower)leg\\.[lr]|foot\\.[lr])/i.test(track.name);
+        const isFlightLegTrack = (track: any) => /(left|right).*(up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe)|((up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe).*(left|right))|((upper|lower)leg\.[lr]|foot\.[lr])/i.test(track.name);
         const takeoff = gltf.animations.find((clip: any) => /take.?off|jump.?start|launch|jump/i.test(clip.name));
         const land = gltf.animations.find((clip: any) => /land(ing)?|touch.?down|fall.?to.?ground/i.test(clip.name));
         if (idle) hunterActions.idle = hunterMixer.clipAction(idle);
@@ -2083,7 +2083,7 @@ export default function ImpalaHuntGame() {
                 const tracks = retargeted.tracks.filter((track: any) =>
                   !(track.name.toLowerCase().includes("hips") && track.name.toLowerCase().endsWith(".position")),
                 );
-                const isFlightLegTrack = (track: any) => /(left|right).*(up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe)|((up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe).*(left|right))|((upper|lower)leg\\.[lr]|foot\\.[lr])/i.test(track.name);
+                const isFlightLegTrack = (track: any) => /(left|right).*(up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe)|((up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe).*(left|right))|((upper|lower)leg\.[lr]|foot\.[lr])/i.test(track.name);
                 const clip = new (THREE as any).AnimationClip(`mixamo-${actionName}`, retargeted.duration, tracks);
                 let actionClip = clip;
                 if (actionName === "fly") {
