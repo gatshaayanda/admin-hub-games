@@ -23,8 +23,10 @@ const clamp = (value: number, min: number, max: number) =>
 
 /** Forward body pitch for readable, aerodynamic sprint-flight. */
 export function getFlightLean(speed: number, state: FlightState): number {
-  const descentEase = state === "descending" ? 0.1 : 0;
-  return clamp(-0.46 - clamp(speed, 0, 14) * 0.014 + descentEase, -0.68, -0.34);
+  // A stronger nose-down pitch makes horizontal travel read as powered flight,
+  // while descent eases the posture so the hunter can prepare to land.
+  const descentEase = state === "descending" ? 0.12 : 0;
+  return clamp(-0.58 - clamp(speed, 0, 14) * 0.018 + descentEase, -0.84, -0.5);
 }
 
 /** A restrained bank into the steering turn while airborne. */
