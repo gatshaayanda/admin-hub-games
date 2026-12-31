@@ -58,7 +58,7 @@ export function generateVillageTasks(state: VillageEcoState): VillageTask[] {
       id: "sticks",
       title: "Gather firewood",
       reason: "The village firewood store is running low.",
-      priority: state.firewoodStock === 0 ? "NORMAL" : "NORMAL",
+      priority: "NORMAL",
       location: "Look for fallen branches in the marked sticks area.",
       completion: "Collect and deliver 3 bundles of sticks.",
       reward: "Restores the village firewood supply.",
