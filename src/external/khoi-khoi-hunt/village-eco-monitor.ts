@@ -1,5 +1,6 @@
 export type VillageTaskPriority = "URGENT" | "HIGH" | "NORMAL";
-export type VillageTaskKind = "protect" | "hunt" | "sticks" | "stones" | "observe";
+export type VillageTaskKind = "protect" | "hunt" | "recover" | "observe";
+export type VillagePreyCondition = "balanced" | "recovering" | "under-pressure" | "critical" | "unknown";
 
 export type VillageTask = {
   id: VillageTaskKind;
@@ -14,80 +15,66 @@ export type VillageTask = {
 export type VillageEcoState = {
   livingPrey: number;
   foodStock: number;
-  lionThreat: boolean;
-  firewoodStock: number;
-  stoneStock: number;
+  /** Set by the predator simulation when lion numbers/feeding exceed prey recovery. */
+  predatorPressure: boolean;
+  /** Until population trends are connected, the live game must report this as unknown. */
+  preyCondition: VillagePreyCondition;
 };
 
 /**
- * Derive a small, explainable task list from the current local world state.
- * This is deliberately a pure rules module: no rendering, timers, randomness,
- * storage or network access.
+ * Small, explainable village rules. Predator pressure always takes priority;
+ * hunting is paused when the herd is under pressure or recovering.
  */
 export function generateVillageTasks(state: VillageEcoState): VillageTask[] {
-  const tasks: VillageTask[] = [];
-
-  if (state.lionThreat) {
-    tasks.push({
+  if (state.predatorPressure) {
+    return [{
       id: "protect",
-      title: "Protect the hunting grounds",
-      reason: "The lion is actively threatening the settlement or a nearby hunter.",
+      title: "Bring lion numbers down",
+      reason: "Too many lions are taking wildlife faster than the herds can recover.",
       priority: "URGENT",
-      location: "Stay near the current encounter area and keep a safe distance.",
-      completion: "The lion is no longer actively threatening the area.",
-      reward: "The village and nearby herds are safer.",
-    });
+      location: "Track the lion in the bushveld and keep the village route safe.",
+      completion: "Take down one lion. The village will check the balance again.",
+      reward: "Less pressure on the herds gives wildlife room to recover.",
+    }];
   }
 
-  if (state.foodStock < 2 && state.livingPrey > 0) {
-    tasks.push({
+  if (state.livingPrey <= 0 || state.preyCondition === "critical" || state.preyCondition === "under-pressure" || state.preyCondition === "recovering") {
+    return [{
+      id: "recover",
+      title: "Give the wildlife a rest",
+      reason: state.livingPrey <= 0 || state.preyCondition === "critical"
+        ? "Wildlife is critically low. Do not hunt; give the herds time to return."
+        : state.preyCondition === "under-pressure"
+          ? "The herds are under pressure. Pause hunting so wildlife can recover."
+          : "The herds are recovering. Leave them alone for now.",
+      priority: state.preyCondition === "critical" || state.livingPrey <= 0 ? "URGENT" : "HIGH",
+      location: "Leave the herds in peace and explore away from the wildlife.",
+      completion: "Let the local wildlife population recover before hunting again.",
+      reward: "Healthy herds support future food and hunting.",
+    }];
+  }
+
+  if (state.foodStock < 2) {
+    return [{
       id: "hunt",
-      title: "Bring food to the village",
+      title: "Bring one animal back for food",
       reason: state.foodStock === 0
-        ? "The village has no delivered food and living prey is available."
-        : "The village food reserve is low and living prey is available.",
+        ? "The village food store is empty and wildlife is available."
+        : "The village food store is low and wildlife is available.",
       priority: state.foodStock === 0 ? "HIGH" : "NORMAL",
-      location: "Track a nearby living herd in the bushveld.",
-      completion: "Bring a hunted animal back to the village drop-off.",
-      reward: "Each delivered carcass adds to village food stores.",
-    });
+      location: "Track a nearby herd in the bushveld.",
+      completion: "Make one clean hunt and deliver the carcass to the village.",
+      reward: "The village gets food. Leave the rest of the herd alive.",
+    }];
   }
 
-  if (state.firewoodStock < 3) {
-    tasks.push({
-      id: "sticks",
-      title: "Gather firewood",
-      reason: "The village firewood store is running low.",
-      priority: "NORMAL",
-      location: "Look for fallen branches in the marked sticks area.",
-      completion: "Collect and deliver 3 bundles of sticks.",
-      reward: "Restores the village firewood supply.",
-    });
-  }
-
-  if (state.stoneStock < 3) {
-    tasks.push({
-      id: "stones",
-      title: "Gather building stones",
-      reason: "The village has few building materials available.",
-      priority: "NORMAL",
-      location: "Search the marked rock and mining area.",
-      completion: "Collect and deliver 3 stones.",
-      reward: "Restores the village building-material supply.",
-    });
-  }
-
-  if (tasks.length === 0) {
-    tasks.push({
-      id: "observe",
-      title: "Explore and observe",
-      reason: "Food, firewood and building supplies are healthy, and no active predator threat is detected.",
-      priority: "NORMAL",
-      location: "Explore the bushveld and watch the wildlife.",
-      completion: "No urgent task — return when the village needs help.",
-      reward: "Keeps the village informed about the surrounding world.",
-    });
-  }
-
-  return tasks;
+  return [{
+    id: "observe",
+    title: "Explore and watch the herds",
+    reason: "Village food is healthy. No hunting job is needed right now.",
+    priority: "NORMAL",
+    location: "Explore the bushveld and keep an eye on the wildlife.",
+    completion: "Return when food is low or the village reports a wildlife problem.",
+    reward: "Healthy herds and supplies keep the world going.",
+  }];
 }
