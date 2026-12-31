@@ -44,6 +44,18 @@ describe("generateVillageTasks", () => {
     expect(generateVillageTasks({ ...healthy, livingPrey: 0, preyCondition: "unknown" })[0].id).toBe("recover");
   });
 
+  it("assigns stick gathering when the village lacks wood for spears", () => {
+    const task = generateVillageTasks({ ...healthy, sticksStock: 0, rocksStock: 4 })[0];
+    expect(task.id).toBe("gather-sticks");
+    expect(task.completion).toContain("deliver");
+  });
+
+  it("assigns stone gathering when the village lacks spearhead material", () => {
+    const task = generateVillageTasks({ ...healthy, sticksStock: 4, rocksStock: 0 })[0];
+    expect(task.id).toBe("gather-rocks");
+    expect(task.reward).toContain("crafted into new spears");
+  });
+
   it("does not invent gathering jobs before stick and stone interactions exist", () => {
     const task = generateVillageTasks(healthy)[0];
     expect(["protect", "hunt", "recover", "observe"]).toContain(task.id);
