@@ -1152,7 +1152,7 @@ export default function ImpalaHuntGame() {
         modelLoader.load(task.url, (gltf) => {
           const root = gltf.scene as THREE.Group;
           let meshCount = 0, triangleCount = 0;
-          const sourceTextures = new Set<THREE.Texture>();
+          const sourceTextures = new Set<any>();
           root.traverse((object: THREE.Object3D) => {
             const mesh = object as THREE.Mesh;
             if (!mesh.isMesh) return;
@@ -1162,7 +1162,7 @@ export default function ImpalaHuntGame() {
             triangleCount += Math.floor((indexCount ?? positionCount) / 3);
             const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
             materials.forEach((material: THREE.Material) => Object.values(material).forEach((value: any) => {
-              if (value?.isTexture) sourceTextures.add(value as THREE.Texture);
+              if (value?.isTexture) sourceTextures.add(value);
             }));
           });
           const sourceAssetStats = { meshCount, triangleCount, textureCount: sourceTextures.size };
