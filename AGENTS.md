@@ -6637,3 +6637,13 @@ Latest owner-supplied offline diagnostics (touch/mobile profile, 384×750, 8 CPU
 - Player messages are brief, non-interactive toast overlays below the HUD and fade away automatically; changing the message restarts the toast lifetime.
 - Keep the optional PERF toggle out of the upper HUD/toast stack, positioned above the touch controls. Its detailed report remains hidden until the player explicitly opens it.
 - This is a presentation-only correction. Do not change gameplay state, simulation cadence, diagnostic measurements, or controls while adjusting these overlays.
+
+
+## Khoi Khoi Hunt — Direct HUD Task & Header PERF Placement Correction — December 31, 2026
+
+- Corrected the mobile layout after owner QA: the PERF toggle is now in the game header, not floating above the touch controls. Its report opens beneath the header only when requested; cleanup removes it from whichever parent mounted it.
+- The HUD keeps the current field instruction visible in short plain language: reduce lion numbers, let wildlife recover, hunt one for food, collect sticks/stone, or explore without hunting. The village board remains optional for full rationale and details.
+- Routine ecology task changes no longer emit long “VILLAGE UPDATE” toasts. Toasts are reserved for immediate gameplay feedback and clear after 3.5 seconds via an explicit timeout; empty toast nodes are not rendered.
+- On narrow screens, secondary header metadata is hidden to make room for the PERF control. Health, food, spear supply and inventory/store details remain in HUD rows.
+- Added focused tests for each compact task instruction. Service worker cache is `admin-hub-games-v82`.
+- Verification boundary: source/CI verification is not deployed-shell or offline Android QA. Owner will verify the updated installed PWA offline after deployment becomes available.
