@@ -1136,7 +1136,7 @@ export default function ImpalaHuntGame() {
             if (task.onError) task.onError();
             else addGrab3DFallback(task.url);
           }
-        }, undefined, (error) => {
+        }, undefined, (error: unknown) => {
           complete("failed");
           recordRuntimeError("ASSET LOAD FAILED · " + (task.url.split("/").pop()?.split("?")[0] || "unknown") + " · " + (error instanceof Error ? error.message : String(error)));
           if (task.onError) task.onError();
