@@ -654,41 +654,63 @@ export default function ImpalaHuntGame() {
       addProjectileBlocker(x, ridge.position.z, Math.max(ridge.scale.x, ridge.scale.z), ridge.scale.y * 2, ridge.scale.x * .82, ridge.scale.z * .82, 0, ridge.position.y, ridge.scale.y, true);
     });
 
+    // Spatial instance batches retain every plant but give the renderer useful
+    // 96 m culling bounds instead of one vegetation batch spanning the whole map.
+    const vegetationChunkSize = 96;
+    const addSpatialInstancedMesh = (
+      geometry: any,
+      material: any,
+      placements: Array<{ x: number; z: number; matrix: any }>,
+      castShadows = false,
+    ) => {
+      const chunks = new Map<string, Array<{ x: number; z: number; matrix: any }>>();
+      placements.forEach((placement) => {
+        const key = Math.floor(placement.x / vegetationChunkSize) + ":" + Math.floor(placement.z / vegetationChunkSize);
+        const bucket = chunks.get(key) || [];
+        bucket.push(placement);
+        chunks.set(key, bucket);
+      });
+      chunks.forEach((chunk) => {
+        const instances = new (THREE as any).InstancedMesh(geometry, material, chunk.length);
+        chunk.forEach((placement, index) => instances.setMatrixAt(index, placement.matrix));
+        instances.count = chunk.length;
+        instances.instanceMatrix.needsUpdate = true;
+        instances.computeBoundingSphere();
+        instances.castShadow = instances.receiveShadow = castShadows && !isTouchDevice;
+        scene.add(instances);
+      });
+    };
     // Batch repeated vegetation instead of submitting over a thousand meshes.
-    const treeTrunks = new (THREE as any).InstancedMesh(new THREE.CylinderGeometry(.18, .3, 3.2, 7), trunkMat, 220);
-    const treeCrowns = new (THREE as any).InstancedMesh(new THREE.SphereGeometry(1, 9, 7), treeMat, 220);
+    const treeTrunkGeometry = new THREE.CylinderGeometry(.18, .3, 3.2, 7);
+    const treeCrownGeometry = new THREE.SphereGeometry(1, 9, 7);
     const vegetationTransform = new THREE.Object3D();
-    let treeCount = 0;
+    const treeTrunkPlacements: Array<{ x: number; z: number; matrix: any }> = [];
+    const treeCrownPlacements: Array<{ x: number; z: number; matrix: any }> = [];
     for (let i = 0; i < 220; i++) {
       const x = (random() - .5) * 340, z = -20 - random() * 340;
       if (Math.abs(x) < 9 && z > -70) continue;
       if (Math.hypot(x - waterhole.x, z - waterhole.z) < waterhole.shoreRadius + 4) continue;
       vegetationTransform.position.set(x, 1.6, z); vegetationTransform.rotation.set(0, 0, 0); vegetationTransform.scale.set(1, 1, 1); vegetationTransform.updateMatrix();
-      treeTrunks.setMatrixAt(treeCount, vegetationTransform.matrix);
+      treeTrunkPlacements.push({ x, z, matrix: vegetationTransform.matrix.clone() });
       vegetationTransform.position.set(x, 3.5, z); vegetationTransform.scale.set(2.8 + random() * 2.5, .8 + random() * .5, 1.8 + random() * 1.5); vegetationTransform.updateMatrix();
-      treeCrowns.setMatrixAt(treeCount, vegetationTransform.matrix);
+      treeCrownPlacements.push({ x, z, matrix: vegetationTransform.matrix.clone() });
       addCollider(x, z, .68, 3.2); addCollider(x, z, 3.25, 4.6, 2.6); addProjectileBlocker(x, z, 3.25, 4.6);
-      treeCount++;
     }
-    treeTrunks.count = treeCrowns.count = treeCount;
-    treeTrunks.instanceMatrix.needsUpdate = treeCrowns.instanceMatrix.needsUpdate = true;
-    treeTrunks.castShadow = treeCrowns.castShadow = !isTouchDevice;
-    scene.add(treeTrunks, treeCrowns);
+    addSpatialInstancedMesh(treeTrunkGeometry, trunkMat, treeTrunkPlacements, true);
+    addSpatialInstancedMesh(treeCrownGeometry, treeMat, treeCrownPlacements, true);
+
     const grassMat = new THREE.MeshStandardMaterial({ color: "#77834c", roughness: 1 });
     const grassGeo = new THREE.ConeGeometry(.055, .6, 4);
-    const grassInstances = new (THREE as any).InstancedMesh(grassGeo, grassMat, 1800);
-    let grassCount = 0;
+    const grassPlacements: Array<{ x: number; z: number; matrix: any }> = [];
     for (let i = 0; i < 1800; i++) {
       const x = (random() - .5) * 340, z = -20 - random() * 470;
       if (z < -470 || Math.hypot(x - waterhole.x, z - waterhole.z) < waterhole.shoreRadius + 1.5) continue;
       vegetationTransform.position.set(x, .28, z);
       vegetationTransform.rotation.set(0, 0, (random() - .5) * .4);
       vegetationTransform.scale.set(1, 1, 1); vegetationTransform.updateMatrix();
-      grassInstances.setMatrixAt(grassCount++, vegetationTransform.matrix);
+      grassPlacements.push({ x, z, matrix: vegetationTransform.matrix.clone() });
     }
-    grassInstances.count = grassCount;
-    grassInstances.instanceMatrix.needsUpdate = true; grassInstances.castShadow = false;
-    scene.add(grassInstances);
+    addSpatialInstancedMesh(grassGeo, grassMat, grassPlacements, false);
 
     // Find a broad, naturally clear patch for the settlement. This uses the
     // same world-collision grid as the hunter and wildlife, so huts are not
