@@ -381,6 +381,12 @@ export default function ImpalaHuntGame() {
       const reason = event.reason instanceof Error ? event.reason.message : String(event.reason ?? "unknown rejection");
       recordRuntimeError("UNHANDLED PROMISE · " + reason);
     };
+    const originalConsoleError = console.error.bind(console);
+    const wrappedConsoleError = (...args: any[]) => {
+      recordRuntimeError("CONSOLE ERROR · " + args.map((value) => value instanceof Error ? value.message : String(value)).join(" "));
+      originalConsoleError(...args);
+    };
+    console.error = wrappedConsoleError;
     window.addEventListener("error", onWindowError);
     window.addEventListener("unhandledrejection", onUnhandledRejection);
 
@@ -1976,6 +1982,8 @@ export default function ImpalaHuntGame() {
       const p95 = samples.length ? samples[Math.min(samples.length - 1, Math.floor(samples.length * .95))] : 0;
       const worst = samples.length ? samples[samples.length - 1] : 0;
       const info = renderer.info;
+      const glError = renderer.getContext().getError();
+      if (glError !== 0) recordRuntimeError("WEBGL ERROR · code 0x" + glError.toString(16));
       if (now - lastSceneScanAt >= 5000) {
         sceneObjectStats = { objects: 0, meshes: 0, instanced: 0, skinned: 0, lights: 0 };
         scene.traverse((object: THREE.Object3D) => {
@@ -2004,7 +2012,7 @@ export default function ImpalaHuntGame() {
       diagnosticDrawingBuffer.x = renderer.domElement.width;
       diagnosticDrawingBuffer.y = renderer.domElement.height;
       const lines = [
-        "DEVICE: " + (isTouchDevice ? "TOUCH / MOBILE PROFILE" : "POINTER / DESKTOP PROFILE") + " · " + window.innerWidth + "x" + window.innerHeight,
+        "DEVICE: " + (isTouchDevice ? "TOUCH / MOBILE PROFILE" : "POINTER / DESKTOP PROFILE") + " · " + window.innerWidth + "x" + window.innerHeight + " · " + navigator.hardwareConcurrency + " CPU threads" + (((navigator as Navigator & { deviceMemory?: number }).deviceMemory) ? " · " + (navigator as Navigator & { deviceMemory?: number }).deviceMemory + " GB device RAM" : ""),
         "FRAME: " + fps.toFixed(1) + " FPS avg · " + meanFrame.toFixed(1) + " ms avg · " + p95.toFixed(1) + " ms p95 · " + worst.toFixed(1) + " ms worst",
         "CPU: update " + updateCostMs.toFixed(1) + " ms · wildlife step " + wildlifeStepCostMs.toFixed(1) + " ms · render submit " + renderCostMs.toFixed(1) + " ms · clamped simulation " + droppedSimulationMs.toFixed(0) + " ms",
         "PATHFINDING: " + pathSearchCount + " A* searches · " + pathSearchTotalMs.toFixed(1) + " ms total · " + pathSearchMaxMs.toFixed(1) + " ms worst (last report interval)",
@@ -2013,7 +2021,7 @@ export default function ImpalaHuntGame() {
         "CANVAS: " + diagnosticDrawingBuffer.x + "x" + diagnosticDrawingBuffer.y + " px · DPR " + renderer.getPixelRatio().toFixed(2) + " · shadows " + (renderer.shadowMap.enabled ? "ON" : "OFF") + " · WebGL " + (contextLost ? "LOST" : "OK"),
         "SCENE: " + sceneObjectStats.objects + " objects · " + sceneObjectStats.meshes + " meshes · " + sceneObjectStats.instanced + " instanced · " + sceneObjectStats.skinned + " skinned · " + sceneObjectStats.lights + " lights",
         "WILDLIFE: " + living + " living · " + herd.length + " retained records · " + mixers + " animal mixers · AI 12 Hz",
-        "ASSETS: " + assetLoaded + " loaded · " + assetPending + " pending · " + assetFailed.length + " failed (environment GLBs)",
+        "ASSETS: " + assetLoaded + " loaded · " + assetPending + " pending · " + assetFailed.length + " failed (tracked GLBs/FBX)",
         memory ? "JS HEAP: " + (memory.usedJSHeapSize / 1048576).toFixed(1) + " MB / " + (memory.jsHeapSizeLimit / 1048576).toFixed(0) + " MB limit" : "JS HEAP: not exposed by this mobile browser",
         "GPU FRAME TIME: not exposed by standard WebGL; render submit is CPU-side only."
       ];
@@ -2679,16 +2687,38 @@ export default function ImpalaHuntGame() {
         });
       }
       let carcassPopulationChanged = false;
-      herd.forEach((animal) => {
-        if (!animal.userData.hunted || animal.userData.populationRetired || animal.userData.carried) return;
+      // Remove expired carcasses from the active collections, not just the scene.
+      // This prevents a long hunt from retaining obsolete animal and skeleton records.
+      for (let animalIndex = herd.length - 1; animalIndex >= 0; animalIndex--) {
+        const animal = herd[animalIndex];
+        if (!animal.userData.hunted || animal.userData.populationRetired || animal.userData.carried) continue;
         const decayStart = Math.max(animal.userData.hitStart as number, (animal.userData.carcassStoredAt as number) || 0);
-        if (now - decayStart < 180000) return;
+        if (now - decayStart < 180000) continue;
         scene.remove(animal);
         const mixer = animal.userData.mixer as THREE.AnimationMixer | undefined;
-        if (mixer) { mixer.stopAllAction(); const visual = animal.userData.modelVisual as THREE.Object3D | undefined; if (visual) mixer.uncacheRoot(visual); }
-        animal.userData.mixer = null; animal.userData.animationActions = null; animal.userData.currentAnimationAction = null;
-        animal.userData.populationRetired = true; carcassPopulationChanged = true;
-      });
+        const visual = animal.userData.modelVisual as THREE.Object3D | undefined;
+        if (mixer) {
+          mixer.stopAllAction();
+          if (visual) mixer.uncacheRoot(visual);
+        }
+        if (visual) {
+          const skeletons = new Set<THREE.Skeleton>();
+          visual.traverse((object: THREE.Object3D) => {
+            const mesh = object as THREE.SkinnedMesh;
+            if (mesh.isSkinnedMesh && mesh.skeleton) skeletons.add(mesh.skeleton);
+          });
+          skeletons.forEach((skeleton) => skeleton.dispose());
+        }
+        (animal.userData.trackStamps as THREE.Group[] | undefined)?.forEach((stamp) => scene.remove(stamp));
+        animal.userData.trackStamps = [];
+        animal.userData.mixer = null;
+        animal.userData.animationActions = null;
+        animal.userData.currentAnimationAction = null;
+        animal.userData.populationRetired = true;
+        herd.splice(animalIndex, 1);
+        herdFallbacks.splice(animalIndex, 1);
+        carcassPopulationChanged = true;
+      }
       if (savedWildlifeAt && Date.now() - savedWildlifeAt >= 180000) {
         (Object.keys(savedWildlifeCarcassDebt) as HerdSpecies[]).forEach((species) => { savedWildlifeCarcassDebt[species] = 0; });
         savedWildlifeAt = 0; carcassPopulationChanged = true;
@@ -3118,7 +3148,7 @@ export default function ImpalaHuntGame() {
     const resize = () => { const w = host.clientWidth || 900, h = host.clientHeight || 560; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const observer = new ResizeObserver(resize); observer.observe(host); resize();
     raf = requestAnimationFrame(render);
-    return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener("khoi-hunt-name-update", updateHunterNameTag); window.removeEventListener("error", onWindowError); window.removeEventListener("unhandledrejection", onUnhandledRejection); if (diagnosticsRoot.parentElement === host) host.removeChild(diagnosticsRoot); scene.traverse((o: THREE.Object3D) => { const mesh = o as THREE.Mesh; if (mesh.geometry) mesh.geometry.dispose(); if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m: THREE.Material) => m.dispose()); }); renderer.dispose(); if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement); };
+    return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener("khoi-hunt-name-update", updateHunterNameTag); window.removeEventListener("error", onWindowError); window.removeEventListener("unhandledrejection", onUnhandledRejection); if (console.error === wrappedConsoleError) console.error = originalConsoleError; if (diagnosticsRoot.parentElement === host) host.removeChild(diagnosticsRoot); scene.traverse((o: THREE.Object3D) => { const mesh = o as THREE.Mesh; if (mesh.geometry) mesh.geometry.dispose(); if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m: THREE.Material) => m.dispose()); }); renderer.dispose(); if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement); };
   }, []);
 
   useEffect(() => {
