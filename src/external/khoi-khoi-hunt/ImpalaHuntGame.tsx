@@ -2079,8 +2079,8 @@ export default function ImpalaHuntGame() {
           if (clearAt(position.x, z + sz)) position.z = z + sz;
         }
       }
-      // If an animal's direct heading is fully blocked, probe a short forward
-      // fan and take a clear side route instead of repeatedly pressing the wall.
+      // Feed a successful alternate heading back into AI. Otherwise the next
+      // update simply aims at the same wall again.
       const requestedDistance = Math.hypot(dx, dz);
       const actualDistance = Math.hypot(position.x - startX, position.z - startZ);
       if (allowDetour && requestedDistance > .0001 && actualDistance < Math.min(requestedDistance * .35, .05)) {
@@ -2089,9 +2089,14 @@ export default function ImpalaHuntGame() {
           const stride = Math.min(requestedDistance, .22);
           const nextX = position.x + detour.x * stride;
           const nextZ = position.z + detour.z * stride;
-          if (clearAt(nextX, nextZ)) { position.x = nextX; position.z = nextZ; }
+          if (clearAt(nextX, nextZ)) {
+            position.x = nextX;
+            position.z = nextZ;
+            return detour;
+          }
         }
       }
+      return null;
     };
     const actorCollisionCellSize = 16;
     const actorCollisionCells = new Map<string, THREE.Group[]>();
@@ -3170,8 +3175,15 @@ export default function ImpalaHuntGame() {
             data.stateTimer -= wildlifeStepDt;
             const directionX = data.fleeX as number, directionZ = data.fleeZ as number;
             const speed = speedBySpecies[species] * (species === "elephant" ? 1 : 1 + Math.sin(now * .012 + data.phase) * .08);
-            moveActorWithWorldCollision(animal.position, directionX * speed * wildlifeStepDt, directionZ * speed * wildlifeStepDt, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 4.2 : species === "rhino" ? 1.95 : 1.72, true);
-            animal.rotation.y = damp(animal.rotation.y, Math.atan2(-directionX, -directionZ), 8, wildlifeStepDt);
+            const detour = moveActorWithWorldCollision(animal.position, directionX * speed * wildlifeStepDt, directionZ * speed * wildlifeStepDt, species === "elephant" ? .78 : species === "rhino" ? .68 : species === "giraffe" ? .58 : .48, species === "elephant" ? 2.55 : species === "giraffe" ? 4.2 : species === "rhino" ? 1.95 : 1.72, true);
+            if (detour) {
+              // Retain the clear escape corridor on later ticks instead of
+              // repeatedly restoring the blocked heading.
+              data.fleeX = detour.x;
+              data.fleeZ = detour.z;
+            }
+            const fleeHeadingX = data.fleeX as number, fleeHeadingZ = data.fleeZ as number;
+            animal.rotation.y = damp(animal.rotation.y, Math.atan2(-fleeHeadingX, -fleeHeadingZ), 8, wildlifeStepDt);
             if (data.stateTimer <= 0 && distance > detectionBySpecies[species] + 18) {
               data.state = "recover";
               data.stateTimer = 2.5 + (i % 3) * .5;
