@@ -11,7 +11,7 @@ import { getFlightBank, getFlightLean, updateFlightMotion, type FlightMotion } f
 import { getSpearThrowPose, SPEAR_THROW_DURATION, SPEAR_THROW_RELEASE_AT } from "./spear-throw-state";
 import { segmentSphereEntryT } from "./projectile-collision";
 import { generateVillageTasks, type VillageTask } from "./village-eco-monitor";
-import { LION_CARCASS_LIFETIME_MS, LION_MAX_HEALTH, getCarcassDecayProgress } from "./predator-lifecycle";
+import { LION_CARCASS_LIFETIME_MS, LION_MAX_HEALTH, getCarcassDecayProgress, getLegacyCarcassStartedAt } from "./predator-lifecycle";
 
 type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean; lift: number; aimX: number; aimY: number };
 type TouchOrigin = { x: number; y: number; pointerId: number };
@@ -1686,7 +1686,7 @@ export default function ImpalaHuntGame() {
       if (savedPredator && Number.isFinite(savedPredator.deadUntil) && savedPredator.deadUntil > Date.now()) {
         lionDead = true;
         lionDeadUntil = savedPredator.deadUntil;
-        lionCarcassAt = Number.isFinite(savedPredator.deadAt) ? savedPredator.deadAt : Math.max(0, lionDeadUntil - LION_CARCASS_LIFETIME_MS);
+        lionCarcassAt = Number.isFinite(savedPredator.deadAt) ? savedPredator.deadAt : getLegacyCarcassStartedAt(lionDeadUntil);
         lionHealth = 0;
         lion.rotation.z = -Math.PI / 2;
       }
