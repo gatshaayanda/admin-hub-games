@@ -363,11 +363,77 @@ export default function ImpalaHuntGame() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.0 : 1.25));
     const targetFrameMs = isTouchDevice ? 1000 / 30 : 1000 / 60;
     let lastPresentedFrame = 0;
-    let measuredFrames = 0, measuredFrameMs = 0, diagnosticAt = performance.now();
-    const diagnostics = document.createElement("div");
-    diagnostics.setAttribute("aria-live", "off");
-    diagnostics.style.cssText = "position:absolute;left:8px;bottom:8px;z-index:7;padding:5px 7px;border-radius:5px;background:#101810c9;color:#e8f0d8;font:9px/1.35 monospace;pointer-events:none;display:none";
-    diagnostics.textContent = "PERF · measuring"; host.appendChild(diagnostics);
+    let diagnosticAt = 0, lastSceneScanAt = 0;
+    let updateCostMs = 0, renderCostMs = 0, droppedSimulationMs = 0;
+    let contextLost = false;
+    const frameSamples: number[] = [];
+    const recentRuntimeErrors: string[] = [];
+    const assetStates = new Map<string, { status: "loading" | "loaded" | "failed"; startedAt: number; durationMs?: number }>();
+    let latestDiagnosticText = "";
+    let sceneObjectStats = { objects: 0, meshes: 0, instanced: 0, skinned: 0, lights: 0 };
+    const recordRuntimeError = (message: string) => {
+      recentRuntimeErrors.unshift(new Date().toLocaleTimeString() + " · " + message.slice(0, 220));
+      if (recentRuntimeErrors.length > 12) recentRuntimeErrors.length = 12;
+    };
+    const onWindowError = (event: ErrorEvent) => recordRuntimeError("JS ERROR · " + (event.message || "unknown") + (event.filename ? " · " + event.filename.split("/").pop() + ":" + event.lineno : ""));
+    const onUnhandledRejection = (event: PromiseRejectionEvent) => {
+      const reason = event.reason instanceof Error ? event.reason.message : String(event.reason ?? "unknown rejection");
+      recordRuntimeError("UNHANDLED PROMISE · " + reason);
+    };
+    window.addEventListener("error", onWindowError);
+    window.addEventListener("unhandledrejection", onUnhandledRejection);
+
+    // Touch-accessible diagnostics stay inside the game; desktop developer tools are not required.
+    const diagnosticsRoot = document.createElement("div");
+    diagnosticsRoot.style.cssText = "position:absolute;z-index:40;top:8px;left:8px;max-width:calc(100% - 16px);font:10px/1.4 ui-monospace,monospace;color:#edf4df;pointer-events:auto";
+    const diagnosticsToggle = document.createElement("button");
+    diagnosticsToggle.type = "button";
+    diagnosticsToggle.textContent = "PERF · measuring";
+    diagnosticsToggle.setAttribute("aria-expanded", "false");
+    diagnosticsToggle.style.cssText = "min-height:30px;padding:6px 9px;border:1px solid #d9e8bb99;border-radius:7px;background:#15251bee;color:#eff6e2;font:900 10px ui-monospace,monospace;box-shadow:0 2px 10px #0005;touch-action:manipulation";
+    const diagnosticsPanel = document.createElement("section");
+    diagnosticsPanel.hidden = true;
+    diagnosticsPanel.style.cssText = "box-sizing:border-box;width:min(370px,calc(100vw - 16px));max-height:48vh;overflow:auto;margin-top:6px;padding:9px;border:1px solid #d9e8bb99;border-radius:8px;background:#101a16f5;box-shadow:0 8px 28px #0009";
+    const diagnosticsHeading = document.createElement("div");
+    diagnosticsHeading.textContent = "KHOI KHOI HUNT · LIVE DEVICE REPORT";
+    diagnosticsHeading.style.cssText = "font-weight:900;letter-spacing:.04em;margin-bottom:6px;color:#d9efa9";
+    const diagnosticsReport = document.createElement("pre");
+    diagnosticsReport.style.cssText = "margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:10px/1.45 ui-monospace,monospace;color:#edf4df";
+    const diagnosticsActions = document.createElement("div");
+    diagnosticsActions.style.cssText = "display:flex;gap:6px;margin-top:8px";
+    const diagnosticsCopy = document.createElement("button");
+    diagnosticsCopy.type = "button";
+    diagnosticsCopy.textContent = "COPY REPORT";
+    diagnosticsCopy.style.cssText = "min-height:34px;padding:6px 10px;border:1px solid #d9e8bb77;border-radius:6px;background:#c5ed7a;color:#17251b;font:900 10px ui-monospace,monospace;touch-action:manipulation";
+    const diagnosticsClose = document.createElement("button");
+    diagnosticsClose.type = "button";
+    diagnosticsClose.textContent = "CLOSE";
+    diagnosticsClose.style.cssText = "min-height:34px;padding:6px 10px;border:1px solid #ffffff55;border-radius:6px;background:#26352e;color:#fff;font:900 10px ui-monospace,monospace;touch-action:manipulation";
+    diagnosticsActions.append(diagnosticsCopy, diagnosticsClose);
+    diagnosticsPanel.append(diagnosticsHeading, diagnosticsReport, diagnosticsActions);
+    diagnosticsRoot.append(diagnosticsToggle, diagnosticsPanel);
+    host.appendChild(diagnosticsRoot);
+    diagnosticsToggle.addEventListener("click", () => {
+      diagnosticsPanel.hidden = !diagnosticsPanel.hidden;
+      diagnosticsToggle.setAttribute("aria-expanded", String(!diagnosticsPanel.hidden));
+    });
+    diagnosticsClose.addEventListener("click", () => {
+      diagnosticsPanel.hidden = true;
+      diagnosticsToggle.setAttribute("aria-expanded", "false");
+    });
+    diagnosticsCopy.addEventListener("click", () => {
+      const textToCopy = latestDiagnosticText || diagnosticsReport.textContent || "No diagnostics captured yet.";
+      if (!navigator.clipboard?.writeText) {
+        diagnosticsCopy.textContent = "COPY NOT AVAILABLE";
+        return;
+      }
+      void navigator.clipboard.writeText(textToCopy).then(() => {
+        diagnosticsCopy.textContent = "COPIED";
+      }).catch(() => {
+        diagnosticsCopy.textContent = "COPY BLOCKED";
+        recordRuntimeError("Clipboard permission denied while copying diagnostics.");
+      });
+    });
     renderer.setSize(host.clientWidth || 900, host.clientHeight || 560);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -376,6 +442,15 @@ export default function ImpalaHuntGame() {
     renderer.shadowMap.enabled = !isTouchDevice;
     renderer.shadowMap.type = (THREE as any).PCFShadowMap;
     renderer.domElement.setAttribute("aria-label", "Three-dimensional Botswana bushveld with a third-person hunter camera");
+    renderer.domElement.addEventListener("webglcontextlost", (event) => {
+      event.preventDefault();
+      contextLost = true;
+      recordRuntimeError("WEBGL CONTEXT LOST · browser/GPU reset the game renderer.");
+    });
+    renderer.domElement.addEventListener("webglcontextrestored", () => {
+      contextLost = false;
+      recordRuntimeError("WEBGL CONTEXT RESTORED · reload if the scene remains incomplete.");
+    });
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -886,6 +961,14 @@ export default function ImpalaHuntGame() {
     });
     const wildlifeModelTemplates = new Map<HerdSpecies, { source: THREE.Group; animations: any[] }>();
     const modelLoader = new GLTFLoader();
+    const beginAssetLoad = (url: string) => {
+      const name = url.split("/").filter(Boolean).pop()?.split("?")[0] || "unknown asset";
+      const startedAt = performance.now();
+      assetStates.set(name, { status: "loading", startedAt });
+      return (status: "loaded" | "failed") => {
+        assetStates.set(name, { status, startedAt, durationMs: performance.now() - startedAt });
+      };
+    };
     const prepareGrab3D = (root: THREE.Object3D) => {
       // GLB/glTF 2.0 is Y-up. Keep authored transforms and cap texture filtering
       // for mobile GPUs; static mesh copies share their source geometry/materials.
@@ -979,18 +1062,31 @@ export default function ImpalaHuntGame() {
       }
     };
     const loadGrab3D = (url: string, onReady: (root: THREE.Group, animations: any[]) => void, onError?: () => void) => {
+      const finishAsset = beginAssetLoad(url);
       modelLoader.load(url, (gltf) => {
         const root = gltf.scene as THREE.Group;
         let meshCount = 0;
         root.traverse((object: THREE.Object3D) => { if ((object as THREE.Mesh).isMesh) meshCount++; });
         if (meshCount === 0) {
+          finishAsset("failed");
+          recordRuntimeError("EMPTY GLB · " + (url.split("/").pop()?.split("?")[0] || "unknown") + " · fallback used");
           console.warn("[Khoi Hunt] Grab3D returned an empty scene; using visible camp fallback:", url);
           addGrab3DFallback(url);
           return;
         }
-        prepareGrab3D(root);
-        onReady(root, gltf.animations || []);
-      }, undefined, () => {
+        try {
+          prepareGrab3D(root);
+          onReady(root, gltf.animations || []);
+          finishAsset("loaded");
+        } catch (error) {
+          finishAsset("failed");
+          recordRuntimeError("ASSET SETUP ERROR · " + (url.split("/").pop()?.split("?")[0] || "unknown") + " · " + (error instanceof Error ? error.message : String(error)));
+          if (onError) onError();
+          else addGrab3DFallback(url);
+        }
+      }, undefined, (error) => {
+        finishAsset("failed");
+        recordRuntimeError("ASSET LOAD FAILED · " + (url.split("/").pop()?.split("?")[0] || "unknown") + " · " + (error instanceof Error ? error.message : String(error)));
         if (onError) onError();
         else addGrab3DFallback(url);
       });
@@ -1783,6 +1879,7 @@ export default function ImpalaHuntGame() {
     const target = new THREE.Vector3();
     const desiredCamera = new THREE.Vector3();
     const cameraLookTarget = new THREE.Vector3();
+    const diagnosticDrawingBuffer = new THREE.Vector2();
     const forward = new THREE.Vector3();
     const aimDirection = new THREE.Vector3(), movementForward = new THREE.Vector3(), bowWorldOrigin = new THREE.Vector3();
     const porcupineRetreat = new THREE.Vector3(), lionToHunter = new THREE.Vector3();
@@ -1830,17 +1927,88 @@ export default function ImpalaHuntGame() {
         }
       }
     };
+    const actorCollisionCellSize = 16;
+    const actorCollisionCells = new Map<string, THREE.Group[]>();
+    const rebuildActorCollisionGrid = () => {
+      actorCollisionCells.clear();
+      herd.forEach((animal) => {
+        if (animal.userData.hunted || animal.userData.carried || animal.userData.populationRetired) return;
+        const key = Math.floor(animal.position.x / actorCollisionCellSize) + ":" + Math.floor(animal.position.z / actorCollisionCellSize);
+        const bucket = actorCollisionCells.get(key) || [];
+        bucket.push(animal);
+        actorCollisionCells.set(key, bucket);
+      });
+    };
+    rebuildActorCollisionGrid();
+
+    const refreshDiagnostics = (now: number) => {
+      if (now - diagnosticAt < 1000) return;
+      diagnosticAt = now;
+      const samples = frameSamples.slice().sort((a, b) => a - b);
+      const meanFrame = samples.length ? samples.reduce((sum, value) => sum + value, 0) / samples.length : 0;
+      const fps = meanFrame > 0 ? 1000 / meanFrame : 0;
+      const p95 = samples.length ? samples[Math.min(samples.length - 1, Math.floor(samples.length * .95))] : 0;
+      const worst = samples.length ? samples[samples.length - 1] : 0;
+      const info = renderer.info;
+      if (now - lastSceneScanAt >= 5000) {
+        sceneObjectStats = { objects: 0, meshes: 0, instanced: 0, skinned: 0, lights: 0 };
+        scene.traverse((object: THREE.Object3D) => {
+          sceneObjectStats.objects++;
+          const mesh = object as THREE.Mesh;
+          if (mesh.isMesh) {
+            sceneObjectStats.meshes++;
+            if ((mesh as any).isInstancedMesh) sceneObjectStats.instanced++;
+            if ((mesh as any).isSkinnedMesh) sceneObjectStats.skinned++;
+          }
+          if ((object as any).isLight) sceneObjectStats.lights++;
+        });
+        lastSceneScanAt = now;
+      }
+      const assetRows = Array.from(assetStates.entries());
+      const assetLoaded = assetRows.filter((entry) => entry[1].status === "loaded").length;
+      const assetPending = assetRows.filter((entry) => entry[1].status === "loading").length;
+      const assetFailed = assetRows.filter((entry) => entry[1].status === "failed");
+      const mixers = herd.filter((animal) => Boolean(animal.userData.mixer) && !animal.userData.populationRetired).length;
+      const living = herd.filter((animal) => !animal.userData.hunted && !animal.userData.populationRetired).length;
+      const memory = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
+      renderer.getDrawingBufferSize(diagnosticDrawingBuffer);
+      const lines = [
+        "DEVICE: " + (isTouchDevice ? "TOUCH / MOBILE PROFILE" : "POINTER / DESKTOP PROFILE") + " · " + window.innerWidth + "x" + window.innerHeight,
+        "FRAME: " + fps.toFixed(1) + " FPS avg · " + meanFrame.toFixed(1) + " ms avg · " + p95.toFixed(1) + " ms p95 · " + worst.toFixed(1) + " ms worst",
+        "CPU: update " + updateCostMs.toFixed(1) + " ms · render submit " + renderCostMs.toFixed(1) + " ms · clamped simulation time " + droppedSimulationMs.toFixed(0) + " ms",
+        "GPU SUBMISSION: " + info.render.calls + " draw calls · " + info.render.triangles.toLocaleString() + " triangles · " + info.render.lines + " lines",
+        "GPU RESOURCES: " + info.memory.geometries + " geometries · " + info.memory.textures + " textures · " + (info.programs?.length ?? "n/a") + " shader programs",
+        "CANVAS: " + diagnosticDrawingBuffer.x + "x" + diagnosticDrawingBuffer.y + " px · DPR " + renderer.getPixelRatio().toFixed(2) + " · shadows " + (renderer.shadowMap.enabled ? "ON" : "OFF") + " · WebGL " + (contextLost ? "LOST" : "OK"),
+        "SCENE: " + sceneObjectStats.objects + " objects · " + sceneObjectStats.meshes + " meshes · " + sceneObjectStats.instanced + " instanced · " + sceneObjectStats.skinned + " skinned · " + sceneObjectStats.lights + " lights",
+        "WILDLIFE: " + living + " living · " + herd.length + " retained records · " + mixers + " animal mixers · AI 12 Hz",
+        "ASSETS: " + assetLoaded + " loaded · " + assetPending + " pending · " + assetFailed.length + " failed (environment GLBs)",
+        memory ? "JS HEAP: " + (memory.usedJSHeapSize / 1048576).toFixed(1) + " MB / " + (memory.jsHeapSizeLimit / 1048576).toFixed(0) + " MB limit" : "JS HEAP: not exposed by this mobile browser",
+        "GPU FRAME TIME: not exposed by standard WebGL; render submit is CPU-side only."
+      ];
+      if (assetFailed.length) lines.push("FAILED ASSETS: " + assetFailed.map((entry) => entry[0]).join(", "));
+      if (recentRuntimeErrors.length) lines.push("RECENT ERRORS:", ...recentRuntimeErrors.slice(0, 6).map((entry) => "• " + entry));
+      else lines.push("RECENT ERRORS: none captured");
+      latestDiagnosticText = "KHOI KHOI HUNT DEVICE DIAGNOSTICS\n" + lines.join("\n");
+      diagnosticsReport.textContent = lines.join("\n");
+      diagnosticsToggle.textContent = "PERF · " + fps.toFixed(0) + " FPS · " + (recentRuntimeErrors.length ? "ERR " + recentRuntimeErrors.length : "NO ERRORS");
+      diagnosticsToggle.style.borderColor = recentRuntimeErrors.length || fps < 20 || p95 > 55 ? "#ff8a70" : "#d9e8bb99";
+      diagnosticsToggle.style.color = recentRuntimeErrors.length || fps < 20 || p95 > 55 ? "#ffd5cb" : "#eff6e2";
+      frameSamples.length = 0;
+    };
+
     // Wildlife brain/navigation runs at 12 Hz; RAF remains continuous for camera and scene rendering.
     let wildlifeSimulationAccumulator = 0;
     const render = (now: number) => {
       if (now - lastPresentedFrame < targetFrameMs) { raf = requestAnimationFrame(render); return; }
       const rawFrameMs = lastPresentedFrame ? now - lastPresentedFrame : targetFrameMs;
-      lastPresentedFrame = now; measuredFrames++; measuredFrameMs += rawFrameMs;
-      if (now - diagnosticAt >= 1000) {
-        diagnostics.textContent = `PERF · ${Math.round(measuredFrames * 1000 / measuredFrameMs)} FPS · ${Math.round(measuredFrameMs / measuredFrames)} ms · ${isTouchDevice ? "30 FPS MOBILE CAP" : "60 FPS CAP"}`;
-        diagnostics.style.display = startedRef.current ? "block" : "none"; measuredFrames = 0; measuredFrameMs = 0; diagnosticAt = now;
-      }
-      const dt = Math.min(.04, Math.max(.001, (now - last) / 1000)); last = now;
+      lastPresentedFrame = now;
+      frameSamples.push(rawFrameMs);
+      if (frameSamples.length > 180) frameSamples.shift();
+      const frameWorkStartedAt = performance.now();
+      const rawSimulationDelta = Math.max(.001, (now - last) / 1000);
+      const dt = Math.min(.04, rawSimulationDelta);
+      if (rawSimulationDelta > .04) droppedSimulationMs += (rawSimulationDelta - .04) * 1000;
+      last = now;
       const elapsed = now / 1000;
       const sunPhase = (elapsed % dayCycleSeconds) / dayCycleSeconds * Math.PI * 2 - Math.PI / 2;
       const daylight = clamp((Math.sin(sunPhase) + .12) / 1.12, 0, 1);
@@ -1881,7 +2049,15 @@ export default function ImpalaHuntGame() {
       }
       // The title scene remains rendered, but player, predators, needs, collision,
       // particles and wildlife AI stay dormant until the player starts a field run.
-      if (!startedRef.current) { renderer.render(scene, camera); raf = requestAnimationFrame(render); return; }
+      if (!startedRef.current) {
+        updateCostMs = performance.now() - frameWorkStartedAt;
+        const renderStartedAt = performance.now();
+        renderer.render(scene, camera);
+        renderCostMs = performance.now() - renderStartedAt;
+        refreshDiagnostics(now);
+        raf = requestAnimationFrame(render);
+        return;
+      }
       const input = now < hunterDeathUntil
         ? { steer: 0, throttle: 0, sprint: false, fire: false, lift: 0, aimX: 0, aimY: 0 }
         : inputRef.current;
@@ -1968,17 +2144,23 @@ export default function ImpalaHuntGame() {
           const dx = (x - obstacle.x) / (obstacle.radiusX + .58), dz = (z - obstacle.z) / (obstacle.radiusZ + .58);
           if (dx * dx + dz * dz < 1) return false;
         }
-        // Avoid allocating filtered actor arrays on every frame.
-        for (let i = 0; i < herd.length; i++) {
-          const animal = herd[i];
-          if (animal.userData.hunted || animal.userData.carried) continue;
-          const elephant = animal.userData.species === "elephant";
-          const rhino = animal.userData.species === "rhino";
-          const giraffe = animal.userData.species === "giraffe";
-          if (playerBottom >= (elephant ? 2.85 : giraffe ? 4.2 : rhino ? 1.95 : 1.72)) continue;
-          const dx = x - animal.position.x, dz = z - animal.position.z;
-          const combinedRadius = (elephant ? 1.15 : giraffe ? .68 : rhino ? .92 : .78) + .58;
-          if (dx * dx + dz * dz < combinedRadius * combinedRadius) return false;
+        // Check only animals in nearby spatial cells, not the entire herd on every substep.
+        const actorCellX = Math.floor(x / actorCollisionCellSize);
+        const actorCellZ = Math.floor(z / actorCollisionCellSize);
+        for (let cellX = actorCellX - 1; cellX <= actorCellX + 1; cellX++) {
+          for (let cellZ = actorCellZ - 1; cellZ <= actorCellZ + 1; cellZ++) {
+            const actors = actorCollisionCells.get(cellX + ":" + cellZ) || [];
+            for (let i = 0; i < actors.length; i++) {
+              const animal = actors[i];
+              const elephant = animal.userData.species === "elephant";
+              const rhino = animal.userData.species === "rhino";
+              const giraffe = animal.userData.species === "giraffe";
+              if (playerBottom >= (elephant ? 2.85 : giraffe ? 4.2 : rhino ? 1.95 : 1.72)) continue;
+              const dx = x - animal.position.x, dz = z - animal.position.z;
+              const combinedRadius = (elephant ? 1.15 : giraffe ? .68 : rhino ? .92 : .78) + .58;
+              if (dx * dx + dz * dz < combinedRadius * combinedRadius) return false;
+            }
+          }
         }
         const pdx = x - porcupine.position.x, pdz = z - porcupine.position.z;
         if (playerBottom < 1.5 && pdx * pdx + pdz * pdz < 1.2 * 1.2) return false;
@@ -2262,8 +2444,8 @@ export default function ImpalaHuntGame() {
         plant.rotation.z += dt * (0.42 + index * 0.08);
         plant.position.x += Math.sin(now * 0.00045 + index) * dt * 0.18;
       });
-      porcupineMixer?.update(dt);
       const porcupineDistance = porcupine.position.distanceTo(hunter.position);
+      if (porcupineMixer && porcupineDistance < 36) porcupineMixer.update(dt);
       if (porcupineDistance < 42) loadPorcupine();
       const porcupineThreatened = porcupineDistance < 5.5 && flightMotion.height < 1.2;
       if (porcupineThreatened) {
@@ -2374,7 +2556,7 @@ export default function ImpalaHuntGame() {
         current?.fadeOut(0.18);
         activeLionAction = desiredLionAction;
       }
-      lionMixer?.update(dt);
+      if (lionMixer && lionDistance < 42) lionMixer.update(dt);
       if (lionVisual && !lionMixer) {
         const lionMoving = lionMode === "patrol" || lionMode === "stalk" || lionMode === "chase";
         lionWalkPhase += dt * (lionMode === "chase" ? 7.5 : lionMode === "stalk" ? 3.2 : 1.8);
@@ -2848,6 +3030,7 @@ export default function ImpalaHuntGame() {
           }
           if (trackingModeRef.current) (data.trackStamps as THREE.Group[] | undefined)?.forEach((stamp) => { stamp.visible = true; });
         });
+        rebuildActorCollisionGrid();
       }
       uiTimer += dt;
       if (uiTimer > .8) {
@@ -2871,13 +3054,17 @@ export default function ImpalaHuntGame() {
         }
         uiTimer = 0;
       }
+      updateCostMs = performance.now() - frameWorkStartedAt;
+      const renderStartedAt = performance.now();
       renderer.render(scene, camera);
+      renderCostMs = performance.now() - renderStartedAt;
+      refreshDiagnostics(now);
       raf = requestAnimationFrame(render);
     };
     const resize = () => { const w = host.clientWidth || 900, h = host.clientHeight || 560; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const observer = new ResizeObserver(resize); observer.observe(host); resize();
     raf = requestAnimationFrame(render);
-    return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener("khoi-hunt-name-update", updateHunterNameTag); if (diagnostics.parentElement === host) host.removeChild(diagnostics); scene.traverse((o: THREE.Object3D) => { const mesh = o as THREE.Mesh; if (mesh.geometry) mesh.geometry.dispose(); if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m: THREE.Material) => m.dispose()); }); renderer.dispose(); if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement); };
+    return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener("khoi-hunt-name-update", updateHunterNameTag); window.removeEventListener("error", onWindowError); window.removeEventListener("unhandledrejection", onUnhandledRejection); if (diagnosticsRoot.parentElement === host) host.removeChild(diagnosticsRoot); scene.traverse((o: THREE.Object3D) => { const mesh = o as THREE.Mesh; if (mesh.geometry) mesh.geometry.dispose(); if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m: THREE.Material) => m.dispose()); }); renderer.dispose(); if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement); };
   }, []);
 
   useEffect(() => {
