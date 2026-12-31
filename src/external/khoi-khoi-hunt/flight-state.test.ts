@@ -76,6 +76,9 @@ describe("flight presentation helpers", () => {
   it("leans further into forward flight as horizontal speed increases", async () => {
     const { getFlightLean } = await import("./flight-state");
     expect(getFlightLean(10, "hovering")).toBeLessThan(getFlightLean(2, "hovering"));
+    expect(getFlightLean(0, "hovering")).toBeCloseTo(-0.58, 3);
+    expect(getFlightLean(14, "hovering")).toBeCloseTo(-0.832, 3);
+    expect(getFlightLean(100, "hovering")).toBe(-0.84);
   });
 
   it("softens the forward pitch during descent", async () => {
