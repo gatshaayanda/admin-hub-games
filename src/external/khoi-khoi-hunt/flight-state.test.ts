@@ -70,3 +70,24 @@ describe("updateFlightMotion", () => {
     expect(next.verticalVelocity).toBe(0);
   });
 });
+
+
+describe("flight presentation helpers", () => {
+  it("leans further into forward flight as horizontal speed increases", async () => {
+    const { getFlightLean } = await import("./flight-state");
+    expect(getFlightLean(10, "hovering")).toBeLessThan(getFlightLean(2, "hovering"));
+  });
+
+  it("softens the forward pitch during descent", async () => {
+    const { getFlightLean } = await import("./flight-state");
+    expect(getFlightLean(6, "descending")).toBeGreaterThan(getFlightLean(6, "hovering"));
+  });
+
+  it("banks into a turn and clamps extreme steering", async () => {
+    const { getFlightBank } = await import("./flight-state");
+    expect(getFlightBank(0)).toBe(0);
+    expect(getFlightBank(1)).toBeLessThan(0);
+    expect(getFlightBank(-1)).toBeGreaterThan(0);
+    expect(Math.abs(getFlightBank(9))).toBeLessThanOrEqual(0.24);
+  });
+});

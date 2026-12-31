@@ -7,7 +7,7 @@ import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { chooseWildlifeDetour, findWildlifePath, type NavigationPoint } from "./wildlife-navigation";
 import { evaluateWildlifeAwareness } from "./wildlife-awareness";
-import { updateFlightMotion, type FlightMotion } from "./flight-state";
+import { getFlightBank, getFlightLean, updateFlightMotion, type FlightMotion } from "./flight-state";
 import { getSpearThrowPose, SPEAR_THROW_DURATION, SPEAR_THROW_RELEASE_AT } from "./spear-throw-state";
 import { segmentSphereEntryT } from "./projectile-collision";
 
@@ -1998,12 +1998,13 @@ export default function ImpalaHuntGame() {
         (puff.material as THREE.MeshBasicMaterial).opacity = .25 + strength * .06;
       }
     };
-    // Soft white air-gust puffs trail the hunter only while sprint-flying.
-    // A small pooled set avoids allocating particles every frame on mobile.
+    // Subtle, narrow airflow streaks sit beside the hunter during sprint-flight.
+    // They move rearward with the slipstream; ground dust remains a separate
+    // grounded-running effect. A small pool avoids per-frame allocations.
     const flightGustPool: THREE.Mesh[] = [];
-    const flightGustGeometry = new THREE.SphereGeometry(.34, 8, 6);
-    const flightGustMaterial = new THREE.MeshBasicMaterial({ color: "#f2f4ed", transparent: true, opacity: .3, depthWrite: false });
-    for (let i = 0; i < 18; i += 1) {
+    const flightGustGeometry = new THREE.CapsuleGeometry(.028, .36, 2, 5);
+    const flightGustMaterial = new THREE.MeshBasicMaterial({ color: "#e7eee9", transparent: true, opacity: .16, depthWrite: false });
+    for (let i = 0; i < 10; i += 1) {
       const gust = new THREE.Mesh(flightGustGeometry, flightGustMaterial.clone());
       gust.visible = false;
       gust.userData.life = 0;
@@ -2393,7 +2394,7 @@ export default function ImpalaHuntGame() {
       // not an upright character being translated vertically.
       const airborne = flightMotion.height > 1.35;
       const flightLean = airborne
-        ? clamp(-0.34 - actualSpeed * 0.018 + (flightState === "descending" ? 0.08 : 0), -0.58, -0.2)
+        ? getFlightLean(actualSpeed, flightState)
         : flightState === "takeoff" || flightState === "ascending" ? -0.18
           : flightState === "landing" ? 0.12 : 0;
       hunter.rotation.x = damp(hunter.rotation.x, flightLean, airborne ? 5.5 : 8, dt);
@@ -2543,7 +2544,8 @@ export default function ImpalaHuntGame() {
         setSpearCount(spearCountRef.current);
         archiveRunSpearsThrown += 1;
       }
-      hunter.rotation.z = clamp(-smoothedSteer * .035, -.045, .045);
+      const flightBank = airborne ? getFlightBank(smoothedSteer) : 0;
+      hunter.rotation.z = clamp(-smoothedSteer * .035 + flightBank, -.28, .28);
       if (boosting) sprintEnergy = Math.max(0, sprintEnergy - dt * 25);
       else sprintEnergy = Math.min(100, sprintEnergy + dt * 11);
       wasFiring=input.fire;
@@ -2782,7 +2784,7 @@ export default function ImpalaHuntGame() {
         lionVisual.position.y = lionVisualBaseY + (lionMoving ? Math.abs(Math.sin(lionWalkPhase)) * .022 : Math.sin(now * .0012) * .006);
         lionVisual.rotation.x = lionMoving ? Math.sin(lionWalkPhase * 2) * .01 : 0;
       }
-      if (boosting) {
+      if (boosting && flightMotion.height <= 1.35) {
         dustClock += dt;
         if (dustClock > .045) {
           dustClock = 0;
@@ -2794,21 +2796,26 @@ export default function ImpalaHuntGame() {
       const sprintFlying = flightMotion.height > 1.35 && boosting && moving;
       if (sprintFlying) {
         flightGustClock += dt;
-        if (flightGustClock >= .055) {
+        if (flightGustClock >= .085) {
           flightGustClock = 0;
           const gust = flightGustPool.find(particle => !particle.visible);
           if (gust) {
             gust.visible = true;
-            const side = (Math.random() - .5) * .9;
+            const lateral = new THREE.Vector3(movementForward.z, 0, -movementForward.x);
+            const side = Math.random() < .5 ? -1 : 1;
+            const crosswind = (Math.random() - .5) * .55;
             gust.position.set(
-              hunter.position.x - movementForward.x * (1.15 + Math.random() * .55) + movementForward.z * side,
-              hunter.position.y + .2 + (Math.random() - .5) * .45,
-              hunter.position.z - movementForward.z * (1.15 + Math.random() * .55) - movementForward.x * side,
+              hunter.position.x + lateral.x * side * (.48 + Math.random() * .16),
+              hunter.position.y + .38 + Math.random() * .32,
+              hunter.position.z + lateral.z * side * (.48 + Math.random() * .16),
             );
-            gust.scale.set(.65 + Math.random() * .55, .48 + Math.random() * .35, .65 + Math.random() * .55);
-            gust.userData.life = .42 + Math.random() * .18;
-            gust.userData.drift = movementForward.clone().multiplyScalar(-1.5 - actualSpeed * .12);
-            (gust.material as THREE.MeshBasicMaterial).opacity = .22 + Math.random() * .12;
+            const slipstream = movementForward.clone().multiplyScalar(-1).addScaledVector(lateral, crosswind).normalize();
+            gust.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), slipstream);
+            gust.scale.set(.82 + Math.random() * .2, .82 + Math.random() * .22, .82 + Math.random() * .2);
+            gust.userData.life = .24 + Math.random() * .1;
+            gust.userData.drift = slipstream.multiplyScalar(1.8 + actualSpeed * .1);
+            gust.userData.baseOpacity = .11 + Math.random() * .07;
+            (gust.material as THREE.MeshBasicMaterial).opacity = gust.userData.baseOpacity;
           }
         }
       } else {
@@ -2819,8 +2826,8 @@ export default function ImpalaHuntGame() {
         const life = (gust.userData.life as number) - dt;
         gust.userData.life = life;
         gust.position.addScaledVector(gust.userData.drift as THREE.Vector3, dt);
-        gust.scale.multiplyScalar(1 + dt * 1.5);
-        (gust.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / .6) * .3;
+        gust.scale.multiplyScalar(1 + dt * .45);
+        (gust.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / .34) * (gust.userData.baseOpacity as number);
         if (life <= 0) gust.visible = false;
       });
 

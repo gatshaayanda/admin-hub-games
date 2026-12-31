@@ -21,6 +21,17 @@ export const LANDING_TRANSITION_SECONDS = 0.82;
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
 
+/** Forward body pitch for readable, aerodynamic sprint-flight. */
+export function getFlightLean(speed: number, state: FlightState): number {
+  const descentEase = state === "descending" ? 0.1 : 0;
+  return clamp(-0.46 - clamp(speed, 0, 14) * 0.014 + descentEase, -0.68, -0.34);
+}
+
+/** A restrained bank into the steering turn while airborne. */
+export function getFlightBank(steer: number): number {
+  return clamp(-clamp(steer, -1, 1) * 0.14, -0.24, 0.24);
+}
+
 /**
  * Advances the hunter's vertical flight mode. Takeoff and landing remain
  * active long enough for their authored one-shot clips to play instead of

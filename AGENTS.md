@@ -6176,27 +6176,26 @@ The active weapon is the spear. Bow-and-arrow, weapon swapping and independent a
 
 ### Current playable baseline — owner report, 2026-12-31
 
-The owner reports that the game is playable again after the performance recovery work and is proceeding with a full phone QA hunt. The following is a real device diagnostics sample from an Android phone at 384×750, touch/mobile profile, 8 CPU threads and 4 GB reported device RAM. It is a baseline observation, not proof that every gameplay scenario meets the targets.
+The owner reports a successful offline gameplay loop on an Android phone at 384×750, touch/mobile profile, 8 CPU threads and 4 GB reported device RAM: hunted an animal, returned to the village and collected spears while offline. The following is the latest owner-supplied offline diagnostics sample. It is a baseline observation, not proof that every gameplay scenario meets the targets.
 
 | Metric | Observed sample |
 |---|---:|
-| Average frame rate | 40 FPS |
-| Average frame time | 25.0 ms |
-| P95 frame time | 33.4 ms |
-| Worst frame time | 41.7 ms |
-| Game update CPU | 0.3 ms |
-| Wildlife simulation step | 30.8 ms |
-| CPU render submission | 3.7 ms |
+| Average frame rate | 43.0 FPS |
+| Average frame time | 23.3 ms |
+| P95 / worst frame time | 33.4 / 33.4 ms |
+| Game update CPU | 0.4 ms |
+| Wildlife simulation step | 24.5 ms |
+| CPU render submission | 3.6 ms |
 | Long tasks over 50 ms | 0 |
-| A* searches in report interval | 11; 179.9 ms total; 31.7 ms worst |
-| Draw calls | 118 |
-| Submitted triangles | 288,402 |
-| Geometries / textures / shader programs | 387 / 51 / 18 |
-| Scene objects / meshes / instanced meshes | 1,401 / 532 / 73 |
-| Skinned meshes / animal mixers | 71 / 45 |
-| Wildlife shown by diagnostics | 60 living; 60 retained records |
+| A* searches in report interval | 11; 204.6 ms total; 31.5 ms worst |
+| Draw calls / submitted triangles | 132 / 31,890 |
+| Geometries / textures / shader programs | 803 / 18 / 18 |
+| Scene objects / meshes / instanced meshes | 1,488 / 990 / 73 |
+| Skinned meshes / animal mixers | 25 / 0 |
+| Wildlife shown by diagnostics | 56 living; 60 retained records |
 | Wildlife AI cadence | 12 Hz |
-| Asset load state | 12 loaded; 20 failed |
+| Source assets | 7 meshes; 98,149 triangles; 16 textures across 5 loaded models |
+| Asset load state | 6 loaded; 26 failed |
 | JS heap | 26.3 MB of 1,459 MB reported limit |
 | WebGL / shadows | WebGL OK; shadows OFF |
 
@@ -6291,8 +6290,8 @@ Keep the approved wildlife population and believable ecosystem while controlling
 
 ### Asset reliability and visual completeness
 
-The 2026-12-31 device report showed 20 failed external assets:
-`baobab-tree.glb`, `straw-hut.glb`, `campfire.glb`, `crafting-table.glb`, `firewood-pile.glb`, `wood-log-bundle.glb`, `Dying.fbx`, `Hard-Landing.fbx`, `village-well.glb`, `dead-tree.glb`, `Running.fbx`, `boulder-rock-set.glb`, `mining-node-stone.glb`, `Stand-To-Freehang.fbx`, `Throwing.fbx`, `tree-branch.glb`, `wooden-fence.glb`, `beach-segment.glb`, `ocean-wave-tile.glb`, `sand-dune.glb`.
+The latest 2026-12-31 offline device report showed 26 failed assets (including local wildlife models and remote environment/animation assets):
+`baobab-tree.glb`, `straw-hut.glb`, `Dying.fbx`, `lion.glb`, `campfire.glb`, `crafting-table.glb`, `firewood-pile.glb`, `Hard-Landing.fbx`, `wood-log-bundle.glb`, `village-well.glb`, `dead-tree.glb`, `boulder-rock-set.glb`, `Running.fbx`, `mining-node-stone.glb`, `tree-branch.glb`, `Stand-To-Freehang.fbx`, `wooden-fence.glb`, `Throwing.fbx`, `beach-segment.glb`, `ocean-wave-tile.glb`, `sand-dune.glb`, `impala.glb`, `zebra.glb`, `wildebeest.glb`, `rhino.glb`, `giraffe.glb`.
 
 This is a captured device/network observation, not proof that all 20 assets are permanently broken or that all are essential. Investigate each against the manifest and actual gameplay:
 - Record its URL, purpose, required/optional classification, file type, expected size, load/parse result, fallback and visible in-game consequence.
@@ -6327,6 +6326,47 @@ Retain and, where useful, improve visibility into:
 - JS heap where exposed and WebGL context state.
 
 Do not describe CPU render-submit time as GPU frame time. Do not sample `gl.getError()` continuously; expensive diagnostic probes should run only when the panel/report is requested.
+
+### Offline-first asset delivery — newly confirmed issue
+
+The owner's latest offline QA completed hunting, village return and spear pickup, but 26 asset requests failed and the report showed zero animal animation mixers. The six locally bundled wildlife GLBs exist in the repository and are listed in the service-worker core precache. The current service worker also needs to cache model requests by .glb, .gltf and .fbx URL extension because Three.js fetch/XHR requests commonly have an empty request.destination. Mixamo animation URLs use www.dropbox.com, which must be explicitly included in the approved asset-host allowlist. A cache write must complete before the successful asset response is considered finished, so an immediate offline transition cannot race the background cache write.
+
+Release requirements:
+- Cache same-origin GLB/GLTF/FBX requests and approved remote model hosts, including the exact Dropbox download host used by the game.
+- Keep cache-first delivery for previously downloaded assets; never require Firebase or a live network for local hunting.
+- Install the service worker even if one non-critical core asset is unavailable; report failed precache entries rather than allowing one missing optional file to cancel the entire worker installation.
+- Bump the cache version at this release boundary.
+- Verify that the six local wildlife GLBs are served from cache offline and that the appropriate animal mixers become active. The current 0-mixer report is a visible quality regression, not an accepted fallback state.
+- External environment assets and hunter FBX animations must be warmed by a successful online launch before offline availability can be claimed. Preserve procedural fallbacks when a remote asset is genuinely unavailable.
+- Distinguish cache miss, network failure, HTTP failure, CORS failure and model parse failure in diagnostics where feasible.
+
+### Flight presentation — owner-approved visual direction
+
+The owner wants the existing flight mechanic retained, with a more convincing forward-leaning body posture and restrained aerodynamic banking during turns. Sprint-running ground dust is approved and should remain unchanged. The previous soft white spherical puffs emitted behind the hunter during sprint-flight read like airborne exhaust and are not wanted.
+
+Required visual treatment:
+- Ground dust is emitted only while grounded/near-ground sprinting; do not leave ground-level dust puffs directly beneath a flying hunter.
+- Sprint-flight uses a small, subtle pool of narrow, short-lived airflow streaks beside the body, travelling rearward with the slipstream. Avoid spherical clouds, large opaque puffs, persistent trails, flames or exaggerated exhaust.
+- Increase the readable forward lean with speed and add a restrained bank into turns; soften the nose-down pitch during descent.
+- Keep takeoff and landing dust bursts, flight controls, height limits, camera, movement speed and existing flight state transitions intact.
+- Keep the particle pool bounded and allocation-free during the render loop.
+
+### Approved product direction — living Botswana wilderness
+
+Khoi Khoi Hunt remains a complete, playable, phone-first third-person hunting game. Its longer-term direction is a living Botswana bushveld simulation in which hunting, exploration and wildlife observation are all meaningful. Improve the existing game and reuse the Living World roadmap's ecological principles without merging game engines or disrupting the current hunt loop.
+
+Prioritised evolution:
+1. Dependability first: spear/carcass interactions, animal boundary navigation, population accounting, offline assets and sustained phone performance.
+2. Believable ecology: species-appropriate grazing, browsing, resting, drinking, vigilance, alarm propagation, flight, separation and regrouping.
+3. Skilled hunting: observation, careful approach, tracking, positioning, spear accuracy, understandable outcomes and return to camp.
+4. World depth: meaningful village/camp activity, waterhole use, weather and environmental variation, introduced only when the foundations pass.
+5. Wider ecosystem: animal care, herd management, grazing, water/food availability, seasonal change and observation activities.
+
+Use evidence-informed behaviour rather than generic synchronized flocking: balance separation, cohesion and alignment; make individual reactions vary by awareness and temperament; ensure obstacle avoidance and reachable destinations override an impossible herd-centre pull. Feeding herds should remain dispersed; moving herds align more; fleeing groups gain spacing and choose viable escape routes; regrouping is gradual.
+
+Psychological design should favour autonomy, understandable feedback, exploration, mastery and a sense of connection to the world. Do not substitute compulsory grinding, arbitrary XP, artificial sickness or constant mission prompts for meaningful gameplay. Illness/injury must not be introduced as a hunting-ease mechanic.
+
+Offline/local-first is the current product requirement. The game must remain fully playable without Firebase or a live connection after a successful asset warm-up. Online services are reserved for a future multiplayer phase; do not add matchmaking, server-authoritative simulation, cloud-dependent gameplay or network requirements now. Preserve deterministic/local gameplay state and keep future multiplayer as a later architecture consideration, not a current implementation target.
 
 ### Mandatory future-chat workflow for Khoi Khoi Hunt
 
