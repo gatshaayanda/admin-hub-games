@@ -1690,6 +1690,18 @@ export default function ImpalaHuntGame() {
     const lion = new THREE.Group();
     lion.position.set(LION_DENS[0].x, 0, LION_DENS[0].z);
     scene.add(lion);
+    const extraLions = LION_DENS.slice(1).map((den) => {
+      const root = new THREE.Group();
+      root.position.set(den.x, 0, den.z);
+      scene.add(root);
+      return {
+        id: den.id, den, root, home: new THREE.Vector3(den.x, 0, den.z),
+        health: LION_MAX_HEALTH, dead: false, deadAt: 0, deadUntil: 0,
+        loaded: false, visual: null as THREE.Group | null, mixer: null as any,
+        actions: {} as Record<string, any>, activeAction: "", cooldown: 2.5, walkPhase: 0,
+        carcassUpdatedAt: 0,
+      };
+    });
     let lionHealth = LION_MAX_HEALTH;
     let lionDead = false;
     let lionDeadUntil = 0;
@@ -1704,7 +1716,25 @@ export default function ImpalaHuntGame() {
         lionHealth = 0;
         lion.rotation.z = -Math.PI / 2;
       }
+      if (Array.isArray(savedPredator?.lions)) {
+        extraLions.forEach((predator) => {
+          const saved = savedPredator.lions.find((entry: any) => entry?.id === predator.id);
+          if (saved && Number.isFinite(saved.deadUntil) && saved.deadUntil > Date.now()) {
+            predator.dead = true; predator.deadAt = Number.isFinite(saved.deadAt) ? saved.deadAt : getLegacyCarcassStartedAt(saved.deadUntil);
+            predator.deadUntil = saved.deadUntil; predator.health = 0; predator.root.rotation.z = -Math.PI / 2;
+          }
+        });
+      }
     } catch { /* predator starts alive when no valid local state exists */ }
+    const persistPredatorState = () => {
+      try {
+        window.localStorage.setItem("khoi-hunt-predator-state", JSON.stringify({
+          version: 3,
+          deadAt: lionCarcassAt, deadUntil: lionDeadUntil,
+          lions: extraLions.map((predator) => ({ id: predator.id, deadAt: predator.deadAt, deadUntil: predator.deadUntil })),
+        }));
+      } catch { /* predator lifecycle remains active in this session */ }
+    };
     let lionVisual: THREE.Group | null = null;
     let lionVisualBaseY = 0;
     let lionWalkPhase = 0;
@@ -1754,6 +1784,38 @@ export default function ImpalaHuntGame() {
         lionVisual.position.y = lionVisualBaseY;
       }
     };
+    const mountAdditionalLions = (sourceVisual: THREE.Group, animations: any[]) => {
+      extraLions.forEach((predator) => {
+        if (predator.loaded) return;
+        const visual = SkeletonUtils.clone(sourceVisual) as THREE.Group;
+        visual.scale.copy(sourceVisual.scale);
+        visual.position.y = sourceVisual.position.y;
+        visual.rotation.copy(sourceVisual.rotation);
+        visual.traverse((object: THREE.Object3D) => {
+          const mesh = object as THREE.Mesh;
+          if (mesh.isMesh) mesh.castShadow = mesh.receiveShadow = !isTouchDevice;
+        });
+        predator.visual = visual;
+        predator.root.add(visual);
+        predator.loaded = true;
+        if (predator.dead) predator.root.rotation.z = -Math.PI / 2;
+        if (animations.length) {
+          predator.mixer = new (THREE as any).AnimationMixer(visual);
+          const find = (pattern: RegExp) => animations.find((clip: any) => pattern.test(clip.name));
+          const idle = find(/idle|rest/i), walk = find(/walk|stalk/i), run = find(/run|trot/i), attack = find(/attack|bite|pounce|eat/i);
+          if (idle) predator.actions.idle = predator.mixer.clipAction(idle);
+          if (walk) predator.actions.walk = predator.mixer.clipAction(walk);
+          if (run) predator.actions.run = predator.mixer.clipAction(run);
+          if (attack) {
+            predator.actions.attack = predator.mixer.clipAction(attack);
+            predator.actions.attack.setLoop((THREE as any).LoopOnce, 1);
+            predator.actions.attack.clampWhenFinished = true;
+          }
+          if (predator.actions.idle) { predator.actions.idle.play(); predator.activeAction = "idle"; }
+          if (predator.dead) predator.mixer.stopAllAction();
+        }
+      });
+    };
     const mountLion = (visual: THREE.Group, animations: any[]) => {
       visual.rotation.y = Math.PI; // Animundo's GLB faces +Z; the game world faces -Z.
       const bounds = new (THREE as any).Box3().setFromObject(visual);
@@ -1791,6 +1853,7 @@ export default function ImpalaHuntGame() {
         }
         if (lionActions.idle) { lionActions.idle.play(); activeLionAction = "idle"; }
       }
+      mountAdditionalLions(visual, animations);
     };
     const mountLionFallback = () => {
       // Keep the predator gameplay-critical even if its optional remote GLB fails.
@@ -1830,6 +1893,7 @@ export default function ImpalaHuntGame() {
         lion.rotation.z = -Math.PI / 2;
         applyLionCarcassDecay(getCarcassDecayProgress(Date.now(), lionCarcassAt));
       }
+      mountAdditionalLions(root, []);
     };
     const loadLion = () => {
       if (lionRequested) return;
@@ -2210,6 +2274,20 @@ export default function ImpalaHuntGame() {
       }
     }
     lion.position.copy(lionHomePosition);
+    extraLions.forEach((predator) => {
+      if (!wildlifeCanOccupy(predator.home.x, predator.home.z, .95, 2.25)) {
+        let found = false;
+        for (let radius = 3; radius <= 24 && !found; radius += 3) {
+          for (let direction = 0; direction < 16; direction++) {
+            const angle = direction * Math.PI / 8;
+            const x = predator.den.x + Math.cos(angle) * radius, z = predator.den.z + Math.sin(angle) * radius;
+            if (!wildlifeCanOccupy(x, z, .95, 2.25)) continue;
+            predator.home.set(x, 0, z); found = true; break;
+          }
+        }
+      }
+      predator.root.position.copy(predator.home);
+    });
     const moveActorWithWorldCollision = (position: THREE.Vector3, dx: number, dz: number, radius: number, height: number, allowDetour = false) => {
       const startX = position.x, startZ = position.z;
       const clearAt = (x: number, z: number) => wildlifeCanOccupy(x,z,radius,height);
