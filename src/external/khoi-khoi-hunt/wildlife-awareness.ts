@@ -7,6 +7,7 @@ export type WildlifeAwarenessInput = {
   movingNoise: boolean;
   shotNoise: boolean;
   lionThreat: boolean;
+  weaponHeld: boolean;
 };
 
 export type WildlifeAwarenessResult = {
@@ -23,10 +24,12 @@ export function evaluateWildlifeAwareness(input: WildlifeAwarenessInput): Wildli
   const visibleAltitudeLimit = 7.5;
   const groundedSoundLimit = 2.2;
   const effectiveRange = input.detectionRange * input.awareness;
-  const seesHunter = input.hunterHeight <= visibleAltitudeLimit
+  const seesHunter = input.weaponHeld
+    && input.hunterHeight <= visibleAltitudeLimit
     && input.distance <= effectiveRange
     && input.lineOfSight;
-  const hearsHunter = input.hunterHeight <= groundedSoundLimit
+  const hearsHunter = input.weaponHeld
+    && input.hunterHeight <= groundedSoundLimit
     && (input.movingNoise || input.shotNoise)
     && input.distance <= effectiveRange + (input.movingNoise ? 12 : 0);
   return {
