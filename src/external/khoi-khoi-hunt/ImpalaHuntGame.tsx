@@ -1582,7 +1582,19 @@ export default function ImpalaHuntGame() {
     const loadLion = () => {
       if (lionRequested) return;
       lionRequested = true;
-      modelLoader.load(ASSET_URLS.animatedLion, mountLion, undefined, mountLionFallback);
+      const finishAsset = beginAssetLoad(ASSET_URLS.animatedLion);
+      modelLoader.load(ASSET_URLS.animatedLion, (gltf) => {
+        try { mountLion(gltf); finishAsset("loaded"); }
+        catch (error) {
+          finishAsset("failed");
+          recordRuntimeError("LION MODEL SETUP · " + (error instanceof Error ? error.message : String(error)));
+          mountLionFallback();
+        }
+      }, undefined, (error) => {
+        finishAsset("failed");
+        recordRuntimeError("LION MODEL LOAD · " + (error instanceof Error ? error.message : String(error)));
+        mountLionFallback();
+      });
     };
     let hunterMixer: any = null;
     let hunterActions: Record<string, any> = {};
@@ -1591,8 +1603,10 @@ export default function ImpalaHuntGame() {
     const loadStatus = { hunter: "loading", impala: "loading" };
     // The hunter is loaded from the owner's public Dropbox GLB link. Keep the
     // procedural model as an offline/network fallback; the asset itself is CC0.
+    const hunterAssetUrl = "https://dl.dropboxusercontent.com/scl/fi/g907cxahxczpus21o4qfo/grab3d-cozy-character.glb?rlkey=nyjyvw9kkcrgv8jkjgl0137ys&dl=0";
+    const finishHunterAsset = beginAssetLoad(hunterAssetUrl);
     modelLoader.load(
-      "https://dl.dropboxusercontent.com/scl/fi/g907cxahxczpus21o4qfo/grab3d-cozy-character.glb?rlkey=nyjyvw9kkcrgv8jkjgl0137ys&dl=0",
+      hunterAssetUrl,
       (gltf) => {
         const visual = gltf.scene;
         visual.rotation.y = Math.PI; // Grab3D face details point +Z; gameplay forward is -Z.
@@ -1674,11 +1688,21 @@ export default function ImpalaHuntGame() {
             "upperLeg.R": "mixamorig9:RightUpLeg", "lowerLeg.R": "mixamorig9:RightLeg", "foot.R": "mixamorig9:RightFoot",
           };
           const loadMixamoAction = (actionName: string, url: string, repeats: boolean) => {
+            const finishActionAsset = beginAssetLoad(url);
             fbxLoader.load(url, (fbx: any) => {
               const sourceClip = fbx.animations?.[0];
-              if (!sourceClip) return;
+              if (!sourceClip) {
+                finishActionAsset("failed");
+                recordRuntimeError("ANIMATION CLIP MISSING · " + actionName);
+                return;
+              }
               const sourceHelper: any = new (THREE as any).SkeletonHelper(fbx);
-              if (!sourceHelper.bones.length) { sourceHelper.dispose(); return; }
+              if (!sourceHelper.bones.length) {
+                sourceHelper.dispose();
+                finishActionAsset("failed");
+                recordRuntimeError("ANIMATION SKELETON MISSING · " + actionName);
+                return;
+              }
               try {
                 const sourceSkeleton = new (THREE as any).Skeleton(sourceHelper.bones);
                 const retargeted = SkeletonUtils.retargetClip(targetSkin, sourceSkeleton, sourceClip, {
@@ -1703,12 +1727,17 @@ export default function ImpalaHuntGame() {
                   action.reset().fadeIn(.16).play();
                   previous?.fadeOut(.16);
                 }
-              } catch {
+                finishActionAsset("loaded");
+              } catch (error) {
+                finishActionAsset("failed");
+                recordRuntimeError("ANIMATION RETARGET ERROR · " + actionName + " · " + (error instanceof Error ? error.message : String(error)));
                 // Keep the embedded Grab3D animation if retargeting this clip fails.
               } finally {
                 sourceHelper.dispose();
               }
-            }, undefined, () => {
+            }, undefined, (error) => {
+              finishActionAsset("failed");
+              recordRuntimeError("ANIMATION FILE LOAD · " + actionName + " · " + (error instanceof Error ? error.message : String(error)));
               // Dropbox/network failure leaves the embedded Grab3D animation intact.
             });
           };
@@ -1720,9 +1749,14 @@ export default function ImpalaHuntGame() {
           loadMixamoAction("throw", `${dropbox}7x883bl2p27ta9cy9j27k/Throwing.fbx?rlkey=0freh4b6i2fiues5u4kt5ir2p&dl=1`, false);
         }
         loadStatus.hunter = "loaded";
+        finishHunterAsset("loaded");
       },
       undefined,
-      () => { loadStatus.hunter = "fallback"; },
+      (error) => {
+        finishHunterAsset("failed");
+        recordRuntimeError("HUNTER MODEL LOAD · " + (error instanceof Error ? error.message : String(error)));
+        loadStatus.hunter = "fallback";
+      },
     );
     attachWildlifeModel = (animal, fallback, species) => {
       const template = wildlifeModelTemplates.get(species);
