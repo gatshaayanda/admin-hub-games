@@ -781,6 +781,9 @@ export default function ImpalaHuntGame() {
     const villageSpearPoint = villageCenter.clone().add(new THREE.Vector3(7, 0, 4));
     const villageDropPoint = villageCenter.clone().add(new THREE.Vector3(-7, 0, 4));
     const villageSpawn = villageCenter.clone().add(new THREE.Vector3(0, 0, 12));
+    const villageCraftPoint = villageCenter.clone().add(new THREE.Vector3(-8, 0, 5));
+    const resourceSticksPoint = new THREE.Vector3(-30, 0, -58);
+    const resourceRocksPoint = new THREE.Vector3(-52, 0, -82);
     const villageGround = new THREE.Mesh(
       new THREE.CylinderGeometry(17, 17, .12, 48),
       new THREE.MeshStandardMaterial({ color: "#b49a6b", roughness: 1 }),
@@ -1796,6 +1799,7 @@ export default function ImpalaHuntGame() {
           if (mesh.isMesh) mesh.castShadow = mesh.receiveShadow = !isTouchDevice;
         });
         predator.visual = visual;
+        visual.userData.baseScale = visual.scale.x;
         predator.root.add(visual);
         predator.loaded = true;
         if (predator.dead) predator.root.rotation.z = -Math.PI / 2;
@@ -2488,9 +2492,6 @@ export default function ImpalaHuntGame() {
       const nearCamp = Math.hypot(hunter.position.x - camp.position.x, hunter.position.z - camp.position.z) < 6.2 && flightMotion.height < 1.2;
       if (nearCamp) { campRecoveryClock += dt; if (campRecoveryClock >= .5) { campRecoveryClock = 0; playerHealth = Math.min(100, playerHealth + 1.2); sprintEnergy = Math.min(100, sprintEnergy + 2.5); } } else campRecoveryClock = 0;
 
-      const resourceSticksPoint = { x: -30, z: -58 };
-      const resourceRocksPoint = { x: -52, z: -82 };
-      const villageCraftPoint = villageCenter.clone().add(new THREE.Vector3(-8, 0, 5));
       const nearVillageSpears = Math.hypot(hunter.position.x - villageSpearPoint.x, hunter.position.z - villageSpearPoint.z) < 4.4 && flightMotion.height < 1.2;
       const nearVillageDropoff = Math.hypot(hunter.position.x - villageDropPoint.x, hunter.position.z - villageDropPoint.z) < 4.8 && flightMotion.height < 1.2;
       const nearVillageCraft = Math.hypot(hunter.position.x - villageCraftPoint.x, hunter.position.z - villageCraftPoint.z) < 4.5 && flightMotion.height < 1.2;
@@ -3115,7 +3116,7 @@ export default function ImpalaHuntGame() {
           if (timestamp >= predator.deadUntil) {
             predator.dead = false; predator.health = LION_MAX_HEALTH; predator.deadAt = 0; predator.deadUntil = 0;
             predator.carcassUpdatedAt = 0; predator.root.rotation.set(0, 0, 0); predator.root.position.copy(predator.home);
-            if (predator.visual) { predator.visual.scale.setScalar(1); predator.visual.position.y = 0; }
+            if (predator.visual) { predator.visual.scale.setScalar((predator.visual.userData.baseScale as number) || 1); predator.visual.position.y = 0; }
             predator.mode = "patrol"; predator.cooldown = 2.5; persistPredatorState();
             setMessage(`LION ${predator.id} TERRITORY RECOVERED · A lion has returned to its den.`);
           }
@@ -3398,8 +3399,14 @@ export default function ImpalaHuntGame() {
           data.waterNeed = data.thirstNeed;
           data.hungerNeed = Math.min(1, (data.hungerNeed as number) + wildlifeStepDt * (.0022 + (data.temperament as number) * .0008));
           const herdAlarm = alarmedHerds.has(data.herdId);
-          const lionDistance = lionLoaded ? animal.position.distanceTo(lion.position) : Infinity;
-          const lionThreat = lionLoaded && !lionDead && lionDistance < 12.5 * (data.awareness as number);
+          const nearestLion = [
+            { root: lion, loaded: lionLoaded, dead: lionDead },
+            ...extraLions.map((predator) => ({ root: predator.root, loaded: predator.loaded, dead: predator.dead })),
+          ].filter((predator) => predator.loaded && !predator.dead)
+            .map((predator) => ({ ...predator, distance: animal.position.distanceTo(predator.root.position) }))
+            .sort((a, b) => a.distance - b.distance)[0];
+          const lionDistance = nearestLion?.distance ?? Infinity;
+          const lionThreat = Boolean(nearestLion && lionDistance < 12.5 * (data.awareness as number));
           const hunterEyeHeight = flightMotion.height + 1.55;
           const animalEyeHeight = species === "giraffe" ? 2.85 : species === "elephant" ? 2.15 : species === "rhino" ? 1.62 : 1.42;
           const sightRange = detectionBySpecies[species] * (data.awareness as number);
@@ -3560,7 +3567,7 @@ export default function ImpalaHuntGame() {
             if (data.stateTimer <= 0) {
               data.state = "flee";
               data.stateTimer = 3.8 + (i % 4) * .55;
-              const threatPosition = lionThreat && lionDistance < distance ? lion.position : hunter.position;
+              const threatPosition = lionThreat && lionDistance < distance && nearestLion ? nearestLion.root.position : hunter.position;
               const away = animal.position.clone().sub(threatPosition).setY(0);
               if (away.lengthSq() < .01) away.set(Math.cos(data.phase), 0, Math.sin(data.phase));
               away.normalize();
