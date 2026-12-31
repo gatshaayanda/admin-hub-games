@@ -12,6 +12,7 @@ import { getSpearThrowPose, SPEAR_THROW_DURATION, SPEAR_THROW_RELEASE_AT } from 
 import { segmentSphereEntryT } from "./projectile-collision";
 import { generateVillageTasks, getVillageTaskActionLabel, type VillageTask } from "./village-eco-monitor";
 import { LION_CARCASS_LIFETIME_MS, LION_MAX_HEALTH, getCarcassDecayProgress, getLegacyCarcassStartedAt } from "./predator-lifecycle";
+import { addCareerReward, EMPTY_HUNTER_CAREER, getEcosystemReading, readHunterCareer, type HunterCareerRecord } from "./wildlife-ecosystem";
 
 type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean; lift: number; aimX: number; aimY: number };
 type TouchOrigin = { x: number; y: number; pointerId: number };
@@ -417,6 +418,11 @@ export default function ImpalaHuntGame() {
   const [worldMapLions, setWorldMapLions] = useState(() => LION_DENS.map((den) => ({ id: den.id, x: den.x, z: den.z, dead: false })));
   const [villageBoardOpen, setVillageBoardOpen] = useState(false);
   const [ecoTasks, setEcoTasks] = useState<VillageTask[]>([]);
+  const [ecoReading, setEcoReading] = useState(() => getEcosystemReading(55, 3));
+  const [careerStats, setCareerStats] = useState<HunterCareerRecord>(() => {
+    try { return readHunterCareer(typeof window === "undefined" ? null : window.localStorage.getItem("khoi-hunt-career-record")); }
+    catch { return { ...EMPTY_HUNTER_CAREER }; }
+  });
   const lastEcoTaskSignatureRef = useRef("");
   const [trackingMapTarget, setTrackingMapTarget] = useState({ dx: 0, dz: 0, species: "", distance: 0 });
   const [nearbyInteraction, setNearbyInteraction] = useState<"dropoff" | "sticks" | "rocks" | "craft" | null>(null);
@@ -424,7 +430,7 @@ export default function ImpalaHuntGame() {
     try {
       if (typeof window === "undefined") return 10;
       const record = JSON.parse(window.localStorage.getItem("khoi-hunt-camp-progress") || "{}");
-      return Number.isFinite(record.spears) ? Math.max(0, Math.min(10, Math.floor(record.spears))) : 10;
+      return Number.isFinite(record.spears) ? Math.max(0, Math.min(20, Math.floor(record.spears))) : 10;
     } catch { return 10; }
   });
   const [villageResources, setVillageResources] = useState(() => {
@@ -2390,6 +2396,8 @@ export default function ImpalaHuntGame() {
     // Run ledger is archived at every fifth death; old archives are retained locally.
     let archiveRunSpearsThrown = 0;
     let archiveRunAnimalsHunted = 0;
+    let archiveRunLionTrophies = 0;
+    let archiveRunCarcassesDelivered = 0;
     const archiveRunSpecies: Partial<Record<HerdSpecies, number>> = {};
     let totalDeathsForArchive = deaths;
     let dustClock = 0, lastShot = -10;
@@ -2691,7 +2699,20 @@ export default function ImpalaHuntGame() {
           setCarriedSticks(0); setCarriedRocks(0);
           setVillageSticks((current) => { const next = current + sticksDelivered; try { window.localStorage.setItem("khoi-hunt-village-sticks", String(next)); } catch { /* local session remains playable */ } return next; });
           setVillageRocks((current) => { const next = current + rocksDelivered; try { window.localStorage.setItem("khoi-hunt-village-rocks", String(next)); } catch { /* local session remains playable */ } return next; });
-          setMessage(`VILLAGE STORE · Delivered ${delivered} food ${delivered === 1 ? "carcass" : "carcasses"}, ${sticksDelivered} sticks and ${rocksDelivered} stones.`);
+          if (delivered) {
+            const bonus = Math.min(20, spearCountRef.current + delivered * 2) - spearCountRef.current;
+            spearCountRef.current += bonus;
+            setSpearCount(spearCountRef.current);
+            setCareerStats((current) => {
+              const next = addCareerReward(current, { carcassesDelivered: delivered, spearsEarned: bonus, spearsEffectivelyUsed: delivered });
+              try { window.localStorage.setItem("khoi-hunt-career-record", JSON.stringify(next)); } catch { /* local record remains in memory */ }
+              return next;
+            });
+            archiveRunCarcassesDelivered += delivered;
+            setMessage(`VILLAGE STORE · Delivered ${delivered} carcass${delivered === 1 ? "" : "es"} · +${bonus} spears. ${sticksDelivered} sticks and ${rocksDelivered} stones stored.`);
+          } else {
+            setMessage(`VILLAGE STORE · Delivered ${sticksDelivered} sticks and ${rocksDelivered} stones.`);
+          }
         } else if (nearSticks) {
           if (resourceCarryRef.current.sticks >= 5) setMessage("STICK GATHERING · Your pack is full. Return the sticks to the village store.");
           else { resourceCarryRef.current.sticks += 1; setCarriedSticks(resourceCarryRef.current.sticks); setMessage(`STICKS COLLECTED · ${resourceCarryRef.current.sticks}/5 carried. Gather stones too, then return to the village.`); }
@@ -2704,7 +2725,7 @@ export default function ImpalaHuntGame() {
             storedSticks = Math.max(0, Math.floor(Number(window.localStorage.getItem("khoi-hunt-village-sticks") || 0)));
             storedRocks = Math.max(0, Math.floor(Number(window.localStorage.getItem("khoi-hunt-village-rocks") || 0)));
           } catch { /* in-memory inventory remains available */ }
-          const craftable = Math.min(storedSticks, storedRocks, 10 - spearCountRef.current);
+          const craftable = Math.min(storedSticks, storedRocks, 20 - spearCountRef.current);
           if (craftable > 0) {
             const nextSticks = storedSticks - craftable, nextRocks = storedRocks - craftable;
             try { window.localStorage.setItem("khoi-hunt-village-sticks", String(nextSticks)); window.localStorage.setItem("khoi-hunt-village-rocks", String(nextRocks)); } catch { /* session inventory remains available */ }
@@ -3072,7 +3093,15 @@ export default function ImpalaHuntGame() {
             lionMixer?.stopAllAction();
             applyLionCarcassDecay(0);
             persistPredatorState();
-            setMessage("LION DOWN · Its carcass remains in the bushveld. The territory will recover in time.");
+            const spearBonus = Math.min(20, spearCountRef.current + 5) - spearCountRef.current;
+            spearCountRef.current += spearBonus; setSpearCount(spearCountRef.current);
+            setCareerStats((current) => {
+              const next = addCareerReward(current, { lionTrophies: 1, spearsEarned: spearBonus });
+              try { window.localStorage.setItem("khoi-hunt-career-record", JSON.stringify(next)); } catch { /* local record remains in memory */ }
+              return next;
+            });
+            archiveRunLionTrophies += 1;
+            setMessage(`LION DOWN · TROPHY RECORDED · +${spearBonus} SPEARS · Territory recovery in 3 minutes.`);
           } else {
             setMessage(`LION HIT · ${lionHealth}/${LION_MAX_HEALTH} health remaining. Keep your distance — it is still dangerous.`);
           }
@@ -3091,7 +3120,15 @@ export default function ImpalaHuntGame() {
             predator.dead = true; predator.deadAt = Date.now(); predator.deadUntil = predator.deadAt + LION_CARCASS_LIFETIME_MS;
             predator.carcassUpdatedAt = 0; predator.mode = "watch"; predator.root.rotation.z = -Math.PI / 2;
             predator.mixer?.stopAllAction(); persistPredatorState();
-            setMessage(`LION ${predator.id} DOWN · Its carcass remains at the ${predator.den.label.toLowerCase()}. The territory will recover in time.`);
+            const spearBonus = Math.min(20, spearCountRef.current + 5) - spearCountRef.current;
+            spearCountRef.current += spearBonus; setSpearCount(spearCountRef.current);
+            setCareerStats((current) => {
+              const next = addCareerReward(current, { lionTrophies: 1, spearsEarned: spearBonus });
+              try { window.localStorage.setItem("khoi-hunt-career-record", JSON.stringify(next)); } catch { /* local record remains in memory */ }
+              return next;
+            });
+            archiveRunLionTrophies += 1;
+            setMessage(`LION ${predator.id} DOWN · TROPHY RECORDED · +${spearBonus} SPEARS · Territory recovery in 3 minutes.`);
           } else setMessage(`LION ${predator.id} HIT · ${predator.health}/${LION_MAX_HEALTH} health remaining. Keep your distance — it is still dangerous.`);
           scene.remove(arrow.mesh); arrows.splice(i, 1); hitExtraLion = true; break;
         }
@@ -3231,6 +3268,8 @@ export default function ImpalaHuntGame() {
                 animalsHunted: archiveRunAnimalsHunted,
                 spearsWasted: Math.max(0, archiveRunSpearsThrown - archiveRunAnimalsHunted),
                 huntedBySpecies: { ...archiveRunSpecies },
+                lionTrophies: archiveRunLionTrophies,
+                carcassesDelivered: archiveRunCarcassesDelivered,
               };
               try {
                 const prior = JSON.parse(window.localStorage.getItem("khoi-hunt-death-archive") || "[]");
@@ -3238,7 +3277,7 @@ export default function ImpalaHuntGame() {
                 archives.push(archiveEntry);
                 window.localStorage.setItem("khoi-hunt-death-archive", JSON.stringify(archives.slice(-25)));
               } catch { /* archive summary still shown to the player */ }
-              archiveRunSpearsThrown = 0; archiveRunAnimalsHunted = 0;
+              archiveRunSpearsThrown = 0; archiveRunAnimalsHunted = 0; archiveRunLionTrophies = 0; archiveRunCarcassesDelivered = 0;
               Object.keys(archiveRunSpecies).forEach((species) => { delete archiveRunSpecies[species as HerdSpecies]; });
               setMessage(`FIFTH DEATH · FIELD RECORD ARCHIVED: ${archiveEntry.animalsHunted} animals hunted · ${archiveEntry.spearsWasted} spears wasted. Your archive stays on this device.`);
             } else {
@@ -3961,10 +4000,12 @@ export default function ImpalaHuntGame() {
           preyTrendSampleAt = now;
         }
         const livingLions = (lionLoaded && !lionDead ? 1 : 0) + extraLions.filter((predator) => predator.loaded && !predator.dead).length;
-        const predatorPressure = livingLions >= 3 && preyTrend === "declining";
-        const preyCondition = livingPrey <= 25 ? "critical"
-          : livingPrey <= 40 && preyTrend !== "recovering" ? "under-pressure"
-          : preyTrend === "recovering" ? "recovering" : "balanced";
+        const predatorPressure = ecosystem.shouldReducePredators;
+        const ecosystem = getEcosystemReading(livingPrey, livingLions);
+        setEcoReading(ecosystem);
+        const preyCondition = ecosystem.stage === "critical" || ecosystem.stage === "extinct" ? "critical"
+          : ecosystem.stage === "under-pressure" ? "under-pressure"
+            : ecosystem.stage === "huntable" ? "recovering" : "balanced";
         const sticksStock = Math.max(0, Number(window.localStorage.getItem("khoi-hunt-village-sticks") || 0));
         const rocksStock = Math.max(0, Number(window.localStorage.getItem("khoi-hunt-village-rocks") || 0));
         const nextEcoTasks = generateVillageTasks({
@@ -4057,7 +4098,7 @@ export default function ImpalaHuntGame() {
       .impala-stage{position:relative;flex:1 1 0;min-height:0;overflow:hidden;background:#a9b5a0}
       .impala-stage canvas{display:block;width:100%;height:100%;min-height:0}
       .impala-hud{position:absolute;z-index:10;inset:9px 9px auto;display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:flex-start;gap:5px;max-width:calc(100% - 18px);pointer-events:none}
-      .impala-hud span{flex:1 1 100%;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 8px;border-radius:6px;background:#18231ad9;border:1px solid #ffffff45;font-size:9px;font-weight:800;letter-spacing:.04em}.impala-hud .impala-next{background:#c5ed7a;color:#17251b;border-color:#e3f7b9;font-size:10px}.impala-hud button{flex:0 1 auto;min-width:0;padding:6px 7px;border-radius:6px;border:1px solid #ffffff70;background:#18231ad9;color:#fff;font-size:8px;font-weight:900;letter-spacing:.035em;white-space:nowrap;pointer-events:auto}.impala-hud button.active{background:#c5ed7a;color:#17251b}.impala-message{position:absolute;z-index:9;top:145px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;padding:6px 9px;border-radius:6px;background:#18231ad9;border:1px solid #ffffff35;color:#f5f1df;font-size:9px;font-weight:700;line-height:1.3;text-align:center;pointer-events:none;animation:impala-toast-life 6s ease forwards}@keyframes impala-toast-life{0%,78%{opacity:1}100%{opacity:0;visibility:hidden}}
+      .impala-hud span{flex:1 1 100%;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 8px;border-radius:6px;background:#18231ad9;border:1px solid #ffffff45;font-size:9px;font-weight:800;letter-spacing:.04em}.impala-hud .impala-eco-meter{height:5px;width:min(180px,34vw);border-radius:8px;background:#ffffff45;overflow:hidden}.impala-eco-meter>div{height:100%;background:#c5ed7a;border-radius:8px;transition:width .35s ease}.impala-next{background:#c5ed7a;color:#17251b;border-color:#e3f7b9;font-size:10px}.impala-hud button{flex:0 1 auto;min-width:0;padding:6px 7px;border-radius:6px;border:1px solid #ffffff70;background:#18231ad9;color:#fff;font-size:8px;font-weight:900;letter-spacing:.035em;white-space:nowrap;pointer-events:auto}.impala-hud button.active{background:#c5ed7a;color:#17251b}.impala-message{position:absolute;z-index:9;top:145px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;padding:6px 9px;border-radius:6px;background:#18231ad9;border:1px solid #ffffff35;color:#f5f1df;font-size:9px;font-weight:700;line-height:1.3;text-align:center;pointer-events:none;animation:impala-toast-life 6s ease forwards}@keyframes impala-toast-life{0%,78%{opacity:1}100%{opacity:0;visibility:hidden}}
       .impala-track-hint{position:absolute;top:91px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);padding:6px 10px;border-radius:5px;background:#18231ad9;color:#e7edcf;border:1px solid #ffffff35;font-size:9px;font-weight:900;letter-spacing:.08em;text-align:center;pointer-events:none}
       .impala-track-map{position:absolute;top:54px;right:12px;width:138px;padding:9px;border:1px solid #ffffff55;border-radius:9px;background:#18231af2;color:#f5f1df;pointer-events:auto;box-shadow:0 8px 24px #0005}
       .impala-track-map-plot{position:relative;width:118px;height:118px;margin:0 auto;border:1px solid #d7dfc477;border-radius:50%;background:linear-gradient(90deg,transparent 49.5%,#d7dfc433 50%,transparent 50.5%),linear-gradient(0deg,transparent 49.5%,#d7dfc433 50%,transparent 50.5%),radial-gradient(circle,#ffffff0a 0 32%,transparent 33% 65%,#ffffff0a 66% 67%,transparent 68%)}
@@ -4094,7 +4135,7 @@ export default function ImpalaHuntGame() {
     <header className="impala-top"><div className="impala-brand">KHOI KHOI <span>IMPALA HUNT · BOTSWANA BUSHVELD</span></div><div className="impala-stats">FIELD HUNT · THIRD-PERSON<br/>SPEAR · SPRINT</div></header>
     <section className="impala-stage" aria-label="Three-dimensional Botswana bushveld environment">
       <div ref={mountRef} style={{ position: "absolute", inset: 0 }} />
-      {started && <><div className="impala-hud"><span className="impala-next">NEXT: {getVillageTaskActionLabel(ecoTasks[0])}</span><span>HEALTH {health}% · FOOD {villageResources} · SPEARS {spearCount}/10 · {flightStatus}</span><span>PACK: CARRY {carriedCount}/3 · WOOD {carriedSticks}/5 · STONE {carriedRocks}/5 · STORE W{villageSticks}/S{villageRocks}</span><button type="button" className={villageBoardOpen ? "active" : ""} aria-expanded={villageBoardOpen} onClick={() => setVillageBoardOpen((open) => !open)}>{villageBoardOpen ? "CLOSE TASKS" : "VILLAGE TASKS"}</button><button type="button" className={trackingMode ? "active" : ""} aria-pressed={trackingMode} onClick={() => { const next = !trackingMode; trackingModeRef.current = next; setTrackingMode(next); if (!next) setTrackingMapOpen(false); setMessage(next ? "TRACKING ACTIVE · Follow hoofprints; open the small local map only when useful." : "TRACKING OFF · Explore and observe the bushveld."); setTrackingHint(next ? "FOLLOW THE PRINTS · LOOK FOR FRESHER TRACKS" : "TRACKS HIDDEN · SCAN THE BUSHVELD"); }}>TRACKS {trackingMode ? "ON" : "OFF"}</button>{trackingMode && <button type="button" className={trackingMapOpen ? "active" : ""} aria-expanded={trackingMapOpen} onClick={() => setTrackingMapOpen((open) => !open)}>{trackingMapOpen ? "HIDE TRACKS" : "TRACK MAP"}</button>}<button type="button" className={worldMapOpen ? "active" : ""} aria-expanded={worldMapOpen} onClick={() => setWorldMapOpen((open) => !open)}>{worldMapOpen ? "CLOSE WORLD" : "WORLD MAP"}</button></div>{message && <div key={message} className="impala-message" aria-live="polite">{message}</div>}{villageBoardOpen && <div className="impala-village-board"><div className="impala-village-board-head"><div><strong>VILLAGE ECO-MONITOR</strong><small>LIVE WORLD · LOCAL FIELD READINGS</small></div><button type="button" onClick={() => setVillageBoardOpen(false)}>CLOSE</button></div>{ecoTasks.map((task) => <article className="impala-village-task" key={task.id}><div className="impala-village-task-title"><strong>{task.title}</strong><span className={task.priority === "URGENT" ? "urgent" : task.priority === "HIGH" ? "high" : ""}>{task.priority}</span></div><p>{task.reason}</p><small><b>GO TO</b> {task.location}</small><small><b>COMPLETE</b> {task.completion}</small><small><b>VILLAGE BENEFIT</b> {task.reward}</small></article>)}<div className="impala-village-board-note">Live readings: wildlife, food and spear materials. Gather sticks and stones from the marked field sites, deliver them here, then craft spears at the village workbench.</div></div>}{trackingMode && <><div className="impala-track-hint">{trackingHint}</div><div className="impala-track-map" hidden={!trackingMapOpen}><div className="impala-track-map-plot"><span className="impala-track-map-player" /><span className="impala-track-map-target" style={{ left: `${50 + clamp(trackingMapTarget.dx, -42, 42)}%`, top: `${50 + clamp(trackingMapTarget.dz, -42, 42)}%` }} /></div><div className="impala-track-map-label">{trackingMapTarget.species ? `${trackingMapTarget.species.toUpperCase()} · ${Math.round(trackingMapTarget.distance)}M` : "NO TRACKED HERD"}</div></div></>}{worldMapOpen && <div className="impala-world-map"><div className="impala-world-map-head"><span>BOTSWANA · WORLD OVERVIEW</span><button type="button" onClick={() => setWorldMapOpen(false)}>CLOSE</button></div><div className="impala-world-map-plot"><span className="impala-world-map-marker camp" style={{left:"50%",top:"4.84%"}}><i/>CAMP</span><span className="impala-world-map-marker village" style={{left:"24.05%",top:"14.2%"}}><i/>VILLAGE</span><span className="impala-world-map-marker resource" style={{left:"35.95%",top:"18.06%"}}><i/>ROCKS</span><span className="impala-world-map-marker resource" style={{left:"41.9%",top:"14.2%"}}><i/>STICKS</span><span className="impala-world-map-marker lion-den" style={{left:"85.14%",top:"32.26%"}}><i/>LION DEN 1</span><span className="impala-world-map-marker lion-den" style={{left:"9.46%",top:"46.77%"}}><i/>LION DEN 2</span><span className="impala-world-map-marker lion-den" style={{left:"81.08%",top:"58.87%"}}><i/>LION DEN 3</span>{worldMapLions.map((lionMarker) => <span key={`live-lion-${lionMarker.id}`} className={`impala-world-map-marker lion-live${lionMarker.dead ? " dead" : ""}`} title={`Lion ${lionMarker.id} · ${lionMarker.dead ? "carcass" : "live position"}`} style={{left:`${clamp((lionMarker.x+185)/370*100,0,100)}%`,top:`${clamp((30-lionMarker.z)/620*100,0,100)}%`}}><i/>L{lionMarker.id}{lionMarker.dead ? "†" : ""}</span>)}<span className="impala-world-map-marker water" style={{left:"56.5%",top:"19.68%"}}><i/>WATERHOLE</span><span className="impala-world-map-marker" style={{left:"62.97%",top:"28.23%"}}><i/>ROCK ARCH</span><span className="impala-world-map-marker" style={{left:"42.7%",top:"21.29%"}}><i/>CRATER</span><span className="impala-world-map-marker" style={{left:"50%",top:"95.16%"}}><i/>COAST</span><span className="impala-world-map-motion" aria-label="Movement direction" title="Gold line shows your current travel direction" style={{left:`${clamp((worldMapPlayer.x+185)/370*100,0,100)}%`,top:`${clamp((30-worldMapPlayer.z)/620*100,0,100)}%`,transform:`translate(-50%,-100%) rotate(${Math.atan2(worldMapPlayer.moveX,-worldMapPlayer.moveZ)}rad)`}}/><span className="impala-world-map-player" aria-label="Player position and facing direction" title="Red arrow shows where the hunter is facing" style={{left:`${clamp((worldMapPlayer.x+185)/370*100,0,100)}%`,top:`${clamp((30-worldMapPlayer.z)/620*100,0,100)}%`,transform:`translate(-50%,-50%) rotate(${getWorldMapFacingAngle(worldMapPlayer.heading)}rad)`}}/></div><div className="impala-world-map-legend"><span>▲ Red · facing</span><span>Gold line · moving</span><span>● Camp</span><span>● Village</span><span>● Resources</span></div></div>}<div className="impala-controls">
+      {started && <><div className="impala-hud"><span className="impala-next">WILDLIFE {ecoReading.stage.toUpperCase()} · {ecoReading.livingPrey}/{ecoReading.target} PREY</span><div className="impala-eco-meter" role="meter" aria-label="Wildlife population" aria-valuemin={0} aria-valuemax={100} aria-valuenow={ecoReading.progress}><div style={{width:`${ecoReading.progress}%`}} /></div><span>HEALTH {health}% · FOOD {villageResources} · SPEARS {spearCount}/20 · {flightStatus}</span><span>PACK: CARRY {carriedCount}/3 · WOOD {carriedSticks}/5 · STONE {carriedRocks}/5 · STORE W{villageSticks}/S{villageRocks}</span><button type="button" className={villageBoardOpen ? "active" : ""} aria-expanded={villageBoardOpen} onClick={() => setVillageBoardOpen((open) => !open)}>{villageBoardOpen ? "CLOSE ECOLOGY" : "WILDLIFE"}</button><button type="button" className={trackingMode ? "active" : ""} aria-pressed={trackingMode} onClick={() => { const next = !trackingMode; trackingModeRef.current = next; setTrackingMode(next); if (!next) setTrackingMapOpen(false); setMessage(next ? "TRACKING ACTIVE · Follow hoofprints; open the small local map only when useful." : "TRACKING OFF · Explore and observe the bushveld."); setTrackingHint(next ? "FOLLOW THE PRINTS · LOOK FOR FRESHER TRACKS" : "TRACKS HIDDEN · SCAN THE BUSHVELD"); }}>TRACKS {trackingMode ? "ON" : "OFF"}</button>{trackingMode && <button type="button" className={trackingMapOpen ? "active" : ""} aria-expanded={trackingMapOpen} onClick={() => setTrackingMapOpen((open) => !open)}>{trackingMapOpen ? "HIDE TRACKS" : "TRACK MAP"}</button>}<button type="button" className={worldMapOpen ? "active" : ""} aria-expanded={worldMapOpen} onClick={() => setWorldMapOpen((open) => !open)}>{worldMapOpen ? "CLOSE WORLD" : "WORLD MAP"}</button></div>{message && <div key={message} className="impala-message" aria-live="polite">{message}</div>}{villageBoardOpen && <div className="impala-village-board"><div className="impala-village-board-head"><div><strong>WILDLIFE BALANCE</strong><small>{ecoReading.stage.toUpperCase()} · {ecoReading.livingPrey} PREY · {ecoReading.livingLions} LIONS</small></div><button type="button" onClick={() => setVillageBoardOpen(false)}>CLOSE</button></div>{ecoTasks.map((task) => <article className="impala-village-task" key={task.id}><div className="impala-village-task-title"><strong>{task.title}</strong><span className={task.priority === "URGENT" ? "urgent" : task.priority === "HIGH" ? "high" : ""}>{task.priority}</span></div><p>{task.reason}</p><small><b>GO TO</b> {task.location}</small><small><b>COMPLETE</b> {task.completion}</small><small><b>VILLAGE BENEFIT</b> {task.reward}</small></article>)}<div className="impala-village-board-note">Carcass delivery earns 2 spears each; a lion trophy earns 5. Spears are capped at 20. Stick and stone gathering remains an optional way to craft more when stores run low. Lifetime record: {careerStats.lionTrophies} lion trophies · {careerStats.carcassesDelivered} carcasses delivered · {careerStats.spearsEarned} spears earned · {careerStats.spearsEffectivelyUsed} successful carcass hunts.</div></div>}{trackingMode && <><div className="impala-track-hint">{trackingHint}</div><div className="impala-track-map" hidden={!trackingMapOpen}><div className="impala-track-map-plot"><span className="impala-track-map-player" /><span className="impala-track-map-target" style={{ left: `${50 + clamp(trackingMapTarget.dx, -42, 42)}%`, top: `${50 + clamp(trackingMapTarget.dz, -42, 42)}%` }} /></div><div className="impala-track-map-label">{trackingMapTarget.species ? `${trackingMapTarget.species.toUpperCase()} · ${Math.round(trackingMapTarget.distance)}M` : "NO TRACKED HERD"}</div></div></>}{worldMapOpen && <div className="impala-world-map"><div className="impala-world-map-head"><span>BOTSWANA · WORLD OVERVIEW</span><button type="button" onClick={() => setWorldMapOpen(false)}>CLOSE</button></div><div className="impala-world-map-plot"><span className="impala-world-map-marker camp" style={{left:"50%",top:"4.84%"}}><i/>CAMP</span><span className="impala-world-map-marker village" style={{left:"24.05%",top:"14.2%"}}><i/>VILLAGE</span><span className="impala-world-map-marker resource" style={{left:"35.95%",top:"18.06%"}}><i/>ROCKS</span><span className="impala-world-map-marker resource" style={{left:"41.9%",top:"14.2%"}}><i/>STICKS</span><span className="impala-world-map-marker lion-den" style={{left:"85.14%",top:"32.26%"}}><i/>LION DEN 1</span><span className="impala-world-map-marker lion-den" style={{left:"9.46%",top:"46.77%"}}><i/>LION DEN 2</span><span className="impala-world-map-marker lion-den" style={{left:"81.08%",top:"58.87%"}}><i/>LION DEN 3</span>{worldMapLions.map((lionMarker) => <span key={`live-lion-${lionMarker.id}`} className={`impala-world-map-marker lion-live${lionMarker.dead ? " dead" : ""}`} title={`Lion ${lionMarker.id} · ${lionMarker.dead ? "carcass" : "live position"}`} style={{left:`${clamp((lionMarker.x+185)/370*100,0,100)}%`,top:`${clamp((30-lionMarker.z)/620*100,0,100)}%`}}><i/>L{lionMarker.id}{lionMarker.dead ? "†" : ""}</span>)}<span className="impala-world-map-marker water" style={{left:"56.5%",top:"19.68%"}}><i/>WATERHOLE</span><span className="impala-world-map-marker" style={{left:"62.97%",top:"28.23%"}}><i/>ROCK ARCH</span><span className="impala-world-map-marker" style={{left:"42.7%",top:"21.29%"}}><i/>CRATER</span><span className="impala-world-map-marker" style={{left:"50%",top:"95.16%"}}><i/>COAST</span><span className="impala-world-map-motion" aria-label="Movement direction" title="Gold line shows your current travel direction" style={{left:`${clamp((worldMapPlayer.x+185)/370*100,0,100)}%`,top:`${clamp((30-worldMapPlayer.z)/620*100,0,100)}%`,transform:`translate(-50%,-100%) rotate(${Math.atan2(worldMapPlayer.moveX,-worldMapPlayer.moveZ)}rad)`}}/><span className="impala-world-map-player" aria-label="Player position and facing direction" title="Red arrow shows where the hunter is facing" style={{left:`${clamp((worldMapPlayer.x+185)/370*100,0,100)}%`,top:`${clamp((30-worldMapPlayer.z)/620*100,0,100)}%`,transform:`translate(-50%,-50%) rotate(${getWorldMapFacingAngle(worldMapPlayer.heading)}rad)`}}/></div><div className="impala-world-map-legend"><span>▲ Red · facing</span><span>Gold line · moving</span><span>● Camp</span><span>● Village</span><span>● Resources</span></div></div>}<div className="impala-controls">
         <div className="impala-stick" style={{ ["--sx" as string]: `${stick.x * 40}px`, ["--sy" as string]: `${stick.y * 40}px` } as React.CSSProperties} onPointerDown={beginStick} onPointerMove={updateStick} onPointerUp={endStick} onPointerCancel={endStick} aria-label="Movement joystick"><div className="impala-stick-label">MOVE / TURN</div></div>
         <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onPointerDown={() => { inputRef.current.fire = true; }} onPointerUp={() => { inputRef.current.fire = false; }} onPointerCancel={() => { inputRef.current.fire = false; }} onPointerLeave={() => { inputRef.current.fire = false; }}>HOLD SPEAR · RELEASE TO THROW</button><div className="impala-flight" aria-label="Flight controls"><button type="button" onPointerDown={() => { inputRef.current.lift = 1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↑ ASCEND</button><button type="button" onPointerDown={() => { inputRef.current.lift = -1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↓ DESCEND</button></div>{nearbyInteraction && <button type="button" className="impala-interact" onClick={() => { interactionRequestRef.current = true; }}>{nearbyInteraction === "dropoff" ? "INTERACT · DELIVER TO VILLAGE" : nearbyInteraction === "sticks" ? "INTERACT · COLLECT STICK" : nearbyInteraction === "rocks" ? "INTERACT · COLLECT STONE" : "INTERACT · CRAFT SPEARS"}</button>}</div>
       </div></>}

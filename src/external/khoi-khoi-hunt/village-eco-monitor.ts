@@ -15,7 +15,7 @@ export type VillageTask = {
 export type VillageEcoState = {
   livingPrey: number;
   foodStock: number;
-  /** True when all three territories are active while the sampled prey population is declining. */
+  /** True when the live prey population has fallen below the huntable threshold while lions remain. */
   predatorPressure: boolean;
   /** Derived from the live prey count and its recent direction of change. */
   preyCondition: VillagePreyCondition;
