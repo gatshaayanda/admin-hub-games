@@ -6617,3 +6617,5 @@ Latest owner-supplied offline diagnostics (touch/mobile profile, 384×750, 8 CPU
 - No changes to the approved 64-animal habitat plan, species targets/caps, wildlife carcass debt, recovery policy, camp/village exclusion radii, or player spear damage rules.
 - Production service-worker cache is admin-hub-games-v79.
 - Verification boundary: this checkpoint is source work only until GitHub Actions, Vercel deployment, and Android QA are checked. Do not claim device testing, deployed behaviour, or offline validation from source inspection.
+
+- The live village task signature now emits a player-facing VILLAGE UPDATE toast when the active ecology job changes; the village board continues to show the full task and completion instructions.
