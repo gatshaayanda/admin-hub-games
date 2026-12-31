@@ -967,8 +967,10 @@ export default function ImpalaHuntGame() {
     window.addEventListener("khoi-hunt-name-update", updateHunterNameTag);
     const nameTag = new (THREE as any).Sprite(new (THREE as any).SpriteMaterial({ map: nameTexture, transparent: true, depthTest: true, depthWrite: false }));
     nameTag.scale.set(2.05, .51, 1); nameTag.position.set(0, 2.18, 0); hunter.add(nameTag);
-    // The original field camp remains the starting point; village is a separate destination.
-    hunter.position.set(0, 0, 0);
+    // Spawn on the clear south side of the field camp, not in the hut/doorway cluster.
+    // Keep this offset inside the camp recovery radius and reuse it for every respawn.
+    const campSpawnOffset = new THREE.Vector3(0, 0, 6);
+    hunter.position.copy(campSpawnOffset);
     scene.add(hunter);
     // The field camp is the safe respawn anchor and progression hub.
     const camp = new THREE.Group(); camp.position.set(0, 0, 0); scene.add(camp);
@@ -3213,7 +3215,7 @@ export default function ImpalaHuntGame() {
             playerHealth = 100;
             carriedAnimals.forEach((animal, index) => { animal.userData.carried = false; animal.position.set(camp.position.x + (index - 1) * 1.15, .12, camp.position.z + 2); animal.rotation.z = Math.PI / 2; });
             carriedAnimals.length = 0; setCarriedCount(0);
-            hunter.position.set(camp.position.x, 0, camp.position.z);
+            hunter.position.set(camp.position.x + campSpawnOffset.x, 0, camp.position.z + campSpawnOffset.z);
             vx = 0; vz = 0; throttle = 0; moveYaw = 0; yaw = 0;
             inputRef.current = { steer: 0, throttle: 0, sprint: false, fire: false, lift: 0, aimX: 0, aimY: 0,  };
             flightMotion = { height: 0, verticalVelocity: 0, state: "grounded" };
@@ -3325,7 +3327,7 @@ export default function ImpalaHuntGame() {
               carriedAnimals.forEach((animal, index) => { animal.userData.carried = false; animal.position.set(camp.position.x + (index - 1) * 1.15, .12, camp.position.z + 2); animal.rotation.z = Math.PI / 2; });
               carriedAnimals.length = 0; setCarriedCount(0);
               resourceCarryRef.current = { sticks: 0, rocks: 0 }; setCarriedSticks(0); setCarriedRocks(0);
-              hunter.position.set(camp.position.x, 0, camp.position.z); vx = 0; vz = 0; throttle = 0; moveYaw = 0; yaw = 0;
+              hunter.position.set(camp.position.x + campSpawnOffset.x, 0, camp.position.z + campSpawnOffset.z); vx = 0; vz = 0; throttle = 0; moveYaw = 0; yaw = 0;
               flightMotion = { height: 0, verticalVelocity: 0, state: "grounded" };
               setMessage(`FIELD DOWN · Lion ${predator.id} brought you back to camp. Death ${totalDeathsForArchive}/5 toward the next field archive.`);
             }
