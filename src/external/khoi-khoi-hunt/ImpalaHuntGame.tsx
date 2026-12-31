@@ -1093,26 +1093,39 @@ export default function ImpalaHuntGame() {
     };
     type StaticModelPlacement = { x: number; y: number; z: number; rotationY?: number; scale?: number };
     const addInstancedModelGrid = (source: THREE.Object3D, placements: StaticModelPlacement[], target: THREE.Group | THREE.Scene = scene) => {
+      // Keep repeated models instanced, but bound each batch to a 64 m world
+      // cell so a village prop at the far edge does not keep every other copy
+      // alive in the camera frustum when only one settlement is visible.
+      const cellSize = 64;
+      const placementChunks = new Map<string, StaticModelPlacement[]>();
+      placements.forEach((placement) => {
+        const key = Math.floor(placement.x / cellSize) + ":" + Math.floor(placement.z / cellSize);
+        const bucket = placementChunks.get(key) || [];
+        bucket.push(placement);
+        placementChunks.set(key, bucket);
+      });
       source.updateMatrixWorld(true);
       const transform = new THREE.Object3D();
-      const combined = new (THREE as any).Matrix4();
+      const combined = new THREE.Matrix4();
       source.traverse((object: THREE.Object3D) => {
         const mesh = object as THREE.Mesh;
         if (!mesh.isMesh) return;
-        const instances = new (THREE as any).InstancedMesh(mesh.geometry, mesh.material, placements.length);
-        placements.forEach((placement, index) => {
-          transform.position.set(placement.x, placement.y, placement.z);
-          transform.rotation.set(0, placement.rotationY || 0, 0);
-          transform.scale.setScalar(placement.scale || 1);
-          transform.updateMatrix();
-          combined.multiplyMatrices(transform.matrix, mesh.matrixWorld);
-          instances.setMatrixAt(index, combined);
+        placementChunks.forEach((chunkPlacements) => {
+          const instances = new THREE.InstancedMesh(mesh.geometry, mesh.material, chunkPlacements.length);
+          chunkPlacements.forEach((placement, index) => {
+            transform.position.set(placement.x, placement.y, placement.z);
+            transform.rotation.set(0, placement.rotationY || 0, 0);
+            transform.scale.setScalar(placement.scale || 1);
+            transform.updateMatrix();
+            combined.multiplyMatrices(transform.matrix, mesh.matrixWorld);
+            instances.setMatrixAt(index, combined);
+          });
+          instances.count = chunkPlacements.length;
+          instances.instanceMatrix.needsUpdate = true;
+          instances.computeBoundingSphere();
+          instances.castShadow = instances.receiveShadow = !isTouchDevice;
+          target.add(instances);
         });
-        instances.count = placements.length;
-        instances.instanceMatrix.needsUpdate = true;
-        instances.computeBoundingSphere();
-        instances.castShadow = instances.receiveShadow = !isTouchDevice;
-        target.add(instances);
       });
     };
     const tumbleweeds: THREE.Object3D[] = [];
@@ -1946,6 +1959,10 @@ export default function ImpalaHuntGame() {
       const assetLoaded = assetRows.filter((entry) => entry[1].status === "loaded").length;
       const assetPending = assetRows.filter((entry) => entry[1].status === "loading").length;
       const assetFailed = assetRows.filter((entry) => entry[1].status === "failed");
+      const pendingAssetNames = assetRows.filter((entry) => entry[1].status === "loading").map((entry) => entry[0]);
+      const slowAssetNames = assetRows.filter((entry) => typeof entry[1].durationMs === "number")
+        .sort((a, b) => (b[1].durationMs || 0) - (a[1].durationMs || 0)).slice(0, 4)
+        .map((entry) => entry[0] + " " + Math.round(entry[1].durationMs || 0) + "ms");
       const mixers = herd.filter((animal) => Boolean(animal.userData.mixer) && !animal.userData.populationRetired).length;
       const living = herd.filter((animal) => !animal.userData.hunted && !animal.userData.populationRetired).length;
       const memory = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
@@ -1964,7 +1981,9 @@ export default function ImpalaHuntGame() {
         memory ? "JS HEAP: " + (memory.usedJSHeapSize / 1048576).toFixed(1) + " MB / " + (memory.jsHeapSizeLimit / 1048576).toFixed(0) + " MB limit" : "JS HEAP: not exposed by this mobile browser",
         "GPU FRAME TIME: not exposed by standard WebGL; render submit is CPU-side only."
       ];
+      if (pendingAssetNames.length) lines.push("PENDING ASSETS: " + pendingAssetNames.join(", "));
       if (assetFailed.length) lines.push("FAILED ASSETS: " + assetFailed.map((entry) => entry[0]).join(", "));
+      if (slowAssetNames.length) lines.push("SLOWEST ASSET LOADS: " + slowAssetNames.join(" · "));
       if (recentRuntimeErrors.length) lines.push("RECENT ERRORS:", ...recentRuntimeErrors.slice(0, 6).map((entry) => "• " + entry));
       else lines.push("RECENT ERRORS: none captured");
       latestDiagnosticText = "KHOI KHOI HUNT DEVICE DIAGNOSTICS\n" + lines.join("\n");
