@@ -1118,10 +1118,9 @@ export default function ImpalaHuntGame() {
     const tumbleweeds: THREE.Object3D[] = [];
     loadGrab3D(ASSET_URLS.baobab, (source) => {
       fitModelHeight(source, 6.1);
-      [[-20, -48], [31, -78], [-42, -132]].forEach(([x, z], index) => {
-        const tree = index === 0 ? source : source.clone(true);
-        tree.position.set(x, 0, z);
-        scene.add(tree);
+      const placements = [[-20, -48], [31, -78], [-42, -132]].map(([x, z]) => ({ x, y: 0, z }));
+      addInstancedModelGrid(source, placements);
+      placements.forEach(({ x, z }) => {
         addCollider(x, z, .82, 6.1);
         addCollider(x, z, 2.8, 6.1, 2.2);
         addProjectileBlocker(x, z, 2.8, 6.1);
@@ -1146,62 +1145,54 @@ export default function ImpalaHuntGame() {
         }
         return { x: villageCenter.x + offsetX, z: villageCenter.z + offsetZ };
       };
-      const originalCampHut = source.clone(true);
-      originalCampHut.position.set(-2.7, 0, -2.1);
-      originalCampHut.rotation.y = Math.PI / 4;
-      scene.add(originalCampHut);
-      tent.visible = false;
+      const hutPlacements: StaticModelPlacement[] = [{ x: -2.7, y: 0, z: -2.1, rotationY: Math.PI / 4 }];
       addCollider(-2.7, -2.1, 1.25, 5.6);
       addProjectileBlocker(-2.7, -2.1, 1.25, 5.6);
       desiredHuts.forEach(([offsetX, offsetZ], index) => {
         const point = findHutPosition(offsetX, offsetZ);
-        const hut = index === 0 ? source : source.clone(true);
-        hut.position.set(point.x, 0, point.z);
-        hut.rotation.y = (index % 4) * Math.PI / 2 + (index % 2 ? .12 : -.08);
-        scene.add(hut);
+        hutPlacements.push({ x: point.x, y: 0, z: point.z, rotationY: (index % 4) * Math.PI / 2 + (index % 2 ? .12 : -.08) });
         addCollider(point.x, point.z, 2.1, 5.6);
         addProjectileBlocker(point.x, point.z, 2.1, 5.6);
       });
+      // One instanced batch per source mesh replaces six independent hut trees.
+      addInstancedModelGrid(source, hutPlacements);
+      tent.visible = false;
     });
     loadGrab3D(ASSET_URLS.campfire, (fire) => {
       fitLongestSide(fire, 1.7);
-      fire.position.set(2.35, 0, 1.65);
-      scene.add(fire);
-      const villageFire = fire.clone(true);
-      villageFire.position.set(villageCenter.x, 0, villageCenter.z + 8.5);
-      scene.add(villageFire);
+      addInstancedModelGrid(fire, [
+        { x: 2.35, y: 0, z: 1.65 },
+        { x: villageCenter.x, y: 0, z: villageCenter.z + 8.5 },
+      ]);
       fireRing.visible = false;
       campFire.visible = false;
     });
     loadGrab3D(ASSET_URLS.craftingTable, (table) => {
       fitModelHeight(table, 1.7);
-      table.position.set(3.1, 0, -1);
-      scene.add(table);
-      const villageCraftingTable = table.clone(true);
-      villageCraftingTable.position.set(villageCenter.x - 8, 0, villageCenter.z + 5);
-      scene.add(villageCraftingTable);
-      addCollider(villageCraftingTable.position.x, villageCraftingTable.position.z, .72, 1.7);
-      addProjectileBlocker(villageCraftingTable.position.x, villageCraftingTable.position.z, .72, 1.7);
+      addInstancedModelGrid(table, [
+        { x: 3.1, y: 0, z: -1 },
+        { x: villageCenter.x - 8, y: 0, z: villageCenter.z + 5 },
+      ]);
+      addCollider(villageCenter.x - 8, villageCenter.z + 5, .72, 1.7);
+      addProjectileBlocker(villageCenter.x - 8, villageCenter.z + 5, .72, 1.7);
       crate.visible = false;
       addCollider(3.1, -1, .72, 1.7);
       addProjectileBlocker(3.1, -1, .72, 1.7);
     });
     loadGrab3D(ASSET_URLS.firewoodPile, (pile) => {
       fitLongestSide(pile, 1.55);
-      pile.position.set(-4.7, 0, 1.8);
-      scene.add(pile);
-      const villageFirewood = pile.clone(true);
-      villageFirewood.position.set(villageCenter.x + 5.5, 0, villageCenter.z + 9.2);
-      scene.add(villageFirewood);
+      addInstancedModelGrid(pile, [
+        { x: -4.7, y: 0, z: 1.8 },
+        { x: villageCenter.x + 5.5, y: 0, z: villageCenter.z + 9.2 },
+      ]);
       addCollider(-4.7, 1.8, .82, 1.1);
     });
     loadGrab3D(ASSET_URLS.woodLogBundle, (logs) => {
       fitLongestSide(logs, 1.25);
-      logs.position.set(4.45, 0, 2.65);
-      scene.add(logs);
-      const villageLogs = logs.clone(true);
-      villageLogs.position.set(villageCenter.x - 5.5, 0, villageCenter.z + 9.2);
-      scene.add(villageLogs);
+      addInstancedModelGrid(logs, [
+        { x: 4.45, y: 0, z: 2.65 },
+        { x: villageCenter.x - 5.5, y: 0, z: villageCenter.z + 9.2 },
+      ]);
       addCollider(4.45, 2.65, .62, .7);
     });
     loadGrab3D(ASSET_URLS.villageWell, (well) => {
@@ -1220,10 +1211,9 @@ export default function ImpalaHuntGame() {
     });
     loadGrab3D(ASSET_URLS.boulderRockSet, (source) => {
       fitLongestSide(source, 3.4);
-      [[-14, -32], [15, -50], [-52, -82]].forEach(([x, z], index) => {
-        const rocks = index === 0 ? source : source.clone(true);
-        rocks.position.set(x, 0, z);
-        scene.add(rocks);
+      const placements = [[-14, -32], [15, -50], [-52, -82]].map(([x, z]) => ({ x, y: 0, z }));
+      addInstancedModelGrid(source, placements);
+      placements.forEach(({ x, z }) => {
         addCollider(x, z, 1.15, 1.2, 0, 1.45, 1.0);
         addProjectileBlocker(x, z, 1.15, 1.2, 1.45, 1.0);
       });
@@ -1237,12 +1227,8 @@ export default function ImpalaHuntGame() {
     });
     loadGrab3D(ASSET_URLS.treeBranch, (source) => {
       fitLongestSide(source, 1.7);
-      [[-8, -24], [12, -28], [-30, -58], [28, -72], [-58, -104], [54, -118]].forEach(([x, z], index) => {
-        const branch = index === 0 ? source : source.clone(true);
-        branch.position.set(x, .015, z);
-        branch.rotation.y = index * .83;
-        scene.add(branch);
-      });
+      const placements = [[-8, -24], [12, -28], [-30, -58], [28, -72], [-58, -104], [54, -118]].map(([x, z], index) => ({ x, y: .015, z, rotationY: index * .83 }));
+      addInstancedModelGrid(source, placements);
     });
     loadGrab3D(ASSET_URLS.woodenFence, (source) => {
       fitLongestSide(source, 3);
@@ -1252,11 +1238,8 @@ export default function ImpalaHuntGame() {
         { x: 1.5, z: 7.2, rotationY: 0 }, { x: -1.5, z: 7.2, rotationY: 0 },
         { x: -7.2, z: 1.5, rotationY: Math.PI / 2 }, { x: -7.2, z: -1.5, rotationY: Math.PI / 2 },
       ];
-      sections.forEach((section, index) => {
-        const fence = index === 0 ? source : source.clone(true);
-        fence.position.set(section.x, 0, section.z);
-        fence.rotation.y = section.rotationY;
-        scene.add(fence);
+      addInstancedModelGrid(source, sections.map((section) => ({ x: section.x, y: 0, z: section.z, rotationY: section.rotationY })));
+      sections.forEach((section) => {
         addCollider(section.x, section.z, .18, 1.25, 0, .22, 1.45);
         addProjectileBlocker(section.x, section.z, .18, 1.25, .22, 1.45);
       });
@@ -1295,20 +1278,15 @@ export default function ImpalaHuntGame() {
     // Avoid a second raised bowl over the walkable flat water plane.
     loadGrab3D(ASSET_URLS.puddle, (source) => {
       fitLongestSide(source, 3.05);
-      [[4, -24], [-15, -58]].forEach(([x, z], index) => {
-        const puddle = index === 0 ? source : source.clone(true);
-        puddle.position.set(x, -.035, z); scene.add(puddle);
-        // Puddles are cosmetic ground cover, not collision obstacles.
-      });
+      addInstancedModelGrid(source, [{ x: 4, y: -.035, z: -24 }, { x: -15, y: -.035, z: -58 }]);
     });
     loadGrab3D(ASSET_URLS.clover, (source) => {
       fitLongestSide(source, 0.42);
+      const placements: StaticModelPlacement[] = [];
       for (let i = 0; i < 12; i += 1) {
-        const patch = i === 0 ? source : source.clone(true);
-        patch.position.set((random() - 0.5) * 46, 0.015, -18 - random() * 88);
-        patch.rotation.y = random() * Math.PI * 2;
-        scene.add(patch);
+        placements.push({ x: (random() - 0.5) * 46, y: 0.015, z: -18 - random() * 88, rotationY: random() * Math.PI * 2 });
       }
+      addInstancedModelGrid(source, placements);
     });
     loadGrab3D(ASSET_URLS.tumbleweed, (source) => {
       fitModelHeight(source, 0.75);
