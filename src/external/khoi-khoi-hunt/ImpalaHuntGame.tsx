@@ -2759,7 +2759,7 @@ export default function ImpalaHuntGame() {
             try { window.localStorage.setItem("khoi-hunt-village-sticks", String(nextSticks)); window.localStorage.setItem("khoi-hunt-village-rocks", String(nextRocks)); } catch { /* session inventory remains available */ }
             setVillageSticks(nextSticks); setVillageRocks(nextRocks);
             spearCountRef.current += craftable; setSpearCount(spearCountRef.current);
-            setMessage(`SPEAR CRAFTING · Made ${craftable} spear${craftable === 1 ? "" : "s"} from ${craftable} sticks and ${craftable} stones. Stock: ${spearCountRef.current}/20.`);
+            setMessage(`SPEAR CRAFTING · Made ${craftable} spear${craftable === 1 ? "" : "s"} from ${craftable} sticks and ${craftable} stones. Stock: ${spearCountRef.current}/12.`);
           } else setMessage("SPEAR CRAFTING · Bring one stick and one stone per spear, or make room in your 20-spear supply.");
         } else setMessage("MOVE CLOSER TO A GATHERING SITE OR VILLAGE WORKBENCH TO INTERACT.");
       }
