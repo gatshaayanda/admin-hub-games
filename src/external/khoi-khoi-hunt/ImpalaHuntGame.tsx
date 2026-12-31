@@ -2921,9 +2921,9 @@ export default function ImpalaHuntGame() {
                     animal.rotation.y=damp(animal.rotation.y,Math.atan2(-nextX,-nextZ),4,wildlifeStepDt);
                   }
                 } else {
-                  // If the search budget cannot find a route, pause and retry rather
-                  // than repeatedly walking into the same terrain face.
-                  data.waterRouteTimer=.8;
+                  // If a search was deferred by the per-tick budget, keep its short
+                  // retry delay. Failed searches retain their longer backoff.
+                  data.waterRouteTimer = Math.max((data.waterRouteTimer as number) || 0, .2);
                 }
               }
             }
