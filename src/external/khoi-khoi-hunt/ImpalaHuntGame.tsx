@@ -230,8 +230,6 @@ function makeHerdAnimal(species: HerdSpecies, seed: number) {
     beard.position.set(0, 1.05, -.8); root.add(beard);
   } else if (species === "kudu") {
     for (const side of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(.09, .42, 7), coat);
-      ear.position.set(side * .23, 1.47, -.58); ear.rotation.z = side * .85; head.add(ear);
       const hornCurve = new (THREE as any).CatmullRomCurve3([
         new THREE.Vector3(side * .1, .12, 0), new THREE.Vector3(side * .18, .38, .02),
         new THREE.Vector3(side * .12, .56, -.02), new THREE.Vector3(side * .28, .73, -.04),
@@ -240,14 +238,11 @@ function makeHerdAnimal(species: HerdSpecies, seed: number) {
       head.add(horn);
     }
   } else if (species === "elephant") {
+    // Tusks stay fixed to the skull; ears and trunk are articulated below.
     for (const side of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(.38, 12, 9), coat);
-      ear.scale.set(.18, 1, .8); ear.position.set(side * .34, 1.78, -.12); head.add(ear);
       const tusk = new THREE.Mesh(new THREE.ConeGeometry(.055, .36, 7), cream);
-      tusk.position.set(side * .22, 1.55, -.52); tusk.rotation.x = -Math.PI * .35; head.add(tusk);
+      tusk.position.set(side * .22, -.08, -.38); tusk.rotation.x = -Math.PI * .35; head.add(tusk);
     }
-    const trunk = new THREE.Mesh(new THREE.CapsuleGeometry(.105, .52, 5, 8), coat);
-    trunk.position.set(0, 1.35, -.56); trunk.rotation.x = -.22; head.add(trunk);
   } else if (species === "rhino") {
     const frontHorn = new THREE.Mesh(new THREE.ConeGeometry(.105, .42, 7), cream);
     frontHorn.position.set(0, .12, -.37); frontHorn.rotation.x = -Math.PI / 2; head.add(frontHorn);
@@ -308,7 +303,7 @@ function makeHerdAnimal(species: HerdSpecies, seed: number) {
         isElephant ? coat : dark,
       );
       foot.scale.set(isElephant ? 1.05 : 1, isElephant ? .62 : 1, isElephant ? 1.22 : 1.45);
-      foot.position.set(0, -lowerLength * .72, isElephant ? -.025 : -.045);
+      foot.position.set(0, -lowerLength + (isElephant ? .035 : .02), isElephant ? -.025 : -.045);
       foot.castShadow = true;
       knee.add(foot);
       pivot.userData.knee = knee;
