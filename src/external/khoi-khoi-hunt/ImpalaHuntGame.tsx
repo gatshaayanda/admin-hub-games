@@ -2151,7 +2151,10 @@ export default function ImpalaHuntGame() {
     let hunterActions: Record<string, any> = {};
     const archerBones: Array<{ bone: any; rest: any; side: "left" | "right"; forearm: boolean }> = [];
     let activeHunterAction = "";
-    let flightLegsPlaying = false;
+    let flightGaitPhase = 0;
+    const flightLegBones: Array<{ bone: any; rest: any; side: "left" | "right"; role: "upper" | "lower" | "foot" }> = [];
+    const flightLegAxis = new THREE.Vector3(1, 0, 0);
+    const flightLegOffset = new THREE.Quaternion();
     const loadStatus = { hunter: "loading", impala: "loading" };
     // The hunter is loaded from the owner's public Dropbox GLB link. Keep the
     // procedural model as an offline/network fallback; the asset itself is CC0.
@@ -2194,10 +2197,17 @@ export default function ImpalaHuntGame() {
             : /right/.test(name) || /(arm|shoulder|forearm|hand)r$/.test(name)
               ? "right"
               : null;
-          if (!side || !/(arm|shoulder|forearm|hand)/.test(name)) return;
-          archerBones.push({ bone, rest: bone.quaternion.clone(), side, forearm: /forearm|lowerarm|hand/.test(name) });
-          if (side === "right" && /hand/.test(name) && !rightHandBone) rightHandBone = bone;
-          if (side === "right" && /(forearm|lowerarm)/.test(name) && !rightForearmBone) rightForearmBone = bone;
+          if (!side) return;
+          const rest = bone.quaternion.clone();
+          if (/(arm|shoulder|forearm|hand)/.test(name)) {
+            archerBones.push({ bone, rest, side, forearm: /forearm|lowerarm|hand/.test(name) });
+            if (side === "right" && /hand/.test(name) && !rightHandBone) rightHandBone = bone;
+            if (side === "right" && /(forearm|lowerarm)/.test(name) && !rightForearmBone) rightForearmBone = bone;
+          }
+          const role = /(upleg|upperleg|thigh)/.test(name) ? "upper"
+            : /(lowerleg|calf|shin|leg)/.test(name) ? "lower"
+              : /(foot|toe)/.test(name) ? "foot" : null;
+          if (role) flightLegBones.push({ bone, rest, side, role });
         });
         hunterMixer = new (THREE as any).AnimationMixer(visual);
         const idle = gltf.animations.find((clip: any) => /idle/i.test(clip.name));
@@ -2289,16 +2299,6 @@ export default function ImpalaHuntGame() {
                   if (upperBodyTracks.length) actionClip = new (THREE as any).AnimationClip("mixamo-flight-upper-body", retargeted.duration, upperBodyTracks);
                 }
                 const action = hunterMixer.clipAction(actionClip);
-                if (actionName === "run") {
-                  const legTracks = tracks.filter(isFlightLegTrack);
-                  if (legTracks.length) {
-                    const legClip = new (THREE as any).AnimationClip("mixamo-flight-running-legs", retargeted.duration, legTracks);
-                    const legAction = hunterMixer.clipAction(legClip);
-                    legAction.setLoop((THREE as any).LoopRepeat, Infinity);
-                    legAction.setEffectiveWeight(.82);
-                    hunterActions.flightLegs = legAction;
-                  }
-                }
                 action.setLoop(repeats ? (THREE as any).LoopRepeat : (THREE as any).LoopOnce, repeats ? Infinity : 1);
                 action.clampWhenFinished = !repeats;
                 const previous = hunterActions[actionName];
@@ -3002,21 +3002,30 @@ export default function ImpalaHuntGame() {
         if (activeHunterAction === "run") hunterActions.run?.setEffectiveTimeScale(clamp(actualSpeed / 6.8, .68, 1.28));
         if (activeHunterAction === "walk") hunterActions.walk?.setEffectiveTimeScale(clamp(actualSpeed / 4.6, .55, 1.3));
         if (activeHunterAction === "fly") hunterActions.fly?.setEffectiveTimeScale(1 + Math.sin(now * 0.002) * 0.05);
-        const flightLegsActive = airborne && actualSpeed > .65 && activeHunterAction === "fly" && Boolean(hunterActions.flightLegs);
-        if (flightLegsActive && !flightLegsPlaying) {
-          hunterActions.flightLegs.reset().fadeIn(.24).play();
-          flightLegsPlaying = true;
-        } else if (!flightLegsActive && flightLegsPlaying) {
-          hunterActions.flightLegs?.fadeOut(.2);
-          flightLegsPlaying = false;
-        }
-        if (flightLegsActive) {
-          // A slower, slightly weighted running cycle gives the airborne body
-          // life without pumping the arms or replacing the freehang pose.
-          hunterActions.flightLegs?.setEffectiveTimeScale(clamp(actualSpeed / 7.2, .42, .88));
-        }
       }
       hunterMixer?.update(dt);
+      // The freehang FBX can retarget its torso/arms while its leg tracks fail
+      // to bind on some exported Grab3D skeleton variants. Drive the hunter's
+      // mapped leg joints directly so airborne locomotion never becomes static.
+      if (loadStatus.hunter === "loaded" && flightLegBones.length) {
+        const flying = flightMotion.height > 1.35
+          || flightMotion.state === "ascending" || flightMotion.state === "hovering"
+          || flightMotion.state === "descending" || flightMotion.state === "takeoff";
+        if (flying) {
+          flightGaitPhase += dt * clamp(actualSpeed * 1.35, 2.8, 8.5);
+          const stride = Math.sin(flightGaitPhase);
+          for (const part of flightLegBones) {
+            const phase = part.side === "left" ? flightGaitPhase : flightGaitPhase + Math.PI;
+            const swing = Math.sin(phase);
+            const bend = Math.max(0, Math.sin(phase + .55));
+            const angle = part.role === "upper" ? swing * .34
+              : part.role === "lower" ? .12 + bend * .48
+                : -swing * .16 - bend * .12;
+            flightLegOffset.setFromAxisAngle(flightLegAxis, angle);
+            part.bone.quaternion.copy(part.rest).multiply(flightLegOffset);
+          }
+        }
+      }
       const canHoldOrAimSpear = spearCountRef.current > 0;
       drawAmount=damp(drawAmount,input.fire && canHoldOrAimSpear ? 1 : 0,input.fire && canHoldOrAimSpear ? 13 : 18,dt);
       shotKick=damp(shotKick,0,11,dt);
