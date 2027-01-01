@@ -224,3 +224,11 @@ The following are candidate sources, not yet integrated into the game. Verify th
 - **Poly Haven coastal rock starting point**: https://polyhaven.com/models/nature/rocks-stone/coastal-rocks . Select individual low-cost models and verify the exact download format/texture resolution before adding them.
 
 Binary handoff boundary: the connected GitHub repository file API available for this workflow supports UTF-8 text and does not transfer arbitrary binary GLB/ZIP bytes into the repository. The owner can download one of the exact provider files above and attach/upload it in this conversation or provide it through a connected file store; then inspect and integrate the actual bytes. Do not claim these assets are already in the repository. No coastal asset binaries were downloaded or committed during this documentation update.
+
+### Meshopt decoder registration for bundled hunter flight clips — 2027-01-01
+
+- Device diagnostics confirmed both local flight GLBs failed with `THREE.GLTFLoader: setMeshoptDecoder must be called before loading compressed files`. The asset URLs were reached; the shared GLTFLoader had no Meshopt decoder registered.
+- Imported `MeshoptDecoder` from `three/addons/libs/meshopt_decoder.module.js` (same Three.js 0.180.0 package as GLTFLoader) and configured the single shared loader with `.setMeshoptDecoder(MeshoptDecoder)` before any game assets load. This supports Meshopt-compressed GLBs across the existing loader, not only the two flight clips.
+- Official API reference: https://threejs.org/docs/pages/GLTFLoader.html and https://threejs.org/docs/pages/module-MeshoptDecoder.html .
+- No asset binaries or flight retarget mappings were changed in this fix. The fix addresses the exact decoder error in the supplied device report; actual skeleton alignment and animation playback still require device QA after Build and Verify pass.
+- Offline note: decoder code is imported from the locally installed Three.js dependency and bundled by Vite; the two animation GLBs remain same-origin assets handled by the service worker's `.glb` runtime cache. Each GLB still needs one successful fetch before offline replay is guaranteed.
