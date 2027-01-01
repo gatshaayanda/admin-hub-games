@@ -3060,6 +3060,9 @@ export default function ImpalaHuntGame() {
         previousFlightState = flightState;
       }
       const actualSpeed = Math.hypot(vx, vz);
+      const airborne = flightMotion.height > .35
+        || flightState === "takeoff" || flightState === "ascending"
+        || flightState === "hovering" || flightState === "descending";
       // Keep the world root upright; the rigged upper-body clip communicates flight.
       // The gameplay root owns world translation and heading, not body pitch.
       // The authored flight upper-body clip supplies the superhero lean; pitching
