@@ -2443,6 +2443,14 @@ export default function ImpalaHuntGame() {
                 const action = hunterRetargetMixer.clipAction(clip);
                 action.setLoop((THREE as any).LoopRepeat, Infinity);
                 action.clampWhenFinished = false;
+                if (actionName === "fly") {
+                  const hoverClip = clip.clone();
+                  hoverClip.name = "hunter-hover-upper-body";
+                  const hoverAction = hunterRetargetMixer.clipAction(hoverClip);
+                  hoverAction.setLoop((THREE as any).LoopRepeat, Infinity);
+                  hoverAction.clampWhenFinished = false;
+                  hunterActions.hover = hoverAction;
+                }
                 const previous = hunterActions[actionName];
                 hunterActions[actionName] = action;
                 if (activeHunterAction === actionName) {
