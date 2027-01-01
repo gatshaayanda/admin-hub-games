@@ -3149,7 +3149,9 @@ export default function ImpalaHuntGame() {
           runningLegs.setEffectiveWeight(0);
           if (flightLegsActive) runningLegs.stop();
           flightLegsActive = false;
-          for (const part of flightLegBones) part.bone.quaternion.copy(part.rest);
+          if (flightMotion.state === "hovering" || flightMotion.state === "ascending" || flightMotion.state === "descending") {
+            for (const part of flightLegBones) part.bone.quaternion.copy(part.rest);
+          }
         }
       }
       // The freehang FBX can retarget its torso/arms while its leg tracks fail
