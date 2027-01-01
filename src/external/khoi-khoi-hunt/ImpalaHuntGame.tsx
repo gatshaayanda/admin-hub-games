@@ -774,29 +774,24 @@ export default function ImpalaHuntGame() {
     addBiomeStrip(100, "#77745e", -425); // rocky escarpment approach
     addBiomeStrip(50, "#a18b61", -500); // dry coastal scrub
     addBiomeStrip(110, "#c4ad7b", -555); // open beach and dunes
-    // A subtle, winding sand track connects the escarpment gap to the shore.
-    // Its broad, irregular edges read as a natural route rather than a road.
-    const coastTrailShape = new THREE.Shape();
-    coastTrailShape.moveTo(-6.5, 0);
-    coastTrailShape.lineTo(6.5, 0);
-    coastTrailShape.lineTo(5.8, 32);
-    coastTrailShape.lineTo(7.2, 64);
-    coastTrailShape.lineTo(4.8, 92);
-    coastTrailShape.lineTo(6.8, 122);
-    coastTrailShape.lineTo(5.5, 154);
-    coastTrailShape.lineTo(-5.5, 154);
-    coastTrailShape.lineTo(-6.8, 122);
-    coastTrailShape.lineTo(-4.8, 92);
-    coastTrailShape.lineTo(-7.2, 64);
-    coastTrailShape.lineTo(-5.8, 32);
-    coastTrailShape.closePath();
-    const coastTrail = new THREE.Mesh(
-      new THREE.ShapeGeometry(coastTrailShape, 2),
-      new THREE.MeshStandardMaterial({ color: "#d8c39b", roughness: 1, transparent: true, opacity: .34, depthWrite: false, side: (THREE as any).DoubleSide }),
-    );
-    coastTrail.rotation.x = -Math.PI / 2;
-    coastTrail.position.set(0, -.025, -438);
-    scene.add(coastTrail);
+    // A subtle, meandering sand track connects the escarpment gap to the shore.
+    // Short overlapping ground planes keep the route legible without a road-like edge.
+    const coastTrailMaterial = new THREE.MeshStandardMaterial({
+      color: "#d8c39b", roughness: 1, transparent: true, opacity: .34, depthWrite: false,
+    });
+    const coastTrailSegments = [
+      { x: 0, z: -454, angle: .025 },
+      { x: 1.5, z: -484, angle: -.035 },
+      { x: 0, z: -514, angle: -.045 },
+      { x: -1.5, z: -544, angle: .035 },
+      { x: 0, z: -574, angle: .02 },
+    ];
+    coastTrailSegments.forEach(({ x, z, angle }) => {
+      const segment = new THREE.Mesh(new THREE.PlaneGeometry(14, 36), coastTrailMaterial);
+      segment.rotation.set(-Math.PI / 2, angle, 0);
+      segment.position.set(x, -.025, z);
+      scene.add(segment);
+    });
 
     const ocean = new THREE.Mesh(
       new THREE.PlaneGeometry(460, 280),
@@ -1772,7 +1767,7 @@ export default function ImpalaHuntGame() {
       }
       addInstancedModelGrid(beach, placements);
     }, () => {
-      const fallbackBeach = new THREE.Mesh(new THREE.PlaneGeometry(48, 4), new THREE.MeshStandardMaterial({ color: "#d6c39b", roughness: 1 }));
+      const fallbackBeach = new THREE.Mesh(new THREE.PlaneGeometry(72, 4), new THREE.MeshStandardMaterial({ color: "#d6c39b", roughness: 1 }));
       fallbackBeach.rotation.x = -Math.PI / 2;
       fallbackBeach.position.set(0, -.035, -592);
       scene.add(fallbackBeach);
@@ -1787,7 +1782,7 @@ export default function ImpalaHuntGame() {
       addInstancedModelGrid(waveTile, placements, coastalWaveGroup);
     }, () => {
       for (let row = 0; row < 8; row++) {
-        const fallbackWave = new THREE.Mesh(new THREE.PlaneGeometry(48, .55), new THREE.MeshBasicMaterial({ color: "#d6e4d7", transparent: true, opacity: .26, depthWrite: false }));
+        const fallbackWave = new THREE.Mesh(new THREE.PlaneGeometry(72, .55), new THREE.MeshBasicMaterial({ color: "#d6e4d7", transparent: true, opacity: .26, depthWrite: false }));
         fallbackWave.rotation.x = -Math.PI / 2;
         fallbackWave.position.set(0, -.025, -594 - row * 2.2);
         coastalWaveGroup.add(fallbackWave);
