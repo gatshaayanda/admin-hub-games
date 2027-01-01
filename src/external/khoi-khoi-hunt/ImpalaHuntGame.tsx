@@ -2708,12 +2708,22 @@ export default function ImpalaHuntGame() {
         interactionRequestRef.current = false;
         if (nearVillageDropoff && (carriedAnimals.length || hasResourcesToDeliver)) {
           const delivered = carriedAnimals.length;
-          carriedAnimals.forEach((animal, index) => {
+          carriedAnimals.forEach((animal) => {
+            // Delivery consumes the carried carcass into the village store.
+            // It is no longer a world prop, so release its scene and skeleton
+            // resources instead of leaving a permanent corpse at the drop-off.
+            scene.remove(animal);
+            const visual = animal.userData.modelVisual as THREE.Object3D | undefined;
+            if (visual) {
+              const skeletons = new Set<THREE.Skeleton>();
+              visual.traverse((object: THREE.Object3D) => {
+                const mesh = object as THREE.SkinnedMesh;
+                if (mesh.isSkinnedMesh && mesh.skeleton) skeletons.add(mesh.skeleton);
+              });
+              skeletons.forEach((skeleton) => skeleton.dispose());
+            }
             animal.userData.carried = false;
-            animal.userData.carcassStoredAt = now;
-            animal.position.set(villageDropPoint.x + (index - (delivered - 1) / 2) * 1.05, .12, villageDropPoint.z + 2.1);
-            animal.rotation.y = hunter.rotation.y;
-            animal.rotation.z = Math.PI / 2;
+            animal.userData.populationRetired = true;
           });
           carriedAnimals.length = 0;
           setCarriedCount(0);
