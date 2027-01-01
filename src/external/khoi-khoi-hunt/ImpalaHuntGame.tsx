@@ -1232,7 +1232,8 @@ export default function ImpalaHuntGame() {
     const wildlifeModelTemplates = new Map<HerdSpecies, { source: THREE.Group; animations: any[] }>();
     // The bundled Mesh2Motion flight GLBs use EXT_meshopt_compression.
     // Register the Three.js decoder once on the shared loader before any asset loads.
-    const modelLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const modelLoader = new GLTFLoader();
+    (modelLoader as unknown as { setMeshoptDecoder: (decoder: typeof MeshoptDecoder) => unknown }).setMeshoptDecoder(MeshoptDecoder);
     type PendingGrab3DLoad = {
       url: string;
       onReady: (root: THREE.Group, animations: any[]) => void;
