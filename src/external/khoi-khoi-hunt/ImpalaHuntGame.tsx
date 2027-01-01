@@ -1025,7 +1025,7 @@ export default function ImpalaHuntGame() {
     window.addEventListener("khoi-hunt-name-update", updateHunterNameTag);
     window.addEventListener("khoi-hunt-status-update", updateHunterStatusTag);
     const nameplateWorldPosition = new THREE.Vector3();
-    const nameplateScreenPosition = new THREE.Vector2();
+    let nameplateScreenX = 0, nameplateScreenY = 0;
     let nameplatePositionInitialized = false;
     const updateNameplatePosition = (dt: number) => {
       if (!startedRef.current) { nameplate.style.display = "none"; nameplatePositionInitialized = false; return; }
@@ -1042,16 +1042,17 @@ export default function ImpalaHuntGame() {
       const targetX = (nameplateWorldPosition.x * .5 + .5) * host.clientWidth;
       const targetY = (-nameplateWorldPosition.y * .5 + .5) * host.clientHeight;
       if (!nameplatePositionInitialized) {
-        nameplateScreenPosition.set(targetX, targetY);
+        nameplateScreenX = targetX;
+        nameplateScreenY = targetY;
         nameplatePositionInitialized = true;
       } else {
         // Filter sub-frame camera/character motion without making the tag feel detached.
-        nameplateScreenPosition.x = damp(nameplateScreenPosition.x, targetX, 18, dt);
-        nameplateScreenPosition.y = damp(nameplateScreenPosition.y, targetY, 18, dt);
+        nameplateScreenX = damp(nameplateScreenX, targetX, 18, dt);
+        nameplateScreenY = damp(nameplateScreenY, targetY, 18, dt);
       }
       nameplate.style.display = "flex";
-      nameplate.style.left = `${nameplateScreenPosition.x}px`;
-      nameplate.style.top = `${nameplateScreenPosition.y}px`;
+      nameplate.style.left = `${nameplateScreenX}px`;
+      nameplate.style.top = `${nameplateScreenY}px`;
     };
     // Spawn on the clear south side of the field camp, not in the hut/doorway cluster.
     // Keep this offset inside the camp recovery radius and reuse it for every respawn.
