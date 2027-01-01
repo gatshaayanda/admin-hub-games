@@ -2347,22 +2347,52 @@ export default function ImpalaHuntGame() {
               flightGltf.scene.traverse((object: any) => { if (object.isSkinnedMesh) sourceSkins.push(object); });
               const sourceSkin = sourceSkins[0];
               const sourceClip = flightGltf.animations?.[0];
-              if (!sourceSkin?.skeleton || !sourceClip) {
+              if (!sourceClip) {
                 finishFlightAsset("failed");
-                recordRuntimeError("FLIGHT ANIMATION RIG/CLIP MISSING · " + actionName);
+                recordRuntimeError("FLIGHT CLIP MISSING · " + actionName + " · clips=" + (flightGltf.animations?.length ?? 0));
                 if (fallbackUrl) loadMixamoAction(actionName, fallbackUrl, true);
                 return;
               }
               try {
-                const retargeted = SkeletonUtils.retargetClip(targetSkin, sourceSkin.skeleton, sourceClip, {
+                // Mesh2Motion exports animation-only GLBs: the glTF skin and
+                // joint hierarchy are present, but there is intentionally no
+                // visible SkinnedMesh. Rebuild the source Skeleton in the
+                // exact glTF skin-joint order instead of rejecting that asset.
+                let sourceSkeleton = sourceSkin?.skeleton ?? null;
+                if (!sourceSkeleton) {
+                  const skinDefinition = flightGltf.parser?.json?.skins?.[0];
+                  const nodeDefinitions = flightGltf.parser?.json?.nodes ?? [];
+                  const sourceBones: any[] = [];
+                  if (skinDefinition?.joints?.length) {
+                    for (const nodeIndex of skinDefinition.joints) {
+                      const nodeName = nodeDefinitions[nodeIndex]?.name;
+                      const bone = nodeName ? flightGltf.scene.getObjectByName(nodeName) : null;
+                      if (bone && (bone as any).isBone) sourceBones.push(bone);
+                    }
+                  } else {
+                    flightGltf.scene.traverse((object: any) => { if (object.isBone) sourceBones.push(object); });
+                  }
+                  if (sourceBones.length < 12) {
+                    finishFlightAsset("failed");
+                    recordRuntimeError("FLIGHT SOURCE SKELETON MISSING · " + actionName + " · bones=" + sourceBones.length);
+                    if (fallbackUrl) loadMixamoAction(actionName, fallbackUrl, true);
+                    return;
+                  }
+                  flightGltf.scene.updateMatrixWorld(true);
+                  sourceSkeleton = new (THREE as any).Skeleton(sourceBones);
+                  sourceSkeleton.calculateInverses();
+                }
+                flightGltf.scene.updateMatrixWorld(true);
+                const retargeted = SkeletonUtils.retargetClip(targetSkin, sourceSkeleton, sourceClip, {
                   names: targetToFlight, hip: "pelvis", hipInfluence: new THREE.Vector3(0, 1, 0),
                   preserveBoneMatrix: true, preserveBonePositions: true, useFirstFramePosition: false, scale: 1,
                 } as any);
                 // Flight physics owns world-space movement and height. Keep the
                 // authored body/limb motion but discard source-root translation.
                 const tracks = retargeted.tracks.filter((track: any) =>
-                  !(/(pelvis|hips)/i.test(track.name) && track.name.toLowerCase().endsWith(".position")),
+                  !(/(pelvis|hips|root)/i.test(track.name) && track.name.toLowerCase().endsWith(".position")),
                 );
+                if (!tracks.length) throw new Error("retarget produced zero usable target tracks");
                 const clip = new (THREE as any).AnimationClip("hunter-" + actionName, retargeted.duration, tracks);
                 const action = hunterRetargetMixer.clipAction(clip);
                 action.setLoop((THREE as any).LoopRepeat, Infinity);
@@ -2374,6 +2404,7 @@ export default function ImpalaHuntGame() {
                   previous?.fadeOut(.16);
                 }
                 finishFlightAsset("loaded");
+                recordRuntimeError("FLIGHT ANIMATION READY · " + actionName + " · sourceBones=" + sourceSkeleton.bones.length + " · sourceTracks=" + sourceClip.tracks.length + " · targetTracks=" + tracks.length);
               } catch (error) {
                 finishFlightAsset("failed");
                 recordRuntimeError("FLIGHT ANIMATION RETARGET ERROR · " + actionName + " · " + (error instanceof Error ? error.message : String(error)));
@@ -2388,6 +2419,9 @@ export default function ImpalaHuntGame() {
           loadMixamoAction("death", `${dropbox}26vicb5s4y7b1fixnan5i/Dying.fbx?rlkey=e4290o4off7vstis6bmeu78cn&dl=1`, false);
           loadMixamoAction("land", `${dropbox}3qlehfrj59l8rglg4b56y/Hard-Landing.fbx?rlkey=4vwnxuyfqjrh5q6xy9q69xcj5&dl=1`, false);
           loadMixamoAction("run", `${dropbox}otkwaxjkohqqgani5nvj4/Running.fbx?rlkey=p7kirornty2sn5m93hsigd7zo&dl=1`, true);
+          // A dedicated one-shot freehang transition gives take-off its own
+          // readable launch phase; the sustained GLB remains the cruise action.
+          loadMixamoAction("takeoff", `${dropbox}rqsefxvburq4znl0mc9kt/Stand-To-Freehang.fbx?rlkey=hd1p3f3zopg0xlvmlb8aty3c2&dl=1`, false);
           loadLocalFlightAction("fly", "/assets/khoi-khoi-hunt/animations/flying-forward.glb",
             `${dropbox}rqsefxvburq4znl0mc9kt/Stand-To-Freehang.fbx?rlkey=hd1p3f3zopg0xlvmlb8aty3c2&dl=1`);
           loadLocalFlightAction("flySuper", "/assets/khoi-khoi-hunt/animations/flying-forward-super.glb");
@@ -2998,11 +3032,12 @@ export default function ImpalaHuntGame() {
       const actualSpeed = Math.hypot(vx, vz);
       // Pitch the avatar into the air stream so flight reads as forward motion,
       // not an upright character being translated vertically.
-      const airborne = flightMotion.height > 1.35;
+      const airborne = flightMotion.height > .35
+        || flightState === "takeoff" || flightState === "ascending"
+        || flightState === "hovering" || flightState === "descending";
       const flightLean = airborne
         ? getFlightLean(actualSpeed, flightState)
-        : flightState === "takeoff" || flightState === "ascending" ? -0.18
-          : flightState === "landing" ? 0.12 : 0;
+        : flightState === "landing" ? 0.12 : 0;
       hunter.rotation.x = damp(hunter.rotation.x, flightLean, airborne ? 7.2 : 8, dt);
       // Character, aim and chase camera all share the joystick heading.
       // Collision response may reduce speed, but must never rotate the view.
@@ -3051,7 +3086,7 @@ export default function ImpalaHuntGame() {
         const desiredAction = now < hunterDeathUntil && hunterActions.death ? "death"
           : throwElapsed >= 0 && hunterActions.throw ? "throw"
           : flightMotion.state === "takeoff" ? (hunterActions.takeoff ? "takeoff" : hunterActions.fly ? "fly" : "idle")
-          : airborne ? (actualSpeed > 7.5 && hunterActions.flySuper ? "flySuper" : hunterActions.fly ? "fly" : hunterActions.run ? "run" : hunterActions.idle ? "idle" : "run")
+          : airborne ? (actualSpeed > 7.1 && hunterActions.flySuper ? "flySuper" : hunterActions.fly ? "fly" : hunterActions.run ? "run" : hunterActions.idle ? "idle" : "run")
           : flightMotion.state === "landing" ? (hunterActions.land ? "land" : "idle")
           : sprinting && hunterActions.run ? "run" : moving && hunterActions.walk ? "walk" : hunterActions.idle ? "idle" : hunterActions.walk ? "walk" : "run";
         if (desiredAction !== activeHunterAction && hunterActions[desiredAction]) {
@@ -3574,8 +3609,12 @@ export default function ImpalaHuntGame() {
       dustPool.forEach(puff => { if (!puff.visible) return; const life = (puff.userData.life as number) - dt; puff.userData.life = life; puff.position.y += dt * ((puff.userData.riseSpeed as number) || .65); puff.scale.multiplyScalar(1 + dt * 1.8); (puff.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / .65) * .3; if (life <= 0) puff.visible = false; });
       // Airflow follows all moving flight, not only boosted flight. Sprinting
       // makes the slipstream longer/brighter; a gentle glide still has visible air.
-      const flyingWithMotion = flightMotion.height > 1.35 && moving;
-      const flightWindIntensity = clamp(actualSpeed / 8.2, .24, 1);
+      // Airflow is present through the complete airborne arc: climb and dive
+      // create vertical slipstream even at low horizontal speed; hover retains
+      // a softer breeze rather than abruptly switching all wind off.
+      const flyingWithMotion = flightMotion.height > .35
+        && (moving || Math.abs(flightMotion.verticalVelocity) > .25 || flightMotion.state === "hovering");
+      const flightWindIntensity = clamp((actualSpeed + Math.abs(flightMotion.verticalVelocity) * .8) / 8.2, .18, 1);
       if (flyingWithMotion) {
         flightGustClock += dt;
         const gustInterval = .095 - flightWindIntensity * .035;
@@ -3602,7 +3641,7 @@ export default function ImpalaHuntGame() {
             gust.scale.set(width, 1.25 + flightWindIntensity * 1.05 + Math.random() * .45, width);
             gust.userData.life = .38 + Math.random() * .14;
             gust.userData.drift = slipstream.multiplyScalar(2.35 + actualSpeed * .16);
-            gust.userData.baseOpacity = .18 + flightWindIntensity * .11 + Math.random() * .055;
+            gust.userData.baseOpacity = (flightMotion.state === "hovering" ? .10 : .18) + flightWindIntensity * .11 + Math.random() * .055;
             gust.userData.phase = Math.random() * Math.PI * 2;
             (gust.material as THREE.MeshBasicMaterial).opacity = gust.userData.baseOpacity;
           }
