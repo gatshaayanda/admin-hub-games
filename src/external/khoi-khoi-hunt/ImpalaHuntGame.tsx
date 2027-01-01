@@ -2148,6 +2148,9 @@ export default function ImpalaHuntGame() {
     };
     loadLion();
     let hunterMixer: any = null;
+    // SkeletonUtils.retargetClip emits .bones[...] tracks bound relative to a SkinnedMesh.
+    // Keep its mixer rooted at that mesh rather than the enclosing GLTF scene group.
+    let hunterRetargetMixer: any = null;
     let hunterActions: Record<string, any> = {};
     const archerBones: Array<{ bone: any; rest: any; side: "left" | "right"; forearm: boolean }> = [];
     let activeHunterAction = "";
@@ -2249,6 +2252,7 @@ export default function ImpalaHuntGame() {
         });
         const targetSkin = targetSkins[0];
         if (targetSkin) {
+          hunterRetargetMixer = new (THREE as any).AnimationMixer(targetSkin);
           const fbxLoader: any = new FBXLoader();
           const targetToMixamo: Record<string, string> = {
             hips: "mixamorig9:Hips", spine: "mixamorig9:Spine", chest: "mixamorig9:Spine2",
@@ -2300,7 +2304,7 @@ export default function ImpalaHuntGame() {
                   const upperBodyTracks = tracks.filter((track: any) => !isFlightLegTrack(track));
                   if (upperBodyTracks.length) actionClip = new (THREE as any).AnimationClip("mixamo-flight-upper-body", retargeted.duration, upperBodyTracks);
                 }
-                const action = hunterMixer.clipAction(actionClip);
+                const action = hunterRetargetMixer.clipAction(actionClip);
                 action.setLoop(repeats ? (THREE as any).LoopRepeat : (THREE as any).LoopOnce, repeats ? Infinity : 1);
                 action.clampWhenFinished = !repeats;
                 const previous = hunterActions[actionName];
@@ -3006,6 +3010,7 @@ export default function ImpalaHuntGame() {
         if (activeHunterAction === "fly") hunterActions.fly?.setEffectiveTimeScale(1 + Math.sin(now * 0.002) * 0.05);
       }
       hunterMixer?.update(dt);
+      hunterRetargetMixer?.update(dt);
       // The freehang FBX can retarget its torso/arms while its leg tracks fail
       // to bind on some exported Grab3D skeleton variants. Drive the hunter's
       // mapped leg joints directly so airborne locomotion never becomes static.
