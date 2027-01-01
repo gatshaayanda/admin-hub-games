@@ -74,3 +74,12 @@ The available Dropbox integration can generate temporary download links and repo
 - Verify the fallback path separately if the bundled GLB is unavailable.
 - Capture the same mobile PERF diagnostics and compare frame pacing, draw calls, geometries, textures, mixers, scene objects and long tasks with the owner-supplied baseline (44.6 FPS average, 33.3 ms p95, 4.6 ms wildlife step).
 - GitHub source/CI verification is not a substitute for installed Android QA. Do not claim device validation until the owner tests the deployed PWA.
+
+
+## Hunter nameplate — translucent presentation — January 1, 2027
+
+- Changed the floating player identity nameplate background from 88% to 54% opacity so the bushveld remains visible through the panel.
+- Added a restrained 4px backdrop blur with the WebKit-prefixed property for browser compatibility; browsers without backdrop-filter retain the translucent background.
+- Slightly softened the shadow. Text colour, border, layout, screen tracking, health/status content, and pointer behaviour are unchanged.
+- This is a presentation-only CSS change. No gameplay, Three.js scene, movement, camera, or wildlife logic was changed.
+- Build/deployment and installed-device visual QA are not claimed by this source commit.
