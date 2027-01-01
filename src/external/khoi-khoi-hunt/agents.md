@@ -98,3 +98,9 @@ The available Dropbox integration can generate temporary download links and repo
 - GitHub Actions and Vercel builds exposed a TypeScript error because this repository's installed Three.js namespace declarations do not expose `Quaternion` as a typed namespace member, even though the runtime constructor is used by the library.
 - Kept the existing procedural flight-gait behavior and instantiated the runtime constructor through the same narrow namespace cast pattern already used elsewhere in this file (`new (THREE as any).Quaternion()`). The reusable offset is explicitly typed `any` to match the existing Three.js compatibility boundary.
 - No gameplay logic or animation timing was changed. This is a compile-time compatibility correction; wait for CI/deployment and owner device QA before declaring the flight animation verified.
+
+## Hunter nameplate — slightly increased transparency — January 1, 2027
+
+- Owner requested a very small additional transparency increase, not a major visual change.
+- Reduced the dark background opacity from 54% to 48% (a six-percentage-point adjustment). Border, blur, text, dimensions, placement and shadow remain unchanged.
+- Presentation-only change; no gameplay or performance logic changed. Await deployment and owner visual QA.
