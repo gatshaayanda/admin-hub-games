@@ -384,3 +384,5 @@ The previous free-asset shortlist included collection pages and links that did n
 - Stationary airborne phases (ascending, hovering and descending below 0.55 horizontal speed) use the character's upright idle/breathing animation, not a slowed copy of the horizontal flight clip. A subtle visual-only bob is applied to the loaded model; the gameplay root and flight physics remain unchanged.
 - Prioritise the take-off one-shot and suppress the running-leg overlay during take-off so the authored launch/freehang pose is visible. Keep the landing one-shot and its recovery window.
 - Owner QA must specifically inspect take-off, upright stationary hover, descent and landing, as well as confirm horizontal flight is unchanged. CI does not constitute visual QA.
+
+- Advanced the installed-PWA cache identifier to `admin-hub-games-v96` for the upright-hover and flight-transition correction.
