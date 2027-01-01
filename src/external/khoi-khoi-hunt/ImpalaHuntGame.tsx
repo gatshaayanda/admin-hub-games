@@ -752,6 +752,10 @@ export default function ImpalaHuntGame() {
     };
     const waterhole = { x: 24, z: -92, radius: 7.4, shoreRadius: 10.2 };
     const worldBounds = { west: -185, east: 185, north: 30, south: -590 };
+    // Keep terrestrial wildlife/projectiles inside the established land bounds,
+    // while allowing the hunter to walk onto the existing beach and shoreline.
+    // The ocean begins immediately beyond this player-only southern limit.
+    const playerWorldBounds = { ...worldBounds, south: -598 };
     // Extend the playable landscape south from Botswana's interior toward a
     // defined coastal edge. The ground remains level so the existing movement
     // controller, hunter rig and collision assumptions stay stable.
@@ -3012,7 +3016,7 @@ export default function ImpalaHuntGame() {
       // Resolve horizontal movement against height-aware tree, rock and terrain colliders.
       // Axis-separated sliding keeps movement responsive instead of snagging on props.
       const clearAt = (x: number, z: number) => {
-        if (x < worldBounds.west || x > worldBounds.east || z > worldBounds.north || z < worldBounds.south) return false;
+        if (x < playerWorldBounds.west || x > playerWorldBounds.east || z > playerWorldBounds.north || z < playerWorldBounds.south) return false;
         const playerBottom = flightMotion.height, playerTop = playerBottom + 1.55;
         const nearby = nearbyColliders(x, z);
         for (let i = 0; i < nearby.length; i++) {
