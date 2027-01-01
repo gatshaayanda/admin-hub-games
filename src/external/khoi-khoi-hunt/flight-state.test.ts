@@ -21,7 +21,7 @@ describe("updateFlightMotion", () => {
       motion = updateFlightMotion(motion, 1, 1 / 60);
       expect(motion.state).toBe("takeoff");
     }
-    for (let frame = 0; frame < 30 && motion.state === "takeoff"; frame += 1) {
+    for (let frame = 0; frame < Math.ceil(TAKEOFF_TRANSITION_SECONDS * 60) + 2 && motion.state === "takeoff"; frame += 1) {
       motion = updateFlightMotion(motion, 1, 1 / 60);
     }
     expect(motion.state).toBe("ascending");
@@ -79,6 +79,8 @@ describe("flight presentation helpers", () => {
     expect(getFlightLean(0, "hovering")).toBeCloseTo(-0.58, 3);
     expect(getFlightLean(14, "hovering")).toBe(-0.84);
     expect(getFlightLean(100, "hovering")).toBe(-0.84);
+    expect(getFlightLean(6, "ascending")).toBeGreaterThan(getFlightLean(6, "hovering"));
+    expect(getFlightLean(6, "takeoff")).toBeGreaterThan(getFlightLean(6, "ascending"));
   });
 
   it("softens the forward pitch during descent", async () => {
