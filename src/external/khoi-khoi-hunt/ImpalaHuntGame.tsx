@@ -3170,7 +3170,7 @@ export default function ImpalaHuntGame() {
           const next = hunterActions[desiredAction];
           const current = hunterActions[activeHunterAction];
           next.reset().fadeIn(.18).play();
-          current?.fadeOut(.18);
+          if (current !== next) current?.fadeOut(.18);
           activeHunterAction = desiredAction;
           if (flightOneShotAction === desiredAction) flightOneShotRestart = false;
         }
