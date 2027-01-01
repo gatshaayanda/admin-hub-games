@@ -15,7 +15,7 @@ export type FlightMotion = {
 };
 
 export const MAX_FLIGHT_HEIGHT = 24;
-export const TAKEOFF_TRANSITION_SECONDS = 0.38;
+export const TAKEOFF_TRANSITION_SECONDS = 0.72;
 export const LANDING_TRANSITION_SECONDS = 0.82;
 
 const clamp = (value: number, min: number, max: number) =>
