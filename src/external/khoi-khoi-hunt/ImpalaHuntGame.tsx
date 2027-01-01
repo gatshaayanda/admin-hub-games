@@ -2213,11 +2213,11 @@ export default function ImpalaHuntGame() {
               : null;
           if (!side) return;
           const rest = bone.quaternion.clone();
-          const poseRole = /(upperarm|arm)$/.test(name) ? "upperArm"
-            : /(forearm|lowerarm)$/.test(name) ? "forearm"
-              : /(upleg|upperleg|thigh)$/.test(name) ? "thigh"
-                : /(lowerleg|calf|shin|leg)$/.test(name) ? "knee"
-                  : /(foot|toe)$/.test(name) ? "foot" : null;
+          const poseRole = /(upperarm|arm)[lr]?$/.test(name) ? "upperArm"
+            : /(forearm|lowerarm)[lr]?$/.test(name) ? "forearm"
+              : /(upleg|upperleg|thigh)[lr]?$/.test(name) ? "thigh"
+                : /(lowerleg|calf|shin|leg)[lr]?$/.test(name) ? "knee"
+                  : /(foot|toe)[lr]?$/.test(name) ? "foot" : null;
           if (poseRole) flightPoseBones.push({ bone, side, role: poseRole, lastOffset: new (THREE as any).Quaternion(), hasOffset: false });
           if (/(arm|shoulder|forearm|hand)/.test(name)) {
             archerBones.push({ bone, rest, side, forearm: /forearm|lowerarm|hand/.test(name) });
@@ -2407,7 +2407,7 @@ export default function ImpalaHuntGame() {
                 // Mesh2Motion's animation-only rig faces the opposite local direction
                 // to the Grab3D hunter. Correct the retargeted pelvis track without
                 // rotating the gameplay root, camera or joystick heading.
-                const rootRotationTrack = tracks.find((track: any) => /(?:^|\\.)(?:pelvis|hips|root)\\.quaternion$/i.test(track.name));
+                const rootRotationTrack = tracks.find((track: any) => /(pelvis|hips|root).*quaternion/i.test(track.name));
                 if (rootRotationTrack) {
                   const facingCorrection = new (THREE as any).Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
                   const keyQuaternion = new (THREE as any).Quaternion();
@@ -3140,6 +3140,9 @@ export default function ImpalaHuntGame() {
       }
       hunterMixer?.update(dt);
       hunterRetargetMixer?.update(dt);
+      if (flightMotion.state !== "grounded" && flightMotion.state !== "landing") {
+        flightGaitPhase += dt * clamp(actualSpeed * 1.35, 2.8, 8.5);
+      }
       const flightPose = getFlightPoseAngles(flightMotion.state, flightGaitPhase);
       for (const part of flightPoseBones) {
         const sideSign = part.side === "left" ? 1 : -1;
