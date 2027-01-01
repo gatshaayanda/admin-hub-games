@@ -23,15 +23,15 @@ const clamp = (value: number, min: number, max: number) =>
 
 /** Forward body pitch for readable, aerodynamic sprint-flight. */
 export function getFlightLean(speed: number, state: FlightState): number {
-  // Give each part of the flight arc a distinct silhouette: launch/climb
-  // lifts the chest, cruise streamlines the body, hover relaxes the pitch,
-  // and descent commits to a controlled dive before the landing animation.
-  const speedPitch = clamp(speed, 0, 14) * 0.018;
-  if (state === "takeoff") return clamp(-0.12 - speedPitch * 0.45, -0.32, -0.12);
-  if (state === "ascending") return clamp(-0.34 - speedPitch * 0.7, -0.58, -0.34);
-  if (state === "hovering") return clamp(-0.16 - speedPitch * 0.3, -0.3, -0.12);
-  if (state === "descending") return clamp(-0.68 - speedPitch * 0.55, -0.84, -0.68);
-  return clamp(-0.56 - speedPitch, -0.82, -0.5);
+  // Distinct silhouettes for each phase while preserving the established
+  // forward-flight pitch: launch and climb lift the chest; cruise streamlines;
+  // descent eases the nose up for a controlled approach to landing.
+  const horizontalSpeed = clamp(speed, 0, 14);
+  if (state === "takeoff") return clamp(-0.12 - horizontalSpeed * 0.01, -0.28, -0.12);
+  if (state === "ascending") return clamp(-0.36 - horizontalSpeed * 0.014, -0.56, -0.36);
+  const cruisePitch = -0.58 - horizontalSpeed * 0.019;
+  if (state === "descending") return clamp(cruisePitch + 0.16, -0.68, -0.34);
+  return clamp(cruisePitch, -0.84, -0.5);
 }
 
 /** A restrained bank into the steering turn while airborne. */
