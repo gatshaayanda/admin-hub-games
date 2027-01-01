@@ -2159,7 +2159,7 @@ export default function ImpalaHuntGame() {
     const archerBones: Array<{ bone: any; rest: any; side: "left" | "right"; forearm: boolean }> = [];
     let activeHunterAction = "";
     // Preserve one-shot requests while remote FBX clips are still loading.
-    let flightOneShotAction: "takeoff" | "land" | null = null;
+    let flightOneShotAction: "takeoff" | "land" | "landAlt" | null = null;
     let flightOneShotElapsed = 0;
     let flightOneShotRestart = false;
     let previousAnimationFlightState: FlightMotion["state"] = "grounded";
@@ -2436,8 +2436,9 @@ export default function ImpalaHuntGame() {
                 const flightTracks = upperBodyTracks.length ? upperBodyTracks : tracks;
                 const clip = new (THREE as any).AnimationClip("hunter-" + actionName + "-upper-body", retargeted.duration, flightTracks);
                 const action = hunterRetargetMixer.clipAction(clip);
-                action.setLoop((THREE as any).LoopRepeat, Infinity);
-                action.clampWhenFinished = false;
+                const oneShot = actionName === "takeoff" || actionName === "land" || actionName === "landAlt";
+                action.setLoop(oneShot ? (THREE as any).LoopOnce : (THREE as any).LoopRepeat, oneShot ? 1 : Infinity);
+                action.clampWhenFinished = oneShot;
                 const previous = hunterActions[actionName];
                 hunterActions[actionName] = action;
                 if (activeHunterAction === actionName) {
@@ -2458,14 +2459,19 @@ export default function ImpalaHuntGame() {
             });
           };
           loadMixamoAction("death", `${dropbox}26vicb5s4y7b1fixnan5i/Dying.fbx?rlkey=e4290o4off7vstis6bmeu78cn&dl=1`, false);
-          loadMixamoAction("land", `${dropbox}3qlehfrj59l8rglg4b56y/Hard-Landing.fbx?rlkey=4vwnxuyfqjrh5q6xy9q69xcj5&dl=1`, false);
+          loadLocalFlightAction("land", "https://dl.dropboxusercontent.com/scl/fi/gwmkvjumeu8d2oovceb0x/Jump_-_landing.glb?rlkey=5y7lg20f36g2glqkoc4kts7w6&dl=0", `${dropbox}3qlehfrj59l8rglg4b56y/Hard-Landing.fbx?rlkey=4vwnxuyfqjrh5q6xy9q69xcj5&dl=1`);
+          loadLocalFlightAction("landAlt", "https://dl.dropboxusercontent.com/scl/fi/a9og9g5k8eqsjfxxn9330/Jump_-_ninja_landing.glb?rlkey=ckr7e07uj0qrlde586dnr94fq&dl=0", `${dropbox}3qlehfrj59l8rglg4b56y/Hard-Landing.fbx?rlkey=4vwnxuyfqjrh5q6xy9q69xcj5&dl=1`);
           loadMixamoAction("run", `${dropbox}otkwaxjkohqqgani5nvj4/Running.fbx?rlkey=p7kirornty2sn5m93hsigd7zo&dl=1`, true);
           // A dedicated one-shot freehang transition gives take-off its own
           // readable launch phase; the sustained GLB remains the cruise action.
-          loadMixamoAction("takeoff", `${dropbox}rqsefxvburq4znl0mc9kt/Stand-To-Freehang.fbx?rlkey=hd1p3f3zopg0xlvmlb8aty3c2&dl=1`, false);
+          loadLocalFlightAction("takeoff", "https://dl.dropboxusercontent.com/scl/fi/k78njfk16so56qs6h6u9l/Jump_-_take-off.glb?rlkey=ay0yrfsrxk3knkfh7s3q6awsd&dl=0", `${dropbox}rqsefxvburq4znl0mc9kt/Stand-To-Freehang.fbx?rlkey=hd1p3f3zopg0xlvmlb8aty3c2&dl=1`);
           loadLocalFlightAction("fly", "/assets/khoi-khoi-hunt/animations/flying-forward.glb",
             `${dropbox}rqsefxvburq4znl0mc9kt/Stand-To-Freehang.fbx?rlkey=hd1p3f3zopg0xlvmlb8aty3c2&dl=1`);
           loadLocalFlightAction("flySuper", "/assets/khoi-khoi-hunt/animations/flying-forward-super.glb");
+          // Upright airborne actions: hover is active limb motion, while descent can
+          // briefly use a tucked falling pose. Horizontal travel keeps its proven clips.
+          loadLocalFlightAction("hover", "https://dl.dropboxusercontent.com/scl/fi/fm0o77ijlofrblr4i8jg5/Jump_-_in_the_air.glb?rlkey=1j6cp7w45rwcuua6beju9gri9&dl=0");
+          loadLocalFlightAction("fall", "https://dl.dropboxusercontent.com/scl/fi/8jbwkgdbtgbvehyyukig8/Move_-_falling_in_the_air.glb?rlkey=iiewpi6u5tmjxfqc84mgkst9q&dl=0");
           loadMixamoAction("throw", `${dropbox}7x883bl2p27ta9cy9j27k/Throwing.fbx?rlkey=0freh4b6i2fiues5u4kt5ir2p&dl=1`, false);
         }
         loadStatus.hunter = "loaded";
@@ -3094,7 +3100,7 @@ export default function ImpalaHuntGame() {
           flightOneShotElapsed = 0;
           flightOneShotRestart = true;
         } else if (flightMotion.state === "landing") {
-          flightOneShotAction = "land";
+          flightOneShotAction = Math.random() < 0.5 ? "land" : "landAlt";
           flightOneShotElapsed = 0;
           flightOneShotRestart = true;
         }
@@ -3148,7 +3154,8 @@ export default function ImpalaHuntGame() {
           : throwElapsed >= 0 && hunterActions.throw ? "throw"
           : readyOneShot ? readyOneShot
           : flightMotion.state === "takeoff" ? (hunterActions.takeoff ? "takeoff" : stationaryAirborne ? "hover" : hunterActions.fly ? "fly" : "idle")
-          : stationaryAirborne ? "hover"
+          : stationaryAirborne ? (hunterActions.hover ? "hover" : "idle")
+          : flightMotion.state === "descending" && actualSpeed < 0.55 && hunterActions.fall ? "fall"
           : flightMotion.state === "ascending" ? (hunterActions.flySuper ? "flySuper" : hunterActions.fly ? "fly" : hunterActions.run ? "run" : "idle")
           : airborne ? (superFlightSelected && hunterActions.flySuper ? "flySuper" : hunterActions.fly ? "fly" : hunterActions.run ? "run" : hunterActions.idle ? "idle" : "run")
           : flightMotion.state === "landing" ? (hunterActions.land ? "land" : "idle")
@@ -3170,7 +3177,8 @@ export default function ImpalaHuntGame() {
         if (flightOneShotAction && activeHunterAction === flightOneShotAction) {
           flightOneShotElapsed += dt;
           const clipDuration = hunterActions[flightOneShotAction]?.getClip?.().duration ?? 0;
-          if (flightOneShotElapsed >= getFlightAnimationHoldSeconds(flightOneShotAction, clipDuration)) {
+          const holdAction = flightOneShotAction === "landAlt" ? "land" : flightOneShotAction;
+          if (flightOneShotElapsed >= getFlightAnimationHoldSeconds(holdAction, clipDuration)) {
             flightOneShotAction = null;
             flightOneShotElapsed = 0;
           }
