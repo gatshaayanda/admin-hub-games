@@ -365,3 +365,12 @@ The previous free-asset shortlist included collection pages and links that did n
 - The procedural offline fallback uses the same movement-linked leg drive. No new mesh, geometry, texture, particle system, timer or external asset is introduced.
 - Research basis: anticipation should communicate preparation without delaying player response; follow-through makes landings feel weighted; player-character animation should visibly respond to player intent. References: Jonathan Cooper, Game Anim: Video Game Animation Explained; GameDeveloper, The 12 principles of animation in video games; Kleinsmith & Gillies (2013), Customizing by doing for responsive video game characters, International Journal of Human-Computer Studies.
 - QA required on the installed Android PWA: immediate lift, slow/fast forward flight, neutral hover, acceleration/deceleration, left/right banking, descent, landing recovery, then online and offline replay. Source/CI verification is not visual device QA.
+
+
+## Khoi Khoi Hunt — Flight Transition Playback Reliability — January 1, 2027
+
+- Queue take-off and landing animation requests independently of the short-lived physics state. A transition requested before its FBX clip finishes loading remains pending and plays when the clip becomes available; the one-shot then remains active for at least its physics transition window and the full authored clip duration.
+- Load the two transition FBX assets immediately rather than serializing them behind unrelated animation downloads.
+- Add a separate slow-playback hover action from the existing retargeted flight pose. It is selected only while hovering at near-zero horizontal speed; forward flight and super-flight retain their existing speed-driven selection and running-leg overlay.
+- No flight physics, movement speed, steering, camera, controls, wildlife, world, save data, model geometry, textures, particles or recurring scene work is changed.
+- Automated source checks and owner Android QA are separate. Verify take-off, ascent, stationary hover, acceleration into forward flight, descent, landing recovery, and rapid repeated transitions on the installed mobile PWA. Do not call visual QA complete from CI alone.

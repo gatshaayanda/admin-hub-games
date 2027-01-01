@@ -8,7 +8,7 @@ import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { chooseWildlifeDetour, findWildlifePath, type NavigationPoint } from "./wildlife-navigation";
 import { evaluateWildlifeAwareness } from "./wildlife-awareness";
-import { getFlightBank, getFlightLegDrive, getFlightCycleRate, updateFlightMotion, type FlightMotion } from "./flight-state";
+import { getFlightBank, getFlightLegDrive, getFlightCycleRate, getFlightAnimationHoldSeconds, updateFlightMotion, type FlightMotion } from "./flight-state";
 import { getSpearThrowPose, SPEAR_THROW_DURATION, SPEAR_THROW_RELEASE_AT } from "./spear-throw-state";
 import { segmentSphereEntryT } from "./projectile-collision";
 import { generateVillageTasks, getVillageTaskActionLabel, type VillageTask } from "./village-eco-monitor";
@@ -2158,6 +2158,10 @@ export default function ImpalaHuntGame() {
     let hunterActions: Record<string, any> = {};
     const archerBones: Array<{ bone: any; rest: any; side: "left" | "right"; forearm: boolean }> = [];
     let activeHunterAction = "";
+    // Preserve one-shot requests while remote FBX clips are still loading.
+    let flightOneShotAction: "takeoff" | "land" | null = null;
+    let flightOneShotElapsed = 0;
+    let previousAnimationFlightState: FlightMotion["state"] = "grounded";
     // Keep fast-flight selection stable around the transition speed.
     let superFlightSelected = false;
     let flightGaitPhase = 0;
@@ -2273,7 +2277,9 @@ export default function ImpalaHuntGame() {
           };
           let mixamoLoadIndex = 0;
           const loadMixamoAction = (actionName: string, url: string, repeats: boolean) => {
-            const launchDelay = mixamoLoadIndex++ * (isTouchDevice ? 240 : 70);
+            // Load flight transitions immediately; delayed loading could outlast take-off.
+            const launchDelay = actionName === "takeoff" || actionName === "land"
+              ? 0 : mixamoLoadIndex++ * (isTouchDevice ? 240 : 70);
             window.setTimeout(() => {
               const finishActionAsset = beginAssetLoad(url);
               fbxLoader.load(url, (fbx: any) => {
@@ -2325,6 +2331,16 @@ export default function ImpalaHuntGame() {
                 const action = hunterRetargetMixer.clipAction(actionClip);
                 action.setLoop(repeats ? (THREE as any).LoopRepeat : (THREE as any).LoopOnce, repeats ? Infinity : 1);
                 action.clampWhenFinished = !repeats;
+                // Hover is a distinct, slower playback of the authored flight
+                // pose, keeping the hunter subtly animated at near-zero speed.
+                if (actionName === "fly") {
+                  const hoverClip = actionClip.clone();
+                  hoverClip.name = "hunter-hover-upper-body";
+                  const hoverAction = hunterRetargetMixer.clipAction(hoverClip);
+                  hoverAction.setLoop((THREE as any).LoopRepeat, Infinity);
+                  hoverAction.clampWhenFinished = false;
+                  hunterActions.hover = hoverAction;
+                }
                 const previous = hunterActions[actionName];
                 hunterActions[actionName] = action;
                 if (activeHunterAction === actionName) {
@@ -3076,6 +3092,17 @@ export default function ImpalaHuntGame() {
       forward.set(-Math.sin(moveYaw), 0, -Math.cos(moveYaw));
       const moving = actualSpeed > .12;
       const sprinting = boosting && moving;
+      // Track transitions even while the rigged character is still loading.
+      if (flightMotion.state !== previousAnimationFlightState) {
+        if (flightMotion.state === "takeoff") {
+          flightOneShotAction = "takeoff";
+          flightOneShotElapsed = 0;
+        } else if (flightMotion.state === "landing") {
+          flightOneShotAction = "land";
+          flightOneShotElapsed = 0;
+        }
+        previousAnimationFlightState = flightMotion.state;
+      }
       const locomotion = hunterFallback.userData.locomotion as { arms: THREE.Group[]; legs: THREE.Group[]; torso: THREE.Mesh };
       // Keep the proven fallback gait active only until the rigged GLB arrives.
       if (loadStatus.hunter !== "loaded") {
@@ -3117,12 +3144,16 @@ export default function ImpalaHuntGame() {
         const airborne = flightMotion.state === "takeoff" || flightMotion.state === "ascending" || flightMotion.state === "hovering" || flightMotion.state === "descending";
         if (actualSpeed > 7.6) superFlightSelected = true;
         else if (actualSpeed < 6.7) superFlightSelected = false;
+        const readyOneShot = flightOneShotAction && hunterActions[flightOneShotAction]
+          ? flightOneShotAction : null;
         const desiredAction = now < hunterDeathUntil && hunterActions.death ? "death"
           : throwElapsed >= 0 && hunterActions.throw ? "throw"
+          : readyOneShot ? readyOneShot
           : flightMotion.state === "takeoff" ? (hunterActions.takeoff ? "takeoff" : hunterActions.fly ? "fly" : "idle")
           : flightMotion.state === "ascending" ? (hunterActions.flySuper ? "flySuper" : hunterActions.fly ? "fly" : hunterActions.run ? "run" : "idle")
           : airborne ? (superFlightSelected && hunterActions.flySuper ? "flySuper" : hunterActions.fly ? "fly" : hunterActions.run ? "run" : hunterActions.idle ? "idle" : "run")
           : flightMotion.state === "landing" ? (hunterActions.land ? "land" : "idle")
+          : flightMotion.state === "hovering" && actualSpeed < 0.55 && hunterActions.hover ? "hover"
           : sprinting && hunterActions.run ? "run" : moving && hunterActions.walk ? "walk" : hunterActions.idle ? "idle" : hunterActions.walk ? "walk" : "run";
         if (desiredAction !== activeHunterAction && hunterActions[desiredAction]) {
           const next = hunterActions[desiredAction];
@@ -3136,6 +3167,15 @@ export default function ImpalaHuntGame() {
         if (activeHunterAction === "run") hunterActions.run?.setEffectiveTimeScale(clamp(actualSpeed / 6.8, .68, 1.28));
         if (activeHunterAction === "walk") hunterActions.walk?.setEffectiveTimeScale(clamp(actualSpeed / 4.6, .55, 1.3));
         if (activeHunterAction === "fly" || activeHunterAction === "flySuper") hunterActions[activeHunterAction]?.setEffectiveTimeScale(clamp(.82 + actualSpeed * .035, .82, 1.2));
+        if (activeHunterAction === "hover") hunterActions.hover?.setEffectiveTimeScale(.42);
+        if (flightOneShotAction && activeHunterAction === flightOneShotAction) {
+          flightOneShotElapsed += dt;
+          const clipDuration = hunterActions[flightOneShotAction]?.getClip?.().duration ?? 0;
+          if (flightOneShotElapsed >= getFlightAnimationHoldSeconds(flightOneShotAction, clipDuration)) {
+            flightOneShotAction = null;
+            flightOneShotElapsed = 0;
+          }
+        }
       }
       hunterMixer?.update(dt);
       hunterRetargetMixer?.update(dt);

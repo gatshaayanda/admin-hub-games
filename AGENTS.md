@@ -6669,3 +6669,12 @@ Status: implementation committed to main; automated checks and deployed/device v
 - Neutral hover uses relaxed legs and no full-body tilt. Moving flight increases run-leg overlay weight and cadence; take-off begins immediately with a short powered push rather than input delay.
 - Fixed additive joint poses were removed because they fought the authored flight clip and held the character in a static angled pose. Preserve flight physics, ground locomotion, camera and controls.
 - Verify on Android: take-off, powered cruise, fast cruise, neutral hover, acceleration/deceleration, turns, descent and landing recovery. CI is not visual device QA.
+
+
+## Khoi Khoi Hunt — Flight Transition Playback Reliability — January 1, 2027
+
+- Queue take-off and landing animation requests independently of the short-lived physics state. A transition requested before its FBX clip finishes loading remains pending and plays when the clip becomes available; the one-shot then remains active for at least its physics transition window and the full authored clip duration.
+- Load the two transition FBX assets immediately rather than serializing them behind unrelated animation downloads.
+- Add a separate slow-playback hover action from the existing retargeted flight pose. It is selected only while hovering at near-zero horizontal speed; forward flight and super-flight retain their existing speed-driven selection and running-leg overlay.
+- No flight physics, movement speed, steering, camera, controls, wildlife, world, save data, model geometry, textures, particles or recurring scene work is changed.
+- Automated source checks and owner Android QA are separate. Verify take-off, ascent, stationary hover, acceleration into forward flight, descent, landing recovery, and rapid repeated transitions on the installed mobile PWA. Do not call visual QA complete from CI alone.

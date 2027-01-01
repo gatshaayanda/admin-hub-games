@@ -18,6 +18,15 @@ export const MAX_FLIGHT_HEIGHT = 24;
 export const TAKEOFF_TRANSITION_SECONDS = 0.72;
 export const LANDING_TRANSITION_SECONDS = 1.3;
 
+/** One-shot animation must survive both the physics transition and its authored clip. */
+export function getFlightAnimationHoldSeconds(
+  action: "takeoff" | "land",
+  clipDuration = 0,
+): number {
+  const minimum = action === "takeoff" ? TAKEOFF_TRANSITION_SECONDS : LANDING_TRANSITION_SECONDS;
+  return Math.max(minimum, Number.isFinite(clipDuration) ? Math.max(0, clipDuration) : 0);
+}
+
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
 

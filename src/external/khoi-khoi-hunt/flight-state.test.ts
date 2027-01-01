@@ -3,6 +3,7 @@ import {
   LANDING_TRANSITION_SECONDS,
   getFlightLegDrive,
   getFlightCycleRate,
+  getFlightAnimationHoldSeconds,
   TAKEOFF_TRANSITION_SECONDS,
   updateFlightMotion,
   type FlightMotion,
@@ -73,6 +74,18 @@ describe("updateFlightMotion", () => {
   });
 });
 
+
+describe("flight animation timing", () => {
+  it("holds transition clips for at least the physics transition window", () => {
+    expect(getFlightAnimationHoldSeconds("takeoff", 0.2)).toBe(TAKEOFF_TRANSITION_SECONDS);
+    expect(getFlightAnimationHoldSeconds("land", 0.2)).toBe(LANDING_TRANSITION_SECONDS);
+  });
+
+  it("allows longer authored one-shots to finish", () => {
+    expect(getFlightAnimationHoldSeconds("takeoff", 1.8)).toBe(1.8);
+    expect(getFlightAnimationHoldSeconds("land", 2.1)).toBe(2.1);
+  });
+});
 
 describe("flight presentation helpers", () => {
   it("keeps hover relaxed and blends running effort from horizontal movement", () => {
