@@ -126,3 +126,19 @@ The available Dropbox integration can generate temporary download links and repo
 - Verify the hunter's upper body and both legs visibly animate during takeoff, ascending, forward flight, hover, descent and landing.
 - Check steering/banking while moving, and ensure the hunter returns cleanly to the grounded run/walk and spear-throw actions.
 - If any part remains static, capture the diagnostics panel and a short screen recording; next investigation should log the detected target leg-bone names/count and the active action/mixer so the exact remaining rig mismatch is observable.
+
+
+## Bundled CC0 full-body flight animation integration — January 1, 2027
+
+- Downloaded and committed the two inspected Mesh2Motion human animation GLBs locally under `public/assets/khoi-khoi-hunt/animations/`: `flying-forward.glb` (57,936 bytes) and `flying-forward-super.glb` (58,476 bytes). Their source repository identifies the animations/art assets as CC0 1.0; the Mesh2Motion application source is MIT. Source: https://github.com/Mesh2Motion/mesh2motion-app and https://github.com/Mesh2Motion/mesh2motion-app/blob/main/LICENSE-CC0.MD.
+- Added an explicit Grab3D-target-to-Mesh2Motion humanoid bone map and retargeted the local GLB clips through the dedicated AnimationMixer rooted at the target SkinnedMesh. Pelvis position tracks are removed so the game flight controller remains authoritative for world position and altitude.
+- Sustained forward flight uses `Flying Forward`; the faster `Flying Forward Super` clip is selected when horizontal flight speed exceeds 7.5 game units/second. Both loop continuously. The old remote freehang clip remains only as a fallback if the bundled standard flight asset fails to load; the super clip has no remote dependency.
+- Disabled the procedural leg overlay while either authored full-body flight clip is available, so it cannot overwrite the new animated leg joints. Procedural leg motion remains a fallback when neither authored flight action is available.
+- Both GLBs are local public assets, so they can be served and cached by the installed PWA without depending on an online animation download. Confirm the repository's production service-worker precache coverage and verify offline loading in QA; do not claim device validation from source inspection alone.
+- Source-level integration only until CI/build and installed-device testing confirm retarget alignment, loop seam, body orientation, ascending/hovering/descending feel, and mobile frame cost.
+
+## Spear / javelin throw animation research — January 1, 2027
+
+- Found a dedicated right-handed `Spear Throw` motion in Mint's free Roblox animation library. The page states its motion comes from Mesh2Motion under CC0; the offered download is Roblox KeyframeSequence (.rbxmx), not a ready-to-use GLB/FBX. It needs a conversion/export step and rig validation before Three.js integration: https://mint.gg/roblox-animation-editor.
+- Found dedicated javelin actions from PlayerMotion, including `Javelin plant and throw Right` (1.53 s / 46 frames) and `Implements demo: javelin throw` (2.8 s / 84 frames), offered as FBX/GLB with a 65-bone humanoid rig. PlayerMotion allows free preview but charges for downloads; these are not free assets: https://playermotion.games/animations/track-and-field/javelin-plant-and-throw-right and https://playermotion.games/animations/football/implements-demo-javelin-throw.
+- The current game still uses its existing generic Mixamo `Throwing.fbx` action plus the procedural archer pose. Do not describe that as a dedicated spear/javelin throw. Next best free path is to obtain/convert Mint's CC0 spear-throw KeyframeSequence into a local GLB/FBX, inspect the rig and weapon release timing, then retarget and align the spear projectile release frame to `SPEAR_THROW_RELEASE_AT`. If conversion is not clean, use a properly licensed dedicated PlayerMotion javelin clip only after owner approval for its paid licence/download.

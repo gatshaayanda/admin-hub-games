@@ -2329,10 +2329,64 @@ export default function ImpalaHuntGame() {
             }, launchDelay);
           };
           const dropbox = "https://dl.dropboxusercontent.com/scl/fi/";
+          const targetToFlight: Record<string, string> = {
+            hips: "pelvis", spine: "spine_01", chest: "spine_03", neck: "neck_01", head: "head",
+            "shoulder.L": "clavicle_l", "upperArm.L": "upperarm_l", "lowerArm.L": "lowerarm_l", "hand.L": "hand_l",
+            "shoulder.R": "clavicle_r", "upperArm.R": "upperarm_r", "lowerArm.R": "lowerarm_r", "hand.R": "hand_r",
+            "upperLeg.L": "thigh_l", "lowerLeg.L": "calf_l", "foot.L": "foot_l",
+            "upperLeg.R": "thigh_r", "lowerLeg.R": "calf_r", "foot.R": "foot_r",
+          };
+          const loadLocalFlightAction = (actionName: string, path: string, fallbackUrl?: string) => {
+            const finishFlightAsset = beginAssetLoad(path);
+            modelLoader.load(path, (flightGltf: any) => {
+              const sourceSkins: any[] = [];
+              flightGltf.scene.traverse((object: any) => { if (object.isSkinnedMesh) sourceSkins.push(object); });
+              const sourceSkin = sourceSkins[0];
+              const sourceClip = flightGltf.animations?.[0];
+              if (!sourceSkin?.skeleton || !sourceClip) {
+                finishFlightAsset("failed");
+                recordRuntimeError("FLIGHT ANIMATION RIG/CLIP MISSING · " + actionName);
+                if (fallbackUrl) loadMixamoAction(actionName, fallbackUrl, true);
+                return;
+              }
+              try {
+                const retargeted = SkeletonUtils.retargetClip(targetSkin, sourceSkin.skeleton, sourceClip, {
+                  names: targetToFlight, hip: "pelvis", hipInfluence: new THREE.Vector3(0, 1, 0),
+                  preserveBoneMatrix: true, preserveBonePositions: true, useFirstFramePosition: false, scale: 1,
+                } as any);
+                // Flight physics owns world-space movement and height. Keep the
+                // authored body/limb motion but discard source-root translation.
+                const tracks = retargeted.tracks.filter((track: any) =>
+                  !(/(pelvis|hips)/i.test(track.name) && track.name.toLowerCase().endsWith(".position")),
+                );
+                const clip = new (THREE as any).AnimationClip("hunter-" + actionName, retargeted.duration, tracks);
+                const action = hunterRetargetMixer.clipAction(clip);
+                action.setLoop((THREE as any).LoopRepeat, Infinity);
+                action.clampWhenFinished = false;
+                const previous = hunterActions[actionName];
+                hunterActions[actionName] = action;
+                if (activeHunterAction === actionName) {
+                  action.reset().fadeIn(.16).play();
+                  previous?.fadeOut(.16);
+                }
+                finishFlightAsset("loaded");
+              } catch (error) {
+                finishFlightAsset("failed");
+                recordRuntimeError("FLIGHT ANIMATION RETARGET ERROR · " + actionName + " · " + (error instanceof Error ? error.message : String(error)));
+                if (fallbackUrl) loadMixamoAction(actionName, fallbackUrl, true);
+              }
+            }, undefined, (error: unknown) => {
+              finishFlightAsset("failed");
+              recordRuntimeError("FLIGHT ANIMATION FILE LOAD · " + actionName + " · " + (error instanceof Error ? error.message : String(error)));
+              if (fallbackUrl) loadMixamoAction(actionName, fallbackUrl, true);
+            });
+          };
           loadMixamoAction("death", `${dropbox}26vicb5s4y7b1fixnan5i/Dying.fbx?rlkey=e4290o4off7vstis6bmeu78cn&dl=1`, false);
           loadMixamoAction("land", `${dropbox}3qlehfrj59l8rglg4b56y/Hard-Landing.fbx?rlkey=4vwnxuyfqjrh5q6xy9q69xcj5&dl=1`, false);
           loadMixamoAction("run", `${dropbox}otkwaxjkohqqgani5nvj4/Running.fbx?rlkey=p7kirornty2sn5m93hsigd7zo&dl=1`, true);
-          loadMixamoAction("fly", `${dropbox}rqsefxvburq4znl0mc9kt/Stand-To-Freehang.fbx?rlkey=hd1p3f3zopg0xlvmlb8aty3c2&dl=1`, true);
+          loadLocalFlightAction("fly", "/assets/khoi-khoi-hunt/animations/flying-forward.glb",
+            `${dropbox}rqsefxvburq4znl0mc9kt/Stand-To-Freehang.fbx?rlkey=hd1p3f3zopg0xlvmlb8aty3c2&dl=1`);
+          loadLocalFlightAction("flySuper", "/assets/khoi-khoi-hunt/animations/flying-forward-super.glb");
           loadMixamoAction("throw", `${dropbox}7x883bl2p27ta9cy9j27k/Throwing.fbx?rlkey=0freh4b6i2fiues5u4kt5ir2p&dl=1`, false);
         }
         loadStatus.hunter = "loaded";
@@ -2993,7 +3047,7 @@ export default function ImpalaHuntGame() {
         const desiredAction = now < hunterDeathUntil && hunterActions.death ? "death"
           : throwElapsed >= 0 && hunterActions.throw ? "throw"
           : flightMotion.state === "takeoff" ? (hunterActions.takeoff ? "takeoff" : hunterActions.fly ? "fly" : "idle")
-          : airborne ? (hunterActions.fly ? "fly" : hunterActions.run ? "run" : hunterActions.idle ? "idle" : "run")
+          : airborne ? (actualSpeed > 7.5 && hunterActions.flySuper ? "flySuper" : hunterActions.fly ? "fly" : hunterActions.run ? "run" : hunterActions.idle ? "idle" : "run")
           : flightMotion.state === "landing" ? (hunterActions.land ? "land" : "idle")
           : sprinting && hunterActions.run ? "run" : moving && hunterActions.walk ? "walk" : hunterActions.idle ? "idle" : hunterActions.walk ? "walk" : "run";
         if (desiredAction !== activeHunterAction && hunterActions[desiredAction]) {
@@ -3007,14 +3061,14 @@ export default function ImpalaHuntGame() {
         // walk/run clip kept stepping after deceleration and looked like skating.
         if (activeHunterAction === "run") hunterActions.run?.setEffectiveTimeScale(clamp(actualSpeed / 6.8, .68, 1.28));
         if (activeHunterAction === "walk") hunterActions.walk?.setEffectiveTimeScale(clamp(actualSpeed / 4.6, .55, 1.3));
-        if (activeHunterAction === "fly") hunterActions.fly?.setEffectiveTimeScale(1 + Math.sin(now * 0.002) * 0.05);
+        if (activeHunterAction === "fly" || activeHunterAction === "flySuper") hunterActions[activeHunterAction]?.setEffectiveTimeScale(clamp(.82 + actualSpeed * .035, .82, 1.2));
       }
       hunterMixer?.update(dt);
       hunterRetargetMixer?.update(dt);
       // The freehang FBX can retarget its torso/arms while its leg tracks fail
       // to bind on some exported Grab3D skeleton variants. Drive the hunter's
       // mapped leg joints directly so airborne locomotion never becomes static.
-      if (loadStatus.hunter === "loaded" && flightLegBones.length) {
+      if (loadStatus.hunter === "loaded" && flightLegBones.length && !hunterActions.fly && !hunterActions.flySuper) {
         const flying = flightMotion.height > 1.35
           || flightMotion.state === "ascending" || flightMotion.state === "hovering"
           || flightMotion.state === "descending" || flightMotion.state === "takeoff";
