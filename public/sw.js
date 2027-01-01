@@ -1,5 +1,5 @@
 // Bump this cache version for each production app release so installed PWAs detect a new worker.
-const CACHE_NAME = 'admin-hub-games-v86';
+const CACHE_NAME = 'admin-hub-games-v87';
 const CORE_ASSETS = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.svg', '/icons/icon-512.svg', '/assets/khoi-khoi-hunt/wildlife/lion.glb', '/assets/khoi-khoi-hunt/wildlife/impala.glb', '/assets/khoi-khoi-hunt/wildlife/zebra.glb', '/assets/khoi-khoi-hunt/wildlife/giraffe.glb', '/assets/khoi-khoi-hunt/wildlife/rhino.glb', '/assets/khoi-khoi-hunt/wildlife/wildebeest.glb', '/assets/khoi-khoi-hunt/environment/baobab-tree/baobab-tree.glb', '/assets/khoi-khoi-hunt/environment/firewood-pile/firewood-pile.glb', '/assets/khoi-khoi-hunt/environment/mining-node-stone/mining-node-stone.glb', '/assets/khoi-khoi-hunt/environment/dead-tree/dead-tree.glb', '/assets/khoi-khoi-hunt/environment/village-well/village-well.glb', '/assets/khoi-khoi-hunt/environment/crafting-table/crafting-table.glb', '/assets/khoi-khoi-hunt/environment/boulder-rock-set/boulder-rock-set.glb', '/assets/khoi-khoi-hunt/environment/wood-log-bundle/wood-log-bundle.glb', '/assets/khoi-khoi-hunt/environment/straw-hut/straw-hut.glb', '/assets/khoi-khoi-hunt/environment/tree-branch/tree-branch.glb', '/assets/khoi-khoi-hunt/environment/wooden-fence/wooden-fence.glb', '/assets/khoi-khoi-hunt/environment/campfire/campfire.glb', '/assets/khoi-khoi-hunt/environment/beach-segment/beach-segment.glb', '/assets/khoi-khoi-hunt/environment/ocean-wave-tile/ocean-wave-tile.glb', '/assets/khoi-khoi-hunt/environment/sand-dune/sand-dune.glb'];
 
 const OFFLINE_GAME_ASSETS = [
@@ -12,11 +12,11 @@ const OFFLINE_GAME_ASSETS = [
   "https://dl.dropboxusercontent.com/scl/fi/8ubfa70d1klyj0jsyce2l/desert-rock-arch.glb?rlkey=e09aa9hlmz828yvesj9de5xga&dl=0",
   "https://dl.dropboxusercontent.com/scl/fi/g907cxahxczpus21o4qfo/grab3d-cozy-character.glb?rlkey=nyjyvw9kkcrgv8jkjgl0137ys&dl=0",
   // Retargeted Mixamo actions used by the hunter.
-  "https://www.dropbox.com/scl/fi/26vicb5s4y7b1fixnan5i/Dying.fbx?rlkey=e4290o4off7vstis6bmeu78cn&dl=1",
-  "https://www.dropbox.com/scl/fi/3qlehfrj59l8rglg4b56y/Hard-Landing.fbx?rlkey=4vwnxuyfqjrh5q6xy9q69xcj5&dl=1",
-  "https://www.dropbox.com/scl/fi/otkwaxjkohqqgani5nvj4/Running.fbx?rlkey=p7kirornty2sn5m93hsigd7zo&dl=1",
-  "https://www.dropbox.com/scl/fi/rqsefxvburq4znl0mc9kt/Stand-To-Freehang.fbx?rlkey=hd1p3f3zopg0xlvmlb8aty3c2&dl=1",
-  "https://www.dropbox.com/scl/fi/7x883bl2p27ta9cy9j27k/Throwing.fbx?rlkey=0freh4b6i2fiues5u4kt5ir2p&dl=1"
+  "https://dl.dropboxusercontent.com/scl/fi/26vicb5s4y7b1fixnan5i/Dying.fbx?rlkey=e4290o4off7vstis6bmeu78cn&dl=1",
+  "https://dl.dropboxusercontent.com/scl/fi/3qlehfrj59l8rglg4b56y/Hard-Landing.fbx?rlkey=4vwnxuyfqjrh5q6xy9q69xcj5&dl=1",
+  "https://dl.dropboxusercontent.com/scl/fi/otkwaxjkohqqgani5nvj4/Running.fbx?rlkey=p7kirornty2sn5m93hsigd7zo&dl=1",
+  "https://dl.dropboxusercontent.com/scl/fi/rqsefxvburq4znl0mc9kt/Stand-To-Freehang.fbx?rlkey=hd1p3f3zopg0xlvmlb8aty3c2&dl=1",
+  "https://dl.dropboxusercontent.com/scl/fi/7x883bl2p27ta9cy9j27k/Throwing.fbx?rlkey=0freh4b6i2fiues5u4kt5ir2p&dl=1"
 ];
 
 self.addEventListener('install', (event) => {
