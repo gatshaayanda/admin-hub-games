@@ -285,3 +285,59 @@ Owner-supplied Dropbox links:
 
 - 2027-01-01: Inspected Dropbox shared-link metadata and file previews for owner-supplied `moose.glb`, `warthog.glb`, and `seagull.glb`. Confirmed file types, public download availability and reported sizes. Binary/rig/animation/licence inspection remains pending; no model has been added to the game.
 - 2027-01-01: Owner clarified that recommendations must be genuinely free. Paid packs and paid download tiers are excluded; asset licences must be explicit before commercial bundling.
+
+
+## Correction — working free asset downloads and owner instruction — January 1, 2027
+
+The previous free-asset shortlist included collection pages and links that did not reliably take the owner to a downloadable model. Replace that shortlist with the following exact model pages and direct file URLs. The download links below were extracted from the live asset pages; the pages explicitly describe the downloads as free.
+
+### Warthog
+
+1. **Rigged and animated, very small, best first gameplay test**
+   - Asset page: https://animundo.app/animals/warthog
+   - Direct GLB: https://animundo.app/animals/warthog/warthog.glb
+   - Listed size: 70 KB; 800 triangles; five clips: eat, idle, run, sleep, walk.
+   - Licence: CC BY 4.0; credit line supplied by creator: `Warthog by Animundo (animundo.app), CC BY 4.0`.
+   - This is the best low-cost candidate for a real warthog behaviour test. It is an explicitly free download, not a paid preview.
+
+2. **Realistic static model, CC0**
+   - Asset page: https://mint.gg/free-3d-models/download/warthog
+   - Direct GLB: https://mint.gg/free-3d-models/download/warthog.glb
+   - Listed size: 2,458,736 bytes; 19,604 triangles; static; embedded textures.
+   - CC0 1.0; page says free commercial use, modification and redistribution, no account and no attribution.
+   - Use this only if the more detailed static silhouette is preferred over the animated Animundo model.
+
+### Seagull
+
+1. **Realistic static model, CC0**
+   - Asset page: https://mint.gg/free-3d-models/download/seagull
+   - Direct GLB: https://mint.gg/free-3d-models/download/seagull.glb
+   - Listed size: 1,355,600 bytes; 18,824 triangles; three embedded textures.
+   - CC0 1.0; page says free commercial use, modification and redistribution, no account and no attribution.
+2. **Animated seagull GLB, free**
+   - Direct GLB endpoint: https://mint.gg/api/moving-packs/free/seagull
+   - The live endpoint returned a binary glTF payload whose asset copyright field identifies CC0 1.0. Its scene includes a skinned mesh and a bird skeleton. Confirm actual animation clip names/count and inspect the downloaded file in the project's GLTF tooling before integration.
+3. **Very lightweight static option**
+   - Asset page: https://getcarve.app/assets/critters-seagull
+   - Listed size: approximately 10 KB; 144 triangles; static vertex-colour mesh; CC0.
+   - Use for distant flock silhouettes only, not a close-up hero bird.
+
+### Important correction to the sourcing approach
+
+- Do not send the owner to a collection landing page when a direct model download exists.
+- Do not recommend a paid pack, paid tier, credit-gated custom generation, or a free preview whose model download is paid.
+- Mint's individual Warthog and Seagull downloads above are free CC0 models. The Mint custom-generation feature may involve paid credits, but it is not required to download these existing models.
+- Animundo's warthog download is free and animated under CC BY 4.0; retain the one-line credit above if bundled.
+- The owner's supplied Dropbox models are owner-approved project inputs. Do not add a separate licence-verification gate for those files.
+
+### Updated next actions
+
+1. Inspect the actual owner-supplied warthog GLB and seagull GLB binaries; compare them with the direct free candidates above.
+2. Prioritise the lightweight Animundo warthog for a rig/clip compatibility test. If its five clips bind cleanly, it is a strong mobile-friendly candidate.
+3. Inspect the Mint animated seagull binary for usable clips. If it is rigged but has no suitable flight clip, use the tiny Carve CC0 gull only for distant static silhouettes and keep the realistic Mint seagull for perched/resting placements.
+4. Integrate one model at a time. Bundle locally, update offline cache coverage and cache version, run checks/build/CI, then request owner Android PWA QA.
+5. No model is marked integrated until its bytes are in the repo and the runtime/offline path is verified.
+
+### Work log
+
+- 2027-01-01: Corrected the free asset shortlist after checking the live download pages. Replaced non-actionable collection references with exact direct GLB URLs for a free animated warthog and free static/animated seagull options. Removed the extra licence-verification gate for owner-supplied Dropbox assets as requested.
