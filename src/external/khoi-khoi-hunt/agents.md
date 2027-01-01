@@ -386,3 +386,13 @@ The previous free-asset shortlist included collection pages and links that did n
 - Owner QA must specifically inspect take-off, upright stationary hover, descent and landing, as well as confirm horizontal flight is unchanged. CI does not constitute visual QA.
 
 - Advanced the installed-PWA cache identifier to `admin-hub-games-v96` for the upright-hover and flight-transition correction.
+
+
+## Khoi Khoi Hunt — Existing Coast Reachability — January 1, 2027
+
+- Extended only the hunter's horizontal movement boundary south from Z = -590 to Z = -598 so the player can walk onto the existing beach and shoreline wave strip (beach placement Z = -592; wave placements Z = -594 and -598).
+- Kept the established shared `worldBounds` unchanged for terrestrial wildlife occupancy and projectile lifetime. This avoids allowing the existing Botswana wildlife population to wander into the coastal water area as a side effect.
+- No terrain, coastline dimensions, beach/dune/wave assets, wildlife population or AI, proximity/rendering tiers, camera, controls, save data or interaction rules were changed.
+- Bumped the service-worker cache from `admin-hub-games-v96` to `admin-hub-games-v97` so installed PWAs can receive the source update.
+- **QA status: awaiting owner Android PWA QA.** The GitHub source change does not prove that the deployed build is available or that the hunter can reach the sand on-device.
+- Owner QA route: travel south from the current field world through the southern scrub and dunes; confirm the hunter can stand on the beach/shoreline without being blocked at the former Z = -590 boundary, and cannot walk beyond the shoreline into the ocean. Recheck normal ground movement and flight near the coast. Confirm the installed app receives v97 after the deployment is available.
