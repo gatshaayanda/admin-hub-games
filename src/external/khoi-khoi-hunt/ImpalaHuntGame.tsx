@@ -418,6 +418,7 @@ export default function ImpalaHuntGame() {
   const [trackingMode, setTrackingMode] = useState(false);
   const [trackingMapOpen, setTrackingMapOpen] = useState(false);
   const [worldMapOpen, setWorldMapOpen] = useState(false);
+  const teleportToRef = useRef<((destination: "coast" | "camp") => void) | null>(null);
   const [worldMapPlayer, setWorldMapPlayer] = useState({ x: 0, z: 0, heading: 0, moveX: 0, moveZ: 0 });
   const [worldMapLions, setWorldMapLions] = useState(() => LION_DENS.map((den) => ({ id: den.id, x: den.x, z: den.z, dead: false })));
   const [villageBoardOpen, setVillageBoardOpen] = useState(false);
@@ -773,6 +774,29 @@ export default function ImpalaHuntGame() {
     addBiomeStrip(100, "#77745e", -425); // rocky escarpment approach
     addBiomeStrip(50, "#a18b61", -500); // dry coastal scrub
     addBiomeStrip(110, "#c4ad7b", -555); // open beach and dunes
+    // A subtle, winding sand track connects the escarpment gap to the shore.
+    // Its broad, irregular edges read as a natural route rather than a road.
+    const coastTrailShape = new THREE.Shape();
+    coastTrailShape.moveTo(-6.5, 0);
+    coastTrailShape.lineTo(6.5, 0);
+    coastTrailShape.lineTo(5.8, 32);
+    coastTrailShape.lineTo(7.2, 64);
+    coastTrailShape.lineTo(4.8, 92);
+    coastTrailShape.lineTo(6.8, 122);
+    coastTrailShape.lineTo(5.5, 154);
+    coastTrailShape.lineTo(-5.5, 154);
+    coastTrailShape.lineTo(-6.8, 122);
+    coastTrailShape.lineTo(-4.8, 92);
+    coastTrailShape.lineTo(-7.2, 64);
+    coastTrailShape.lineTo(-5.8, 32);
+    coastTrailShape.closePath();
+    const coastTrail = new THREE.Mesh(
+      new THREE.ShapeGeometry(coastTrailShape, 2),
+      new THREE.MeshStandardMaterial({ color: "#d8c39b", roughness: 1, transparent: true, opacity: .34, depthWrite: false, side: (THREE as any).DoubleSide }),
+    );
+    coastTrail.rotation.x = -Math.PI / 2;
+    coastTrail.position.set(0, -.025, -438);
+    scene.add(coastTrail);
 
     const ocean = new THREE.Mesh(
       new THREE.PlaneGeometry(460, 280),
@@ -1743,8 +1767,8 @@ export default function ImpalaHuntGame() {
     // their geometry/materials instead of adding dozens of independent meshes.
     loadGrab3D(ASSET_URLS.beachSegment, (beach) => {
       const placements: StaticModelPlacement[] = [];
-      for (let column = 0; column < 12; column++) {
-        placements.push({ x: (column - 5.5) * 4, y: -.19, z: -592 });
+      for (let column = 0; column < 18; column++) {
+        placements.push({ x: (column - 8.5) * 4, y: -.19, z: -592 });
       }
       addInstancedModelGrid(beach, placements);
     }, () => {
@@ -1755,9 +1779,9 @@ export default function ImpalaHuntGame() {
     });
     loadGrab3D(ASSET_URLS.oceanWaveTile, (waveTile) => {
       const placements: StaticModelPlacement[] = [];
-      for (let column = 0; column < 12; column++) {
-        for (let row = 0; row < 2; row++) {
-          placements.push({ x: (column - 5.5) * 4, y: -.035, z: -594 - row * 4 });
+      for (let column = 0; column < 18; column++) {
+        for (let row = 0; row < 3; row++) {
+          placements.push({ x: (column - 8.5) * 4, y: -.035, z: -594 - row * 4 });
         }
       }
       addInstancedModelGrid(waveTile, placements, coastalWaveGroup);
@@ -1769,17 +1793,22 @@ export default function ImpalaHuntGame() {
         coastalWaveGroup.add(fallbackWave);
       }
     });
-    const dunePositions: Array<[number, number, number]> = [
-      [-52, -520, -.18], [-74, -542, .12], [-112, -560, -.35],
-      [58, -526, .22], [86, -548, -.14], [126, -560, .32],
+    // Stagger dune groups along both sides of the approach, leaving a generous
+    // central sightline and walking lane all the way to the beach.
+    const dunePositions: Array<[number, number, number, number]> = [
+      [-23, -510, -.18, .9], [-31, -526, .12, 1.15], [-25, -544, -.35, .82],
+      [-35, -560, .2, 1.2], [-25, -576, -.12, .95], [-42, -584, .3, 1.05],
+      [24, -516, .22, 1.05], [33, -532, -.14, .88], [25, -550, .32, 1.22],
+      [37, -566, -.18, .92], [26, -580, .12, 1.15], [43, -586, -.28, .86],
     ];
-    const addDuneCollisions = () => dunePositions.forEach(([x, z]) => {
-      addCollider(x, z, 3.1, 1.8, 0, 3.1, 2.7);
-      addProjectileBlocker(x, z, 3.1, 1.8, 3.1, 2.7, 0, .9, .9, true);
+    const addDuneCollisions = () => dunePositions.forEach(([x, z, , scale = 1]) => {
+      const radius = 3.1 * scale;
+      addCollider(x, z, radius, 1.8 * scale, 0, radius, 2.7 * scale);
+      addProjectileBlocker(x, z, radius, 1.8 * scale, radius, 2.7 * scale, 0, .9 * scale, .9 * scale, true);
     });
     loadGrab3D(ASSET_URLS.sandDune, (dune) => {
       fitLongestSide(dune, 6);
-      addInstancedModelGrid(dune, dunePositions.map(([x, z, rotationY]) => ({ x, y: 0, z, rotationY })));
+      addInstancedModelGrid(dune, dunePositions.map(([x, z, rotationY, scale]) => ({ x, y: 0, z, rotationY, scale })));
       addDuneCollisions();
     }, () => {
       const fallbackRoot = new THREE.Group();
@@ -1787,7 +1816,7 @@ export default function ImpalaHuntGame() {
       fallbackDune.scale.set(3, 1.05, 2.7);
       fallbackDune.position.y = 1.05;
       fallbackRoot.add(fallbackDune);
-      addInstancedModelGrid(fallbackRoot, dunePositions.map(([x, z, rotationY]) => ({ x, y: 0, z, rotationY })));
+      addInstancedModelGrid(fallbackRoot, dunePositions.map(([x, z, rotationY, scale]) => ({ x, y: 0, z, rotationY, scale })));
       addDuneCollisions();
     });
     // Three readable exploration pockets beyond the opening grassland:
@@ -2648,6 +2677,24 @@ export default function ImpalaHuntGame() {
     const forward = new THREE.Vector3();
     const aimDirection = new THREE.Vector3(), movementForward = new THREE.Vector3(), bowWorldOrigin = new THREE.Vector3();
     const porcupineRetreat = new THREE.Vector3(), lionToHunter = new THREE.Vector3();
+    teleportToRef.current = (destination) => {
+      const coast = destination === "coast";
+      const x = 0, z = coast ? -576 : 6, heading = coast ? 0 : Math.PI;
+      hunter.position.set(x, 0, z);
+      hunter.rotation.set(0, heading, 0);
+      yaw = moveYaw = heading;
+      throttle = vx = vz = 0;
+      flightMotion = { height: 0, verticalVelocity: 0, state: "grounded" };
+      inputRef.current = { ...inputRef.current, steer: 0, throttle: 0, sprint: false, lift: 0 };
+      forward.set(-Math.sin(heading), 0, -Math.cos(heading));
+      camera.position.set(x - forward.x * 12.5, 6.2, z - forward.z * 12.5);
+      cameraLookTarget.set(x + forward.x * 14, 1.6, z + forward.z * 14);
+      camera.lookAt(cameraLookTarget);
+      setWorldMapPlayer({ x, z, heading, moveX: 0, moveZ: 0 });
+      setMessage(coast
+        ? "FAST TRAVEL · COAST — follow the dunes to the shoreline."
+        : "FAST TRAVEL · FIELD CAMP — your field camp and supplies are just ahead.");
+    };
     // Initialize the chase camera behind the hunter's starting heading,
     // using the original GGL Space camera's forward-facing setup.
     forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -4451,7 +4498,7 @@ export default function ImpalaHuntGame() {
     const resize = () => { const w = host.clientWidth || 900, h = host.clientHeight || 560; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const observer = new ResizeObserver(resize); observer.observe(host); resize();
     raf = requestAnimationFrame(render);
-    return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener("khoi-hunt-name-update", updateHunterNameTag); window.removeEventListener("khoi-hunt-status-update", updateHunterStatusTag); window.removeEventListener("error", onWindowError); window.removeEventListener("unhandledrejection", onUnhandledRejection); longTaskObserver?.disconnect(); if (console.error === wrappedConsoleError) console.error = originalConsoleError; if (diagnosticsRoot.parentElement) diagnosticsRoot.parentElement.removeChild(diagnosticsRoot); if (nameplate.parentElement === host) host.removeChild(nameplate); scene.traverse((o: THREE.Object3D) => { const mesh = o as THREE.Mesh; if (mesh.geometry) mesh.geometry.dispose(); if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m: THREE.Material) => m.dispose()); }); renderer.dispose(); if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement); };
+    return () => { teleportToRef.current = null; cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener("khoi-hunt-name-update", updateHunterNameTag); window.removeEventListener("khoi-hunt-status-update", updateHunterStatusTag); window.removeEventListener("error", onWindowError); window.removeEventListener("unhandledrejection", onUnhandledRejection); longTaskObserver?.disconnect(); if (console.error === wrappedConsoleError) console.error = originalConsoleError; if (diagnosticsRoot.parentElement) diagnosticsRoot.parentElement.removeChild(diagnosticsRoot); if (nameplate.parentElement === host) host.removeChild(nameplate); scene.traverse((o: THREE.Object3D) => { const mesh = o as THREE.Mesh; if (mesh.geometry) mesh.geometry.dispose(); if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m: THREE.Material) => m.dispose()); }); renderer.dispose(); if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement); };
   }, []);
 
   useEffect(() => {
@@ -4510,13 +4557,13 @@ export default function ImpalaHuntGame() {
       .impala-world-map{position:absolute;z-index:8;top:56px;right:10px;width:min(260px,calc(100% - 20px));max-height:calc(100% - 150px);padding:10px;border:1px solid #ffffff75;border-radius:10px;background:#17251bf5;color:#f5f1df;box-shadow:0 10px 30px #0008;pointer-events:auto}
       .impala-world-map-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:10px;font-weight:950;letter-spacing:.08em}
       .impala-world-map-head button{border:1px solid #ffffff66;border-radius:5px;background:#ffffff14;color:#fff;padding:4px 8px;font-size:9px;font-weight:900}
-      .impala-world-map-plot{position:relative;width:100%;aspect-ratio:370/620;border:1px solid #d7dfc477;border-radius:6px;background:linear-gradient(90deg,transparent 49.7%,#d7dfc422 50%,transparent 50.3%),linear-gradient(0deg,transparent 49.7%,#d7dfc422 50%,transparent 50.3%),linear-gradient(180deg,#66764a,#9b885d 72%,#c4ad7b);overflow:hidden}
+      .impala-world-map-plot{position:relative;width:100%;aspect-ratio:370/620;border:1px solid #d7dfc477;border-radius:6px;background:linear-gradient(90deg,transparent 49.7%,#d7dfc422 50%,transparent 50.3%),linear-gradient(0deg,transparent 49.7%,#d7dfc422 50%,transparent 50.3%),linear-gradient(180deg,#66764a 0%,#9b885d 62%,#b99f70 82%,#d5c294 91%,#347985 100%);overflow:hidden}
       .impala-world-map-marker{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:8px;font-weight:950;text-shadow:0 1px 3px #000;color:#fff}
       .impala-world-map-marker i{display:inline-block;width:7px;height:7px;margin-right:3px;border:1px solid #fff;border-radius:50%;background:#e7c66e;vertical-align:middle}
       .impala-world-map-marker.camp i{background:#f2a34b}.impala-world-map-marker.village i{background:#c5ed7a}.impala-world-map-marker.resource i{background:#d9d2bd}.impala-world-map-marker.water i{background:#6bc7d3}.impala-world-map-marker.lion-den i{background:#e87554}
       .impala-world-map-marker.lion-live{z-index:7;color:#fff;font-size:9px;text-shadow:0 1px 3px #000,0 0 4px #000}.impala-world-map-marker.lion-live i{width:10px;height:10px;margin-right:3px;background:#ff3d28;box-shadow:0 0 0 2px #fff8,0 0 9px #ff3d28}
       .impala-world-map-player{position:absolute;width:0;height:0;transform:translate(-50%,-50%);border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:23px solid #ff554f;filter:drop-shadow(0 0 2px #10170f) drop-shadow(0 0 3px #fff);z-index:6;transform-origin:50% 50%}.impala-world-map-motion{position:absolute;width:3px;height:17px;border-radius:3px;background:#f5c46d;box-shadow:0 0 3px #17251b;z-index:5;transform-origin:50% 100%;pointer-events:none}
-      .impala-world-map-legend{display:flex;flex-wrap:wrap;gap:5px 10px;margin-top:7px;font-size:8px;color:#e5e9db}.impala-village-board{position:absolute;z-index:12;top:58px;left:10px;width:min(350px,calc(100% - 20px));max-height:calc(100% - 165px);overflow:auto;padding:11px;border:1px solid #d8e7b888;border-radius:10px;background:#17251bf7;color:#f5f1df;box-shadow:0 10px 30px #0009;pointer-events:auto}.impala-village-board-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.impala-village-board-head strong{display:block;font-size:11px;letter-spacing:.08em}.impala-village-board-head small{display:block;margin-top:3px;color:#c5d6ad;font-size:8px;letter-spacing:.08em}.impala-village-board-head button{border:1px solid #ffffff66;border-radius:5px;background:#ffffff14;color:#fff;padding:5px 8px;font-size:9px;font-weight:900}.impala-village-task{padding:8px 0;border-top:1px solid #ffffff26}.impala-village-task-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.impala-village-task-title strong{font-size:11px}.impala-village-task-title span{font-size:8px;font-weight:950;letter-spacing:.08em;padding:3px 6px;border-radius:4px;background:#ffffff20}.impala-village-task-title span.urgent{background:#8d332d;color:#fff}.impala-village-task-title span.high{background:#9a682d;color:#fff}.impala-village-task p{margin:5px 0;font-size:9px;line-height:1.35;color:#e5e9db}.impala-village-task small{display:block;margin-top:3px;font-size:8px;line-height:1.35;color:#d2dcc6}.impala-village-task small b{color:#c5ed7a;letter-spacing:.04em}.impala-village-board-note{margin-top:7px;padding-top:7px;border-top:1px solid #ffffff26;color:#c7d2bc;font-size:8px;line-height:1.4}
+      .impala-world-map-legend{display:flex;flex-wrap:wrap;gap:5px 10px;margin-top:7px;font-size:8px;color:#e5e9db}.impala-world-map-actions{display:flex;gap:7px;margin-top:9px}.impala-world-map-actions button{flex:1;min-height:38px;border:1px solid #d7e8b8;border-radius:6px;background:#c5ed7a;color:#17251b;font-size:9px;font-weight:950;letter-spacing:.045em}.impala-world-map-actions button:last-child{background:#26392c;color:#f5f1df;border-color:#ffffff70}.impala-village-board{position:absolute;z-index:12;top:58px;left:10px;width:min(350px,calc(100% - 20px));max-height:calc(100% - 165px);overflow:auto;padding:11px;border:1px solid #d8e7b888;border-radius:10px;background:#17251bf7;color:#f5f1df;box-shadow:0 10px 30px #0009;pointer-events:auto}.impala-village-board-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.impala-village-board-head strong{display:block;font-size:11px;letter-spacing:.08em}.impala-village-board-head small{display:block;margin-top:3px;color:#c5d6ad;font-size:8px;letter-spacing:.08em}.impala-village-board-head button{border:1px solid #ffffff66;border-radius:5px;background:#ffffff14;color:#fff;padding:5px 8px;font-size:9px;font-weight:900}.impala-village-task{padding:8px 0;border-top:1px solid #ffffff26}.impala-village-task-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.impala-village-task-title strong{font-size:11px}.impala-village-task-title span{font-size:8px;font-weight:950;letter-spacing:.08em;padding:3px 6px;border-radius:4px;background:#ffffff20}.impala-village-task-title span.urgent{background:#8d332d;color:#fff}.impala-village-task-title span.high{background:#9a682d;color:#fff}.impala-village-task p{margin:5px 0;font-size:9px;line-height:1.35;color:#e5e9db}.impala-village-task small{display:block;margin-top:3px;font-size:8px;line-height:1.35;color:#d2dcc6}.impala-village-task small b{color:#c5ed7a;letter-spacing:.04em}.impala-village-board-note{margin-top:7px;padding-top:7px;border-top:1px solid #ffffff26;color:#c7d2bc;font-size:8px;line-height:1.4}
       .impala-interact{position:static;transform:none;min-height:36px;padding:7px 5px;border:1px solid #ffffffaa;border-radius:8px;background:#c5ed7a;color:#17251b;font-size:8px;font-weight:950;letter-spacing:.035em;pointer-events:auto}
       .impala-controls{position:absolute;left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:end;justify-content:space-between;gap:12px;pointer-events:none}
       .impala-stick{flex:0 0 104px;width:104px;height:104px;border:1px solid #ffffff80;border-radius:50%;background:#18231a88;position:relative;touch-action:none;pointer-events:auto;box-shadow:inset 0 0 0 8px #ffffff12}
@@ -4538,7 +4585,7 @@ export default function ImpalaHuntGame() {
     <section className="impala-stage" aria-label="Three-dimensional Botswana bushveld environment">
       <div ref={mountRef} style={{ position: "absolute", inset: 0 }} />
       {started && (ecoReading.gameOver || deathGameOver) && <div className="impala-game-over"><div><strong>FIELD LOST · {deathGameOver ? "HUNTER KILLED" : "WILDLIFE EXTINCT"}</strong><p>Your field record, trophy statistics and delivery results have been archived on this device. Lifetime career statistics remain saved.</p><button type="button" onClick={() => { try { window.localStorage.removeItem("khoi-hunt-wildlife-population"); window.localStorage.removeItem("khoi-hunt-predator-state"); window.localStorage.setItem("khoi-hunt-camp-progress", JSON.stringify({ hunts: 0, deaths: 0, spears: 12, sticks: 0, rocks: 0 })); } catch { /* archived career remains separate */ } window.location.reload(); }}>START A NEW FIELD</button><button type="button" onClick={() => { startedRef.current = false; setStarted(false); setDeathGameOver(false); }}>RETURN TO TITLE / RECORDS</button></div></div>}
-      {started && <><div className={`impala-hud ${hudExpanded ? "impala-hud-expanded" : "impala-hud-collapsed"}`}><span className="impala-next">WILDLIFE {ecoReading.stage.toUpperCase()} · {ecoReading.livingPrey}/{ecoReading.target}</span>{hudExpanded && <><span className="impala-eco-label">WILDLIFE POPULATION</span><div className="impala-eco-meter" role="meter" aria-label="Wildlife population" aria-valuemin={0} aria-valuemax={100} aria-valuenow={ecoReading.progress}><div style={{width:`${ecoReading.progress}%`}} /></div><span>FOOD {villageResources} · {flightStatus}</span><span>PACK {carriedCount}/3 · WOOD {carriedSticks}/5 · STONE {carriedRocks}/5 · STORE W{villageSticks}/S{villageRocks}</span><button type="button" className={villageBoardOpen ? "active" : ""} aria-expanded={villageBoardOpen} onClick={() => setVillageBoardOpen((open) => !open)}>{villageBoardOpen ? "CLOSE ECOLOGY" : "WILDLIFE"}</button><button type="button" className={worldMapOpen ? "active" : ""} aria-expanded={worldMapOpen} onClick={() => setWorldMapOpen((open) => !open)}>{worldMapOpen ? "CLOSE WORLD" : "WORLD MAP"}</button></>}<button type="button" className="impala-hud-toggle" aria-expanded={hudExpanded} onClick={() => setHudExpanded((open) => !open)}>{hudExpanded ? "−" : "+"}</button></div>{message && <div key={message} className="impala-message" aria-live="polite">{message}</div>}{villageBoardOpen && <div className="impala-village-board"><div className="impala-village-board-head"><div><strong>WILDLIFE</strong><small>{ecoReading.livingPrey} PREY · {ecoReading.livingLions} LIONS</small></div><button type="button" onClick={() => setVillageBoardOpen(false)}>CLOSE</button></div></div>}{trackingMode && <><div className="impala-track-hint">{trackingHint}</div><div className="impala-track-map" hidden={!trackingMapOpen}><div className="impala-track-map-plot"><span className="impala-track-map-player" /><span className="impala-track-map-target" style={{ left: `${50 + clamp(trackingMapTarget.dx, -42, 42)}%`, top: `${50 + clamp(trackingMapTarget.dz, -42, 42)}%` }} /></div><div className="impala-track-map-label">{trackingMapTarget.species ? `${trackingMapTarget.species.toUpperCase()} · ${Math.round(trackingMapTarget.distance)}M` : "NO TRACKED HERD"}</div></div></>}{worldMapOpen && <div className="impala-world-map"><div className="impala-world-map-head"><span>BOTSWANA · WORLD OVERVIEW</span><button type="button" onClick={() => setWorldMapOpen(false)}>CLOSE</button></div><div className="impala-world-map-plot"><span className="impala-world-map-marker camp" style={{left:"50%",top:"4.84%"}}><i/>CAMP</span><span className="impala-world-map-marker village" style={{left:"24.05%",top:"14.2%"}}><i/>VILLAGE</span><span className="impala-world-map-marker resource" style={{left:"35.95%",top:"18.06%"}}><i/>ROCKS</span><span className="impala-world-map-marker resource" style={{left:"41.9%",top:"14.2%"}}><i/>STICKS</span><span className="impala-world-map-marker lion-den" style={{left:"85.14%",top:"32.26%"}}><i/>LION DEN 1</span><span className="impala-world-map-marker lion-den" style={{left:"9.46%",top:"46.77%"}}><i/>LION DEN 2</span><span className="impala-world-map-marker lion-den" style={{left:"81.08%",top:"58.87%"}}><i/>LION DEN 3</span>{worldMapLions.map((lionMarker) => <span key={`live-lion-${lionMarker.id}`} className={`impala-world-map-marker lion-live${lionMarker.dead ? " dead" : ""}`} title={`Lion ${lionMarker.id} · ${lionMarker.dead ? "carcass" : "live position"}`} style={{left:`${clamp((lionMarker.x+185)/370*100,0,100)}%`,top:`${clamp((30-lionMarker.z)/620*100,0,100)}%`}}><i/>L{lionMarker.id}{lionMarker.dead ? "†" : ""}</span>)}<span className="impala-world-map-marker water" style={{left:"56.5%",top:"19.68%"}}><i/>WATERHOLE</span><span className="impala-world-map-marker" style={{left:"62.97%",top:"28.23%"}}><i/>ROCK ARCH</span><span className="impala-world-map-marker" style={{left:"42.7%",top:"21.29%"}}><i/>CRATER</span><span className="impala-world-map-marker" style={{left:"50%",top:"95.16%"}}><i/>COAST</span><span className="impala-world-map-motion" aria-label="Movement direction" title="Gold line shows your current travel direction" style={{left:`${clamp((worldMapPlayer.x+185)/370*100,0,100)}%`,top:`${clamp((30-worldMapPlayer.z)/620*100,0,100)}%`,transform:`translate(-50%,-100%) rotate(${Math.atan2(worldMapPlayer.moveX,-worldMapPlayer.moveZ)}rad)`}}/><span className="impala-world-map-player" aria-label="Player position and facing direction" title="Red arrow shows where the hunter is facing" style={{left:`${clamp((worldMapPlayer.x+185)/370*100,0,100)}%`,top:`${clamp((30-worldMapPlayer.z)/620*100,0,100)}%`,transform:`translate(-50%,-50%) rotate(${getWorldMapFacingAngle(worldMapPlayer.heading)}rad)`}}/></div><div className="impala-world-map-legend"><span>▲ Red · facing</span><span>Gold line · moving</span><span>● Camp</span><span>● Village</span><span>● Resources</span></div></div>}<div className="impala-controls">
+      {started && <><div className={`impala-hud ${hudExpanded ? "impala-hud-expanded" : "impala-hud-collapsed"}`}><span className="impala-next">WILDLIFE {ecoReading.stage.toUpperCase()} · {ecoReading.livingPrey}/{ecoReading.target}</span>{hudExpanded && <><span className="impala-eco-label">WILDLIFE POPULATION</span><div className="impala-eco-meter" role="meter" aria-label="Wildlife population" aria-valuemin={0} aria-valuemax={100} aria-valuenow={ecoReading.progress}><div style={{width:`${ecoReading.progress}%`}} /></div><span>FOOD {villageResources} · {flightStatus}</span><span>PACK {carriedCount}/3 · WOOD {carriedSticks}/5 · STONE {carriedRocks}/5 · STORE W{villageSticks}/S{villageRocks}</span><button type="button" className={villageBoardOpen ? "active" : ""} aria-expanded={villageBoardOpen} onClick={() => setVillageBoardOpen((open) => !open)}>{villageBoardOpen ? "CLOSE ECOLOGY" : "WILDLIFE"}</button><button type="button" className={worldMapOpen ? "active" : ""} aria-expanded={worldMapOpen} onClick={() => setWorldMapOpen((open) => !open)}>{worldMapOpen ? "CLOSE WORLD" : "WORLD MAP"}</button></>}<button type="button" className="impala-hud-toggle" aria-expanded={hudExpanded} onClick={() => setHudExpanded((open) => !open)}>{hudExpanded ? "−" : "+"}</button></div>{message && <div key={message} className="impala-message" aria-live="polite">{message}</div>}{villageBoardOpen && <div className="impala-village-board"><div className="impala-village-board-head"><div><strong>WILDLIFE</strong><small>{ecoReading.livingPrey} PREY · {ecoReading.livingLions} LIONS</small></div><button type="button" onClick={() => setVillageBoardOpen(false)}>CLOSE</button></div></div>}{trackingMode && <><div className="impala-track-hint">{trackingHint}</div><div className="impala-track-map" hidden={!trackingMapOpen}><div className="impala-track-map-plot"><span className="impala-track-map-player" /><span className="impala-track-map-target" style={{ left: `${50 + clamp(trackingMapTarget.dx, -42, 42)}%`, top: `${50 + clamp(trackingMapTarget.dz, -42, 42)}%` }} /></div><div className="impala-track-map-label">{trackingMapTarget.species ? `${trackingMapTarget.species.toUpperCase()} · ${Math.round(trackingMapTarget.distance)}M` : "NO TRACKED HERD"}</div></div></>}{worldMapOpen && <div className="impala-world-map"><div className="impala-world-map-head"><span>BOTSWANA · WORLD OVERVIEW</span><button type="button" onClick={() => setWorldMapOpen(false)}>CLOSE</button></div><div className="impala-world-map-plot"><span className="impala-world-map-marker camp" style={{left:"50%",top:"4.84%"}}><i/>CAMP</span><span className="impala-world-map-marker village" style={{left:"24.05%",top:"14.2%"}}><i/>VILLAGE</span><span className="impala-world-map-marker resource" style={{left:"35.95%",top:"18.06%"}}><i/>ROCKS</span><span className="impala-world-map-marker resource" style={{left:"41.9%",top:"14.2%"}}><i/>STICKS</span><span className="impala-world-map-marker lion-den" style={{left:"85.14%",top:"32.26%"}}><i/>LION DEN 1</span><span className="impala-world-map-marker lion-den" style={{left:"9.46%",top:"46.77%"}}><i/>LION DEN 2</span><span className="impala-world-map-marker lion-den" style={{left:"81.08%",top:"58.87%"}}><i/>LION DEN 3</span>{worldMapLions.map((lionMarker) => <span key={`live-lion-${lionMarker.id}`} className={`impala-world-map-marker lion-live${lionMarker.dead ? " dead" : ""}`} title={`Lion ${lionMarker.id} · ${lionMarker.dead ? "carcass" : "live position"}`} style={{left:`${clamp((lionMarker.x+185)/370*100,0,100)}%`,top:`${clamp((30-lionMarker.z)/620*100,0,100)}%`}}><i/>L{lionMarker.id}{lionMarker.dead ? "†" : ""}</span>)}<span className="impala-world-map-marker water" style={{left:"56.5%",top:"19.68%"}}><i/>WATERHOLE</span><span className="impala-world-map-marker" style={{left:"62.97%",top:"28.23%"}}><i/>ROCK ARCH</span><span className="impala-world-map-marker" style={{left:"42.7%",top:"21.29%"}}><i/>CRATER</span><span className="impala-world-map-marker" style={{left:"50%",top:"95.16%"}}><i/>COAST</span><span className="impala-world-map-motion" aria-label="Movement direction" title="Gold line shows your current travel direction" style={{left:`${clamp((worldMapPlayer.x+185)/370*100,0,100)}%`,top:`${clamp((30-worldMapPlayer.z)/620*100,0,100)}%`,transform:`translate(-50%,-100%) rotate(${Math.atan2(worldMapPlayer.moveX,-worldMapPlayer.moveZ)}rad)`}}/><span className="impala-world-map-player" aria-label="Player position and facing direction" title="Red arrow shows where the hunter is facing" style={{left:`${clamp((worldMapPlayer.x+185)/370*100,0,100)}%`,top:`${clamp((30-worldMapPlayer.z)/620*100,0,100)}%`,transform:`translate(-50%,-50%) rotate(${getWorldMapFacingAngle(worldMapPlayer.heading)}rad)`}}/></div><div className="impala-world-map-legend"><span>▲ Red · facing</span><span>Gold line · moving</span><span>● Camp</span><span>● Village</span><span>● Resources</span></div><div className="impala-world-map-actions"><button type="button" onClick={() => { teleportToRef.current?.("coast"); setWorldMapOpen(false); }}>TELEPORT TO COAST</button><button type="button" onClick={() => { teleportToRef.current?.("camp"); setWorldMapOpen(false); }}>RETURN TO CAMP</button></div></div>}<div className="impala-controls">
         <div className="impala-stick" style={{ ["--sx" as string]: `${stick.x * 40}px`, ["--sy" as string]: `${stick.y * 40}px` } as React.CSSProperties} onPointerDown={beginStick} onPointerMove={updateStick} onPointerUp={endStick} onPointerCancel={endStick} aria-label="Movement joystick"><div className="impala-stick-label">MOVE / TURN</div></div>
         <div className="impala-actions"><button type="button" onPointerDown={() => { inputRef.current.sprint = true; }} onPointerUp={() => { inputRef.current.sprint = false; }} onPointerCancel={() => { inputRef.current.sprint = false; }} onPointerLeave={() => { inputRef.current.sprint = false; }}>HOLD TO SPRINT</button><button type="button" onPointerDown={() => { inputRef.current.fire = true; }} onPointerUp={() => { inputRef.current.fire = false; }} onPointerCancel={() => { inputRef.current.fire = false; }} onPointerLeave={() => { inputRef.current.fire = false; }}>HOLD SPEAR · RELEASE TO THROW</button><div className="impala-flight" aria-label="Flight controls"><button type="button" onPointerDown={() => { inputRef.current.lift = 1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↑ ASCEND</button><button type="button" onPointerDown={() => { inputRef.current.lift = -1; }} onPointerUp={() => { inputRef.current.lift = 0; }} onPointerCancel={() => { inputRef.current.lift = 0; }} onPointerLeave={() => { inputRef.current.lift = 0; }}>HOLD ↓ DESCEND</button></div>{nearbyInteraction && <button type="button" className="impala-interact" onClick={() => { interactionRequestRef.current = true; }}>{nearbyInteraction === "dropoff" ? "INTERACT · DELIVER TO VILLAGE" : nearbyInteraction === "sticks" ? "INTERACT · COLLECT STICK" : nearbyInteraction === "rocks" ? "INTERACT · COLLECT STONE" : "INTERACT · CRAFT SPEARS"}</button>}</div>
       </div></>}
