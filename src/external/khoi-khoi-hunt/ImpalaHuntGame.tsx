@@ -984,7 +984,7 @@ export default function ImpalaHuntGame() {
     try { initialHunterName = (window.localStorage.getItem("khoi-hunt-player-name") || "Hunter").slice(0, 18); } catch { /* default identity */ }
     const nameplate = document.createElement("div");
     nameplate.setAttribute("aria-label", "Hunter identity, health and spear count");
-    nameplate.style.cssText = "position:absolute;left:0;top:0;z-index:5;display:flex;flex-direction:column;gap:4px;min-width:116px;max-width:190px;padding:6px 9px;border:1px solid rgba(215,237,171,.42);border-radius:8px;background:rgba(16,27,20,.88);box-shadow:0 2px 8px rgba(0,0,0,.28);color:#f4f3e7;font:600 12px/1.15 system-ui,-apple-system,sans-serif;letter-spacing:.01em;white-space:nowrap;pointer-events:none;contain:layout paint;transform:translate(-50%,-100%);";
+    nameplate.style.cssText = "position:absolute;left:0;top:0;z-index:5;display:flex;flex-direction:column;gap:4px;min-width:116px;max-width:190px;padding:6px 9px;border:1px solid rgba(215,237,171,.42);border-radius:8px;background:rgba(16,27,20,.54);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:0 2px 8px rgba(0,0,0,.22);color:#f4f3e7;font:600 12px/1.15 system-ui,-apple-system,sans-serif;letter-spacing:.01em;white-space:nowrap;pointer-events:none;contain:layout paint;transform:translate(-50%,-100%);";
     const nameLabel = document.createElement("div");
     nameLabel.style.cssText = "overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:750;line-height:1.2;";
     const statusRow = document.createElement("div");
