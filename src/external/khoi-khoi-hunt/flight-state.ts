@@ -21,17 +21,21 @@ export const LANDING_TRANSITION_SECONDS = 1.3;
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
 
-/** Forward body pitch for readable, aerodynamic sprint-flight. */
-export function getFlightLean(speed: number, state: FlightState): number {
-  // Distinct silhouettes for each phase while preserving the established
-  // forward-flight pitch: launch and climb lift the chest; cruise streamlines;
-  // descent eases the nose up for a controlled approach to landing.
+/**
+ * Running-leg overlay weight. Neutral hover relaxes the legs; horizontal
+ * movement progressively blends the authored run cycle. Take-off gets a
+ * small powered push without delaying the physics response.
+ */
+export function getFlightLegDrive(speed: number, state: FlightState): number {
+  if (state === "grounded" || state === "landing") return 0;
   const horizontalSpeed = clamp(speed, 0, 14);
-  if (state === "takeoff") return clamp(-0.12 - horizontalSpeed * 0.01, -0.28, -0.12);
-  if (state === "ascending") return clamp(-0.36 - horizontalSpeed * 0.014, -0.56, -0.36);
-  const cruisePitch = -0.58 - horizontalSpeed * 0.019;
-  if (state === "descending") return clamp(cruisePitch + 0.16, -0.68, -0.34);
-  return clamp(cruisePitch, -0.84, -0.5);
+  if (state === "takeoff") return clamp(0.42 + horizontalSpeed * 0.075, 0.42, 1);
+  return clamp((horizontalSpeed - 0.25) / 4.25, 0, 1);
+}
+
+/** Cycle rate tracks actual movement rather than wall-clock time. */
+export function getFlightCycleRate(speed: number): number {
+  return clamp(0.62 + clamp(speed, 0, 14) * 0.105, 0.62, 1.95);
 }
 
 /** A restrained bank into the steering turn while airborne. */
@@ -106,20 +110,4 @@ export function updateFlightMotion(
     state,
     ...(state === "takeoff" ? { transitionTime } : {}),
   };
-}
-
-
-export type FlightPoseAngles = { upperArm:number; forearm:number; thigh:number; knee:number; foot:number };
-/** Distinct additive rig offsets for each stage of the hunter's flight arc. */
-export function getFlightPoseAngles(state: FlightState, phase = 0): FlightPoseAngles {
-  const sway = Math.sin(phase) * 0.045;
-  switch (state) {
-    case "takeoff": return { upperArm:-1.02, forearm:-0.2, thigh:-0.62, knee:1.02, foot:-0.18 };
-    case "ascending": return { upperArm:-0.9, forearm:-0.12, thigh:-0.34+sway, knee:0.72, foot:-0.12 };
-    case "hovering": return { upperArm:-0.74, forearm:0.02, thigh:0.2+sway, knee:0.48, foot:-0.06 };
-    case "descending": return { upperArm:-0.56, forearm:0.2, thigh:0.48+sway, knee:0.9, foot:0.22 };
-    case "landing": return { upperArm:-0.34, forearm:0.38, thigh:-0.54, knee:1.08, foot:-0.24 };
-    case "grounded":
-    default: return { upperArm:0, forearm:0, thigh:0, knee:0, foot:0 };
-  }
 }

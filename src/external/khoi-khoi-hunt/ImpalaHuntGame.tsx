@@ -8,7 +8,7 @@ import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { chooseWildlifeDetour, findWildlifePath, type NavigationPoint } from "./wildlife-navigation";
 import { evaluateWildlifeAwareness } from "./wildlife-awareness";
-import { getFlightBank, getFlightLean, getFlightPoseAngles, updateFlightMotion, type FlightMotion } from "./flight-state";
+import { getFlightBank, getFlightLegDrive, getFlightCycleRate, updateFlightMotion, type FlightMotion } from "./flight-state";
 import { getSpearThrowPose, SPEAR_THROW_DURATION, SPEAR_THROW_RELEASE_AT } from "./spear-throw-state";
 import { segmentSphereEntryT } from "./projectile-collision";
 import { generateVillageTasks, getVillageTaskActionLabel, type VillageTask } from "./village-eco-monitor";
@@ -2161,10 +2161,8 @@ export default function ImpalaHuntGame() {
     // Keep fast-flight selection stable around the transition speed.
     let superFlightSelected = false;
     let flightGaitPhase = 0;
+    let flightLegsActive = false;
     const flightLegBones: Array<{ bone: any; rest: any; side: "left" | "right"; role: "upper" | "lower" | "foot" }> = [];
-    const flightPoseBones: Array<{ bone: any; side: "left" | "right"; role: "upperArm" | "forearm" | "thigh" | "knee" | "foot"; lastOffset: any; hasOffset: boolean }> = [];
-    const flightPoseAxis = new THREE.Vector3(1, 0, 0);
-    const flightPoseOffset: any = new (THREE as any).Quaternion();
     const flightLegAxis = new THREE.Vector3(1, 0, 0);
     // The installed Three.js runtime exposes Quaternion, but this project's namespace typings omit it.
     const flightLegOffset: any = new (THREE as any).Quaternion();
@@ -2213,12 +2211,6 @@ export default function ImpalaHuntGame() {
               : null;
           if (!side) return;
           const rest = bone.quaternion.clone();
-          const poseRole = /(upperarm|arm)[lr]?$/.test(name) ? "upperArm"
-            : /(forearm|lowerarm)[lr]?$/.test(name) ? "forearm"
-              : /(upleg|upperleg|thigh)[lr]?$/.test(name) ? "thigh"
-                : /(lowerleg|calf|shin|leg)[lr]?$/.test(name) ? "knee"
-                  : /(foot|toe)[lr]?$/.test(name) ? "foot" : null;
-          if (poseRole) flightPoseBones.push({ bone, side, role: poseRole, lastOffset: new (THREE as any).Quaternion(), hasOffset: false });
           if (/(arm|shoulder|forearm|hand)/.test(name)) {
             archerBones.push({ bone, rest, side, forearm: /forearm|lowerarm|hand/.test(name) });
             if (side === "right" && /hand/.test(name) && !rightHandBone) rightHandBone = bone;
@@ -2234,7 +2226,7 @@ export default function ImpalaHuntGame() {
         const walk = gltf.animations.find((clip: any) => /walk/i.test(clip.name));
         const run = gltf.animations.find((clip: any) => /run/i.test(clip.name));
         const fly = gltf.animations.find((clip: any) => /fly|flight|hover|airborne|glide/i.test(clip.name));
-        const isFlightLegTrack = (track: any) => /(left|right).*(up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe)|((up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe).*(left|right))|((upper|lower)leg\.[lr]|foot\.[lr])/i.test(track.name);
+        const isFlightLegTrack = (track: any) => /(?:left|right|(?:_|\.)[lr](?:\]|\.|$))/i.test(track.name) && /(up.?leg|upper.?leg|thigh|lower.?leg|calf|shin|leg|foot|toe)/i.test(track.name);
         const takeoff = gltf.animations.find((clip: any) => /take.?off|jump.?start|launch|jump/i.test(clip.name));
         const land = gltf.animations.find((clip: any) => /land(ing)?|touch.?down|fall.?to.?ground/i.test(clip.name));
         if (idle) hunterActions.idle = hunterMixer.clipAction(idle);
@@ -2314,6 +2306,17 @@ export default function ImpalaHuntGame() {
                 );
                 const isFlightLegTrack = (track: any) => /(left|right).*(up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe)|((up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe).*(left|right))|((upper|lower)leg\.[lr]|foot\.[lr])/i.test(track.name);
                 const clip = new (THREE as any).AnimationClip(`mixamo-${actionName}`, retargeted.duration, tracks);
+                if (actionName === "run") {
+                  const legTracks = tracks.filter((track: any) => isFlightLegTrack(track));
+                  if (legTracks.length) {
+                    const legClip = new (THREE as any).AnimationClip("mixamo-flight-running-legs", retargeted.duration, legTracks);
+                    const legAction = hunterRetargetMixer.clipAction(legClip);
+                    legAction.setLoop((THREE as any).LoopRepeat, Infinity);
+                    legAction.clampWhenFinished = false;
+                    legAction.setEffectiveWeight(0);
+                    hunterActions.runLegs = legAction;
+                  }
+                }
                 let actionClip = clip;
                 if (actionName === "fly") {
                   const upperBodyTracks = tracks.filter((track: any) => !isFlightLegTrack(track));
@@ -2418,7 +2421,9 @@ export default function ImpalaHuntGame() {
                 } else {
                   recordRuntimeError("FLIGHT ROOT FACING TRACK MISSING · " + actionName);
                 }
-                const clip = new (THREE as any).AnimationClip("hunter-" + actionName, retargeted.duration, tracks);
+                const upperBodyTracks = tracks.filter((track: any) => !isFlightLegTrack(track));
+                const flightTracks = upperBodyTracks.length ? upperBodyTracks : tracks;
+                const clip = new (THREE as any).AnimationClip("hunter-" + actionName + "-upper-body", retargeted.duration, flightTracks);
                 const action = hunterRetargetMixer.clipAction(clip);
                 action.setLoop((THREE as any).LoopRepeat, Infinity);
                 action.clampWhenFinished = false;
@@ -3057,13 +3062,10 @@ export default function ImpalaHuntGame() {
       const actualSpeed = Math.hypot(vx, vz);
       // Pitch the avatar into the air stream so flight reads as forward motion,
       // not an upright character being translated vertically.
-      const airborne = flightMotion.height > .35
-        || flightState === "takeoff" || flightState === "ascending"
-        || flightState === "hovering" || flightState === "descending";
-      const flightLean = airborne
-        ? getFlightLean(actualSpeed, flightState)
-        : flightState === "landing" ? 0.12 : 0;
-      hunter.rotation.x = damp(hunter.rotation.x, flightLean, airborne ? 7.2 : 8, dt);
+      // The gameplay root owns world translation and heading, not body pitch.
+      // The authored flight upper-body clip supplies the superhero lean; pitching
+      // the whole root made neutral hover look as if an invisible force held it.
+      hunter.rotation.x = damp(hunter.rotation.x, 0, 12, dt);
       // Character, aim and chase camera all share the joystick heading.
       // Collision response may reduce speed, but must never rotate the view.
       const facingDelta = Math.atan2(Math.sin(moveYaw - hunter.rotation.y), Math.cos(moveYaw - hunter.rotation.y));
@@ -3077,13 +3079,16 @@ export default function ImpalaHuntGame() {
       if (loadStatus.hunter !== "loaded") {
         const airborne = flightMotion.state === "ascending" || flightMotion.state === "hovering" || flightMotion.state === "descending" || flightMotion.state === "takeoff";
         if (airborne) {
-          const hoverSway = Math.sin(now * 0.0035) * 0.045;
-          locomotion.arms[0].rotation.x = flightMotion.state === "descending" ? -0.38 : -0.72 + hoverSway;
-          locomotion.arms[1].rotation.x = flightMotion.state === "descending" ? -0.38 : -0.72 - hoverSway;
-          locomotion.legs[0].rotation.x = flightMotion.state === "descending" ? 0.5 : 0.22 + hoverSway;
-          locomotion.legs[1].rotation.x = flightMotion.state === "descending" ? 0.5 : -0.22 - hoverSway;
-          locomotion.torso.position.y = 1.13 + Math.sin(now * 0.004) * 0.025;
-          locomotion.torso.rotation.x = flightMotion.state === "ascending" ? -0.2 : flightMotion.state === "descending" ? 0.12 : -0.08;
+          const drive = getFlightLegDrive(actualSpeed, flightMotion.state);
+          flightGaitPhase += dt * getFlightCycleRate(actualSpeed);
+          const swing = Math.sin(flightGaitPhase) * drive * 0.62;
+          const hoverSway = Math.sin(now * 0.0035) * 0.025;
+          locomotion.arms[0].rotation.x = -0.42 - swing * 0.38 + hoverSway;
+          locomotion.arms[1].rotation.x = -0.42 + swing * 0.38 - hoverSway;
+          locomotion.legs[0].rotation.x = 0.08 + swing;
+          locomotion.legs[1].rotation.x = 0.08 - swing;
+          locomotion.torso.position.y = 1.13 + Math.sin(now * 0.004) * 0.018;
+          locomotion.torso.rotation.x = flightMotion.state === "descending" ? 0.06 : -0.035;
         } else if (flightMotion.state === "landing") {
           // Absorb the landing with a brief forward brace and bent-leg pose.
           locomotion.arms[0].rotation.x = -.28;
@@ -3107,7 +3112,7 @@ export default function ImpalaHuntGame() {
           locomotion.torso.rotation.x = moving ? -(sprinting ? .075 : .025) * stride : 0;
         }
       } else {
-        const airborne = flightMotion.state === "ascending" || flightMotion.state === "hovering" || flightMotion.state === "descending";
+        const airborne = flightMotion.state === "takeoff" || flightMotion.state === "ascending" || flightMotion.state === "hovering" || flightMotion.state === "descending";
         if (actualSpeed > 7.6) superFlightSelected = true;
         else if (actualSpeed < 6.7) superFlightSelected = false;
         const desiredAction = now < hunterDeathUntil && hunterActions.death ? "death"
@@ -3130,28 +3135,23 @@ export default function ImpalaHuntGame() {
         if (activeHunterAction === "walk") hunterActions.walk?.setEffectiveTimeScale(clamp(actualSpeed / 4.6, .55, 1.3));
         if (activeHunterAction === "fly" || activeHunterAction === "flySuper") hunterActions[activeHunterAction]?.setEffectiveTimeScale(clamp(.82 + actualSpeed * .035, .82, 1.2));
       }
-      // Undo last frame's additive offsets before mixers advance, avoiding drift
-      // on mapped joints that are not keyed by the active source clip.
-      for (const part of flightPoseBones) {
-        if (!part.hasOffset) continue;
-        part.bone.quaternion.multiply(part.lastOffset.clone().invert());
-        part.lastOffset.identity();
-        part.hasOffset = false;
-      }
       hunterMixer?.update(dt);
       hunterRetargetMixer?.update(dt);
-      if (flightMotion.state !== "grounded" && flightMotion.state !== "landing") {
-        flightGaitPhase += dt * clamp(actualSpeed * 1.35, 2.8, 8.5);
-      }
-      const flightPose = getFlightPoseAngles(flightMotion.state, flightGaitPhase);
-      for (const part of flightPoseBones) {
-        const sideSign = part.side === "left" ? 1 : -1;
-        const angle = flightPose[part.role] + (part.role === "thigh" ? sideSign * 0.025 : 0);
-        if (Math.abs(angle) < 0.0001) continue;
-        flightPoseOffset.setFromAxisAngle(flightPoseAxis, angle);
-        part.bone.quaternion.multiply(flightPoseOffset);
-        part.lastOffset.copy(flightPoseOffset);
-        part.hasOffset = true;
+      // Blend the authored Running leg cycle over the flight upper body.
+      // Player speed drives both effort and cadence; stationary hover relaxes.
+      const flightLegDrive = getFlightLegDrive(actualSpeed, flightMotion.state);
+      const runningLegs = hunterActions.runLegs;
+      if (runningLegs) {
+        if (flightLegDrive > 0.01) {
+          if (!flightLegsActive) { runningLegs.reset().play(); flightLegsActive = true; }
+          runningLegs.setEffectiveWeight(flightLegDrive);
+          runningLegs.setEffectiveTimeScale(getFlightCycleRate(actualSpeed));
+        } else {
+          runningLegs.setEffectiveWeight(0);
+          if (flightLegsActive) runningLegs.stop();
+          flightLegsActive = false;
+          for (const part of flightLegBones) part.bone.quaternion.copy(part.rest);
+        }
       }
       // The freehang FBX can retarget its torso/arms while its leg tracks fail
       // to bind on some exported Grab3D skeleton variants. Drive the hunter's

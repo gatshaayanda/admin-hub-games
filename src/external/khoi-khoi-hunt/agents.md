@@ -354,3 +354,14 @@ The previous free-asset shortlist included collection pages and links that did n
 - Required QA: take-off animation, climb, level cruise, fast cruise, left/right banking, neutral hover, controlled descent/dive, landing. Confirm both GLBs report `FLIGHT ANIMATION READY` with non-zero target tracks; confirm wind is visible through climb/descent and softer during hover. Repeat after one online asset load in offline mode.
 - These are code/CI integration claims only. Device appearance, frame rate and offline replay are not considered verified until owner QA.
 
+
+
+## Khoi Khoi Hunt — Player-Driven Superhero Flight Polish — January 1, 2027
+
+- Keep the hunter gameplay root upright in the air. The root owns world translation and heading; the authored flight upper-body pose supplies the superhero silhouette.
+- Split the retargeted Running clip into leg tracks and layer that loop beneath the Mesh2Motion flight upper-body clip. Drive overlay weight and cadence from actual horizontal speed; neutral hover returns to relaxed legs rather than freezing mid-stride.
+- Keep lift responsive on the first input frame. Take-off gets a small powered leg drive while the existing one-shot transition plays; do not add a long input-blocking wind-up.
+- Remove fixed per-bone flight offsets that fought the authored flight clip and produced a permanently tilted/posed hover. Preserve animation-only GLB retargeting, root translation stripping, flight physics, steering bank, camera and wind effects.
+- The procedural offline fallback uses the same movement-linked leg drive. No new mesh, geometry, texture, particle system, timer or external asset is introduced.
+- Research basis: anticipation should communicate preparation without delaying player response; follow-through makes landings feel weighted; player-character animation should visibly respond to player intent. References: Jonathan Cooper, Game Anim: Video Game Animation Explained; GameDeveloper, The 12 principles of animation in video games; Kleinsmith & Gillies (2013), Customizing by doing for responsive video game characters, International Journal of Human-Computer Studies.
+- QA required on the installed Android PWA: immediate lift, slow/fast forward flight, neutral hover, acceleration/deceleration, left/right banking, descent, landing recovery, then online and offline replay. Source/CI verification is not visual device QA.

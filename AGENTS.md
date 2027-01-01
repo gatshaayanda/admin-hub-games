@@ -6661,3 +6661,11 @@ Implementation checkpoint:
 - Bump the service-worker cache version. No wildlife, world, weapon, save-data or unrelated game systems are changed.
 
 Status: implementation committed to main; automated checks and deployed/device visual QA must be recorded separately. Owner QA is required to confirm actual facing and animation quality on the target phone.
+
+
+## Khoi Khoi Hunt — Flight Feel Correction — January 1, 2027
+
+- The hunter must communicate self-propelled flight, not appear suspended by an external force. Keep the gameplay root upright; animate the authored flight upper-body pose and blend the retargeted Running leg cycle according to horizontal movement.
+- Neutral hover uses relaxed legs and no full-body tilt. Moving flight increases run-leg overlay weight and cadence; take-off begins immediately with a short powered push rather than input delay.
+- Fixed additive joint poses were removed because they fought the authored flight clip and held the character in a static angled pose. Preserve flight physics, ground locomotion, camera and controls.
+- Verify on Android: take-off, powered cruise, fast cruise, neutral hover, acceleration/deceleration, turns, descent and landing recovery. CI is not visual device QA.

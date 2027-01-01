@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   LANDING_TRANSITION_SECONDS,
+  getFlightLegDrive,
+  getFlightCycleRate,
   TAKEOFF_TRANSITION_SECONDS,
-  getFlightPoseAngles,
   updateFlightMotion,
   type FlightMotion,
 } from "./flight-state";
@@ -74,19 +75,20 @@ describe("updateFlightMotion", () => {
 
 
 describe("flight presentation helpers", () => {
-  it("leans further into forward flight as horizontal speed increases", async () => {
-    const { getFlightLean } = await import("./flight-state");
-    expect(getFlightLean(10, "hovering")).toBeLessThan(getFlightLean(2, "hovering"));
-    expect(getFlightLean(0, "hovering")).toBeCloseTo(-0.58, 3);
-    expect(getFlightLean(14, "hovering")).toBe(-0.84);
-    expect(getFlightLean(100, "hovering")).toBe(-0.84);
-    expect(getFlightLean(6, "ascending")).toBeGreaterThan(getFlightLean(6, "hovering"));
-    expect(getFlightLean(6, "takeoff")).toBeGreaterThan(getFlightLean(6, "ascending"));
+  it("keeps hover relaxed and blends running effort from horizontal movement", () => {
+    expect(getFlightLegDrive(0, "hovering")).toBe(0);
+    expect(getFlightLegDrive(0, "ascending")).toBe(0);
+    expect(getFlightLegDrive(4.5, "hovering")).toBe(1);
+    expect(getFlightLegDrive(3, "descending")).toBeGreaterThan(0);
+    expect(getFlightLegDrive(0, "takeoff")).toBeGreaterThan(0);
+    expect(getFlightLegDrive(10, "grounded")).toBe(0);
+    expect(getFlightLegDrive(10, "landing")).toBe(0);
   });
 
-  it("softens the forward pitch during descent", async () => {
-    const { getFlightLean } = await import("./flight-state");
-    expect(getFlightLean(6, "descending")).toBeGreaterThan(getFlightLean(6, "hovering"));
+  it("scales the run cycle with actual horizontal speed", () => {
+    expect(getFlightCycleRate(8)).toBeGreaterThan(getFlightCycleRate(2));
+    expect(getFlightCycleRate(0)).toBeCloseTo(0.62, 3);
+    expect(getFlightCycleRate(100)).toBe(1.95);
   });
 
   it("banks into a turn and clamps extreme steering", async () => {
@@ -95,22 +97,5 @@ describe("flight presentation helpers", () => {
     expect(getFlightBank(1)).toBeLessThan(0);
     expect(getFlightBank(-1)).toBeGreaterThan(0);
     expect(Math.abs(getFlightBank(9))).toBeLessThanOrEqual(0.24);
-  });
-});
-
-
-describe("flight stage poses", () => {
-  it("gives take-off, ascent, hover, descent and landing distinct silhouettes", () => {
-    const a=getFlightPoseAngles("takeoff"), b=getFlightPoseAngles("ascending");
-    const c=getFlightPoseAngles("hovering"), d=getFlightPoseAngles("descending");
-    const e=getFlightPoseAngles("landing");
-    expect(a.knee).toBeGreaterThan(b.knee);
-    expect(b.upperArm).toBeLessThan(c.upperArm);
-    expect(d.thigh).toBeGreaterThan(c.thigh);
-    expect(e.knee).toBeGreaterThan(d.knee);
-    expect(getFlightPoseAngles("grounded")).toEqual({upperArm:0,forearm:0,thigh:0,knee:0,foot:0});
-  });
-  it("adds restrained alternating leg movement during ascent", () => {
-    expect(getFlightPoseAngles("ascending",Math.PI/2).thigh-getFlightPoseAngles("ascending",0).thigh).toBeCloseTo(0.045,3);
   });
 });
