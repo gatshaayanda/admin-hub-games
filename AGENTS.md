@@ -6647,3 +6647,17 @@ Latest owner-supplied offline diagnostics (touch/mobile profile, 384×750, 8 CPU
 - On narrow screens, secondary header metadata is hidden to make room for the PERF control. Health, food, spear supply and inventory/store details remain in HUD rows.
 - Added focused tests for each compact task instruction. Service worker cache is `admin-hub-games-v82`.
 - Verification boundary: source/CI verification is not deployed-shell or offline Android QA. Owner will verify the updated installed PWA offline after deployment becomes available.
+
+
+### Flight animation correction — 2027-01-01
+
+The current owner QA target is the complete hunter flight arc: forward-facing animation, readable take-off/ascent/hover/descent silhouettes, and a landing recovery that remains visible after ground contact.
+
+Implementation checkpoint:
+- Correct the animation-only Mesh2Motion rig's opposite local forward axis at the retargeted pelvis quaternion track. Do not rotate the gameplay root, camera or joystick heading to compensate for an animation-source convention.
+- Keep the dedicated take-off and landing one-shots; extend the landing window to 1.3 seconds so the recovery pose is not cut off immediately after ground contact.
+- Add distinct additive rig poses for take-off, ascent, hover, descent and landing. Remove prior-frame offsets before advancing mixers so untracked joints cannot accumulate rotational drift.
+- Prefer the super-flight clip during ascent; retain speed-based selection for sustained forward flight.
+- Bump the service-worker cache version. No wildlife, world, weapon, save-data or unrelated game systems are changed.
+
+Status: implementation committed to main; automated checks and deployed/device visual QA must be recorded separately. Owner QA is required to confirm actual facing and animation quality on the target phone.

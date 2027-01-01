@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   LANDING_TRANSITION_SECONDS,
   TAKEOFF_TRANSITION_SECONDS,
+  getFlightPoseAngles,
   updateFlightMotion,
   type FlightMotion,
 } from "./flight-state";
@@ -94,5 +95,22 @@ describe("flight presentation helpers", () => {
     expect(getFlightBank(1)).toBeLessThan(0);
     expect(getFlightBank(-1)).toBeGreaterThan(0);
     expect(Math.abs(getFlightBank(9))).toBeLessThanOrEqual(0.24);
+  });
+});
+
+
+describe("flight stage poses", () => {
+  it("gives take-off, ascent, hover, descent and landing distinct silhouettes", () => {
+    const a=getFlightPoseAngles("takeoff"), b=getFlightPoseAngles("ascending");
+    const c=getFlightPoseAngles("hovering"), d=getFlightPoseAngles("descending");
+    const e=getFlightPoseAngles("landing");
+    expect(a.knee).toBeGreaterThan(b.knee);
+    expect(b.upperArm).toBeLessThan(c.upperArm);
+    expect(d.thigh).toBeGreaterThan(c.thigh);
+    expect(e.knee).toBeGreaterThan(d.knee);
+    expect(getFlightPoseAngles("grounded")).toEqual({upperArm:0,forearm:0,thigh:0,knee:0,foot:0});
+  });
+  it("adds restrained alternating leg movement during ascent", () => {
+    expect(getFlightPoseAngles("ascending",Math.PI/2).thigh-getFlightPoseAngles("ascending",0).thigh).toBeCloseTo(0.045,3);
   });
 });

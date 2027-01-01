@@ -8,7 +8,7 @@ import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { chooseWildlifeDetour, findWildlifePath, type NavigationPoint } from "./wildlife-navigation";
 import { evaluateWildlifeAwareness } from "./wildlife-awareness";
-import { getFlightBank, getFlightLean, updateFlightMotion, type FlightMotion } from "./flight-state";
+import { getFlightBank, getFlightLean, getFlightPoseAngles, updateFlightMotion, type FlightMotion } from "./flight-state";
 import { getSpearThrowPose, SPEAR_THROW_DURATION, SPEAR_THROW_RELEASE_AT } from "./spear-throw-state";
 import { segmentSphereEntryT } from "./projectile-collision";
 import { generateVillageTasks, getVillageTaskActionLabel, type VillageTask } from "./village-eco-monitor";
@@ -2162,6 +2162,9 @@ export default function ImpalaHuntGame() {
     let superFlightSelected = false;
     let flightGaitPhase = 0;
     const flightLegBones: Array<{ bone: any; rest: any; side: "left" | "right"; role: "upper" | "lower" | "foot" }> = [];
+    const flightPoseBones: Array<{ bone: any; side: "left" | "right"; role: "upperArm" | "forearm" | "thigh" | "knee" | "foot"; lastOffset: any; hasOffset: boolean }> = [];
+    const flightPoseAxis = new THREE.Vector3(1, 0, 0);
+    const flightPoseOffset: any = new (THREE as any).Quaternion();
     const flightLegAxis = new THREE.Vector3(1, 0, 0);
     // The installed Three.js runtime exposes Quaternion, but this project's namespace typings omit it.
     const flightLegOffset: any = new (THREE as any).Quaternion();
@@ -2210,6 +2213,12 @@ export default function ImpalaHuntGame() {
               : null;
           if (!side) return;
           const rest = bone.quaternion.clone();
+          const poseRole = /(upperarm|arm)$/.test(name) ? "upperArm"
+            : /(forearm|lowerarm)$/.test(name) ? "forearm"
+              : /(upleg|upperleg|thigh)$/.test(name) ? "thigh"
+                : /(lowerleg|calf|shin|leg)$/.test(name) ? "knee"
+                  : /(foot|toe)$/.test(name) ? "foot" : null;
+          if (poseRole) flightPoseBones.push({ bone, side, role: poseRole, lastOffset: new (THREE as any).Quaternion(), hasOffset: false });
           if (/(arm|shoulder|forearm|hand)/.test(name)) {
             archerBones.push({ bone, rest, side, forearm: /forearm|lowerarm|hand/.test(name) });
             if (side === "right" && /hand/.test(name) && !rightHandBone) rightHandBone = bone;
@@ -2395,6 +2404,20 @@ export default function ImpalaHuntGame() {
                   !(/(pelvis|hips|root)/i.test(track.name) && track.name.toLowerCase().endsWith(".position")),
                 );
                 if (!tracks.length) throw new Error("retarget produced zero usable target tracks");
+                // Mesh2Motion's animation-only rig faces the opposite local direction
+                // to the Grab3D hunter. Correct the retargeted pelvis track without
+                // rotating the gameplay root, camera or joystick heading.
+                const rootRotationTrack = tracks.find((track: any) => /(?:^|\\.)(?:pelvis|hips|root)\\.quaternion$/i.test(track.name));
+                if (rootRotationTrack) {
+                  const facingCorrection = new (THREE as any).Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+                  const keyQuaternion = new (THREE as any).Quaternion();
+                  for (let offset = 0; offset < rootRotationTrack.values.length; offset += 4) {
+                    keyQuaternion.fromArray(rootRotationTrack.values, offset);
+                    keyQuaternion.premultiply(facingCorrection).toArray(rootRotationTrack.values, offset);
+                  }
+                } else {
+                  recordRuntimeError("FLIGHT ROOT FACING TRACK MISSING · " + actionName);
+                }
                 const clip = new (THREE as any).AnimationClip("hunter-" + actionName, retargeted.duration, tracks);
                 const action = hunterRetargetMixer.clipAction(clip);
                 action.setLoop((THREE as any).LoopRepeat, Infinity);
@@ -3090,6 +3113,7 @@ export default function ImpalaHuntGame() {
         const desiredAction = now < hunterDeathUntil && hunterActions.death ? "death"
           : throwElapsed >= 0 && hunterActions.throw ? "throw"
           : flightMotion.state === "takeoff" ? (hunterActions.takeoff ? "takeoff" : hunterActions.fly ? "fly" : "idle")
+          : flightMotion.state === "ascending" ? (hunterActions.flySuper ? "flySuper" : hunterActions.fly ? "fly" : hunterActions.run ? "run" : "idle")
           : airborne ? (superFlightSelected && hunterActions.flySuper ? "flySuper" : hunterActions.fly ? "fly" : hunterActions.run ? "run" : hunterActions.idle ? "idle" : "run")
           : flightMotion.state === "landing" ? (hunterActions.land ? "land" : "idle")
           : sprinting && hunterActions.run ? "run" : moving && hunterActions.walk ? "walk" : hunterActions.idle ? "idle" : hunterActions.walk ? "walk" : "run";
@@ -3106,8 +3130,26 @@ export default function ImpalaHuntGame() {
         if (activeHunterAction === "walk") hunterActions.walk?.setEffectiveTimeScale(clamp(actualSpeed / 4.6, .55, 1.3));
         if (activeHunterAction === "fly" || activeHunterAction === "flySuper") hunterActions[activeHunterAction]?.setEffectiveTimeScale(clamp(.82 + actualSpeed * .035, .82, 1.2));
       }
+      // Undo last frame's additive offsets before mixers advance, avoiding drift
+      // on mapped joints that are not keyed by the active source clip.
+      for (const part of flightPoseBones) {
+        if (!part.hasOffset) continue;
+        part.bone.quaternion.multiply(part.lastOffset.clone().invert());
+        part.lastOffset.identity();
+        part.hasOffset = false;
+      }
       hunterMixer?.update(dt);
       hunterRetargetMixer?.update(dt);
+      const flightPose = getFlightPoseAngles(flightMotion.state, flightGaitPhase);
+      for (const part of flightPoseBones) {
+        const sideSign = part.side === "left" ? 1 : -1;
+        const angle = flightPose[part.role] + (part.role === "thigh" ? sideSign * 0.025 : 0);
+        if (Math.abs(angle) < 0.0001) continue;
+        flightPoseOffset.setFromAxisAngle(flightPoseAxis, angle);
+        part.bone.quaternion.multiply(flightPoseOffset);
+        part.lastOffset.copy(flightPoseOffset);
+        part.hasOffset = true;
+      }
       // The freehang FBX can retarget its torso/arms while its leg tracks fail
       // to bind on some exported Grab3D skeleton variants. Drive the hunter's
       // mapped leg joints directly so airborne locomotion never becomes static.
