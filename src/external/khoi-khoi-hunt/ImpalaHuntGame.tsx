@@ -2304,7 +2304,7 @@ export default function ImpalaHuntGame() {
                 const tracks = retargeted.tracks.filter((track: any) =>
                   !(track.name.toLowerCase().includes("hips") && track.name.toLowerCase().endsWith(".position")),
                 );
-                const isFlightLegTrack = (track: any) => /(left|right).*(up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe)|((up.?leg|upper.?leg|thigh|lower.?leg|leg|foot|toe).*(left|right))|((upper|lower)leg\.[lr]|foot\.[lr])/i.test(track.name);
+                const isFlightLegTrack = (track: any) => /(?:left|right|(?:_|\.)[lr](?:\]|\.|$))/i.test(track.name) && /(up.?leg|upper.?leg|thigh|lower.?leg|calf|shin|leg|foot|toe)/i.test(track.name);
                 const clip = new (THREE as any).AnimationClip(`mixamo-${actionName}`, retargeted.duration, tracks);
                 if (actionName === "run") {
                   const legTracks = tracks.filter((track: any) => isFlightLegTrack(track));
@@ -3060,8 +3060,7 @@ export default function ImpalaHuntGame() {
         previousFlightState = flightState;
       }
       const actualSpeed = Math.hypot(vx, vz);
-      // Pitch the avatar into the air stream so flight reads as forward motion,
-      // not an upright character being translated vertically.
+      // Keep the world root upright; the rigged upper-body clip communicates flight.
       // The gameplay root owns world translation and heading, not body pitch.
       // The authored flight upper-body clip supplies the superhero lean; pitching
       // the whole root made neutral hover look as if an invisible force held it.
