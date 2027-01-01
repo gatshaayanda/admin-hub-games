@@ -2154,7 +2154,8 @@ export default function ImpalaHuntGame() {
     let flightGaitPhase = 0;
     const flightLegBones: Array<{ bone: any; rest: any; side: "left" | "right"; role: "upper" | "lower" | "foot" }> = [];
     const flightLegAxis = new THREE.Vector3(1, 0, 0);
-    const flightLegOffset = new THREE.Quaternion();
+    // The installed Three.js runtime exposes Quaternion, but this project's namespace typings omit it.
+    const flightLegOffset: any = new (THREE as any).Quaternion();
     const loadStatus = { hunter: "loading", impala: "loading" };
     // The hunter is loaded from the owner's public Dropbox GLB link. Keep the
     // procedural model as an offline/network fallback; the asset itself is CC0.
