@@ -234,3 +234,54 @@ Binary handoff boundary: the connected GitHub repository file API available for 
 - Offline note: decoder code is imported from the locally installed Three.js dependency and bundled by Vite; the two animation GLBs remain same-origin assets handled by the service worker's `.glb` runtime cache. Each GLB still needs one successful fetch before offline replay is guaranteed.
 
 - CI follow-up: the repository's installed `@types/three` declaration for GLTFLoader does not expose the runtime `setMeshoptDecoder` method even though Three.js GLTFLoader implements it. Kept the GLTFLoader variable strongly typed for its `load()` callback inference and isolated a narrow structural cast only at decoder registration. This avoids weakening the shared loader's callback types.
+
+
+## Owner-supplied wildlife GLBs — inspection and free-asset rules — January 1, 2027
+
+### Files received and verified in Dropbox
+
+The three owner-provided links resolve to public, view-only, downloadable Dropbox file links. Dropbox metadata identifies each target as a GLB file. Reported binary sizes:
+
+| Candidate | Dropbox file | Size | Initial habitat decision |
+|---|---|---:|---|
+| Moose | `moose.glb` | 28,210,760 bytes (~28.2 MB) | **Do not add to the Botswana/South African wildlife roster.** Moose are not African wildlife. Retain only if a separate non-African biome is ever designed. |
+| Warthog | `warthog.glb` | 2,458,736 bytes (~2.46 MB) | Strong habitat fit for the existing Botswana savanna. Prioritise for actual model/rig inspection. |
+| Seagull | `seagull.glb` | 1,355,600 bytes (~1.36 MB) | Strong fit for the planned South African West Coast. Prioritise for actual model/rig inspection and coastal placement. |
+
+Owner-supplied Dropbox links:
+- Moose: https://www.dropbox.com/scl/fi/wjutxisz9074by74fcgvy/moose.glb?rlkey=5hvc0ofe98phbmfinbbt7ydvo&st=ufp207y8&dl=0
+- Warthog: https://www.dropbox.com/scl/fi/jog97xneco1fm25mhnv75/warthog.glb?rlkey=zyeirwlgcr31uc2xvbqknq15q&st=jm8jmhek&dl=0
+- Seagull: https://www.dropbox.com/scl/fi/sg6nsjfi83ga0g3p7vn95/seagull.glb?rlkey=1kequ6jnf1wlylpawji73nra4&st=zfx591vv&dl=0
+
+### What has and has not been inspected
+
+- Confirmed Dropbox shared-link metadata for all three files: correct filenames, GLB file type, public view access, downloads allowed, and reported file sizes above.
+- Generated temporary download URLs successfully, confirming Dropbox can provide file downloads.
+- **The actual GLB binary payloads have not yet been transferred into the repository workspace.** Therefore no claim is made about GLB header integrity, parseability, scene hierarchy, meshes, materials, textures, polygon count, skeleton, animation clips, scale, orientation, or runtime compatibility.
+- Dropbox preview returned only generic GLB preview entries; it did not expose the model geometry or animation data.
+- The three owner-supplied Dropbox links do not establish the original asset author or licence. Public download access is not proof of permission for commercial use or redistribution. Before committing any of these files, record the original source and verify a licence that permits the intended use. If the owner created or licensed them, record that confirmation and any required attribution.
+
+### Free-only sourcing rule — owner clarification
+
+- Do not recommend paid packs, paid download tiers, or assets whose free status is ambiguous as though they are free. In particular, **do not use the paid portion of Quaternius Stylized Nature MegaKit**. It is excluded from the free shortlist unless the owner explicitly approves a purchase.
+- Prefer assets with a clearly stated CC0/public-domain licence or another explicit free commercial-use licence. Keep the exact asset page, licence URL, attribution requirement and redistribution rights in the asset record.
+- Existing free candidates retained for evaluation:
+  - CC0 flying seagull candidate page and direct ZIP: https://voyager.so/vault/assets/examples/flying-seagull and https://corevault.dev/assets/examples/flying-seagull.zip . Actual animation and GLB contents still require inspection.
+  - CC0 static seagull, direct GLB: https://mint.gg/free-3d-models/download/seagull.glb . Model page/licence details: https://mint.gg/free-3d-models/seagull . Listing states 18,824 triangles; static unless inspection proves otherwise.
+  - CC0 tiny static seagull: https://getcarve.app/assets/critters-seagull . Listing states 144 triangles; not rigged.
+  - Poly Haven CC0 assets: https://polyhaven.com/license . Select individual free assets from https://blog.polyhaven.com/namaqualand and https://polyhaven.com/models/nature/rocks-stone/coastal-rocks ; these are collection pages, not direct model downloads.
+- Do not present the paid PlayerMotion animation downloads as free. A free preview is not a free downloadable asset.
+
+### Next actions — exact scope
+
+1. Obtain the actual three GLB binaries in a workspace that supports binary inspection. The connected Dropbox metadata/preview and GitHub text API alone are insufficient.
+2. Inspect warthog and seagull first; inspect moose only to document why it is excluded from this African biome. Record GLB validity, dimensions, triangle/mesh/material/texture counts, skeleton and clips.
+3. Verify source/licence for warthog and seagull before any repository commit. If their licences cannot be established, do not bundle them; use a verified CC0 alternative instead.
+4. Integrate only the warthog first as a separate, scoped wildlife change, then the seagull as a separate coastal change. Do not combine either with ocean shader or other gameplay work.
+5. For every bundled model, reuse loaded templates, enforce the mobile wildlife/mixer budget, add local offline cache coverage and bump the service-worker cache version. Never load a model from Dropbox or another remote URL at gameplay runtime.
+6. Run relevant checks/build/CI and inspect deployment state. Owner performs installed Android PWA QA with comparable diagnostics. No asset is considered integrated until its binary is committed, locally loaded, offline-tested and device-QA'd.
+
+### Work log
+
+- 2027-01-01: Inspected Dropbox shared-link metadata and file previews for owner-supplied `moose.glb`, `warthog.glb`, and `seagull.glb`. Confirmed file types, public download availability and reported sizes. Binary/rig/animation/licence inspection remains pending; no model has been added to the game.
+- 2027-01-01: Owner clarified that recommendations must be genuinely free. Paid packs and paid download tiers are excluded; asset licences must be explicit before commercial bundling.
