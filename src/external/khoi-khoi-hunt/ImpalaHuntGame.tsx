@@ -4043,6 +4043,30 @@ export default function ImpalaHuntGame() {
           }
           if (trackingModeRef.current) (data.trackStamps as THREE.Group[] | undefined)?.forEach((stamp) => { stamp.visible = true; });
         });
+        // A picked-up carcass remains as one visible carry prop, but it must
+        // leave the active wildlife population immediately. Keeping it in the
+        // herd caused the old kill location to be revisited by wildlife logic
+        // and retained its animation/collision bookkeeping after collection.
+        let collectedCarcass = false;
+        for (let animalIndex = herd.length - 1; animalIndex >= 0; animalIndex--) {
+          const animal = herd[animalIndex];
+          if (!animal.userData.carried) continue;
+          (animal.userData.trackStamps as THREE.Group[] | undefined)?.forEach((stamp) => scene.remove(stamp));
+          animal.userData.trackStamps = [];
+          const mixer = animal.userData.mixer as THREE.AnimationMixer | undefined;
+          const visual = animal.userData.modelVisual as THREE.Object3D | undefined;
+          if (mixer) {
+            mixer.stopAllAction();
+            if (visual) mixer.uncacheRoot(visual);
+          }
+          animal.userData.mixer = null;
+          animal.userData.animationActions = null;
+          animal.userData.currentAnimationAction = null;
+          herd.splice(animalIndex, 1);
+          herdFallbacks.splice(animalIndex, 1);
+          collectedCarcass = true;
+        }
+        if (collectedCarcass) persistWildlifePopulation();
         rebuildActorCollisionGrid();
         wildlifeStepCostMs = performance.now() - wildlifeStepStartedAt;
       }
