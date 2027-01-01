@@ -2161,6 +2161,7 @@ export default function ImpalaHuntGame() {
     // Preserve one-shot requests while remote FBX clips are still loading.
     let flightOneShotAction: "takeoff" | "land" | null = null;
     let flightOneShotElapsed = 0;
+    let flightOneShotRestart = false;
     let previousAnimationFlightState: FlightMotion["state"] = "grounded";
     // Keep fast-flight selection stable around the transition speed.
     let superFlightSelected = false;
@@ -3105,9 +3106,11 @@ export default function ImpalaHuntGame() {
         if (flightMotion.state === "takeoff") {
           flightOneShotAction = "takeoff";
           flightOneShotElapsed = 0;
+          flightOneShotRestart = true;
         } else if (flightMotion.state === "landing") {
           flightOneShotAction = "land";
           flightOneShotElapsed = 0;
+          flightOneShotRestart = true;
         }
         previousAnimationFlightState = flightMotion.state;
       }
@@ -3163,12 +3166,13 @@ export default function ImpalaHuntGame() {
           : flightMotion.state === "landing" ? (hunterActions.land ? "land" : "idle")
           : flightMotion.state === "hovering" && actualSpeed < 0.55 && hunterActions.hover ? "hover"
           : sprinting && hunterActions.run ? "run" : moving && hunterActions.walk ? "walk" : hunterActions.idle ? "idle" : hunterActions.walk ? "walk" : "run";
-        if (desiredAction !== activeHunterAction && hunterActions[desiredAction]) {
+        if ((desiredAction !== activeHunterAction || flightOneShotRestart) && hunterActions[desiredAction]) {
           const next = hunterActions[desiredAction];
           const current = hunterActions[activeHunterAction];
           next.reset().fadeIn(.18).play();
           current?.fadeOut(.18);
           activeHunterAction = desiredAction;
+          if (flightOneShotAction === desiredAction) flightOneShotRestart = false;
         }
         // Scale authored clips to the controller's real speed. A fixed-rate
         // walk/run clip kept stepping after deceleration and looked like skating.
