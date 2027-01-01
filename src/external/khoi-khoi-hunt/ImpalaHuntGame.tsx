@@ -1025,18 +1025,33 @@ export default function ImpalaHuntGame() {
     window.addEventListener("khoi-hunt-name-update", updateHunterNameTag);
     window.addEventListener("khoi-hunt-status-update", updateHunterStatusTag);
     const nameplateWorldPosition = new THREE.Vector3();
-    const updateNameplatePosition = () => {
-      if (!startedRef.current) { nameplate.style.display = "none"; return; }
+    const nameplateScreenPosition = new THREE.Vector2();
+    let nameplatePositionInitialized = false;
+    const updateNameplatePosition = (dt: number) => {
+      if (!startedRef.current) { nameplate.style.display = "none"; nameplatePositionInitialized = false; return; }
       hunter.updateWorldMatrix(true, false);
       nameplateWorldPosition.set(0, 2.18, 0);
       hunter.localToWorld(nameplateWorldPosition);
+      // Refresh the camera matrices after its chase interpolation and lookAt;
+      // otherwise project() can use the previous frame's camera transform.
+      camera.updateMatrixWorld(true);
       nameplateWorldPosition.project(camera);
       const inFront = nameplateWorldPosition.z > -1 && nameplateWorldPosition.z < 1;
       const onScreen = Math.abs(nameplateWorldPosition.x) <= 1.08 && Math.abs(nameplateWorldPosition.y) <= 1.08;
-      if (!inFront || !onScreen) { nameplate.style.display = "none"; return; }
+      if (!inFront || !onScreen) { nameplate.style.display = "none"; nameplatePositionInitialized = false; return; }
+      const targetX = (nameplateWorldPosition.x * .5 + .5) * host.clientWidth;
+      const targetY = (-nameplateWorldPosition.y * .5 + .5) * host.clientHeight;
+      if (!nameplatePositionInitialized) {
+        nameplateScreenPosition.set(targetX, targetY);
+        nameplatePositionInitialized = true;
+      } else {
+        // Filter sub-frame camera/character motion without making the tag feel detached.
+        nameplateScreenPosition.x = damp(nameplateScreenPosition.x, targetX, 18, dt);
+        nameplateScreenPosition.y = damp(nameplateScreenPosition.y, targetY, 18, dt);
+      }
       nameplate.style.display = "flex";
-      nameplate.style.left = `${(nameplateWorldPosition.x * .5 + .5) * host.clientWidth}px`;
-      nameplate.style.top = `${(-nameplateWorldPosition.y * .5 + .5) * host.clientHeight}px`;
+      nameplate.style.left = `${nameplateScreenPosition.x}px`;
+      nameplate.style.top = `${nameplateScreenPosition.y}px`;
     };
     // Spawn on the clear south side of the field camp, not in the hut/doorway cluster.
     // Keep this offset inside the camp recovery radius and reuse it for every respawn.
@@ -3535,7 +3550,7 @@ export default function ImpalaHuntGame() {
       camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * 8.5));
       cameraLookTarget.lerp(target, 1 - Math.exp(-dt * 10));
       camera.lookAt(cameraLookTarget);
-      updateNameplatePosition();
+      updateNameplatePosition(dt);
       // Gradual recovery: carcasses remain counted against the species cap
       // until they naturally age out, preventing kills from bypassing limits.
       populationClock += dt;
