@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { chooseWildlifeDetour, findWildlifePath, type NavigationPoint } from "./wildlife-navigation";
@@ -1229,7 +1230,9 @@ export default function ImpalaHuntGame() {
       addTrackStamp(animal, animal.position.x, animal.position.z, animal.rotation.y);
     });
     const wildlifeModelTemplates = new Map<HerdSpecies, { source: THREE.Group; animations: any[] }>();
-    const modelLoader = new GLTFLoader();
+    // The bundled Mesh2Motion flight GLBs use EXT_meshopt_compression.
+    // Register the Three.js decoder once on the shared loader before any asset loads.
+    const modelLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     type PendingGrab3DLoad = {
       url: string;
       onReady: (root: THREE.Group, animations: any[]) => void;
