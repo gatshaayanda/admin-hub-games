@@ -2046,9 +2046,12 @@ export default function ImpalaHuntGame() {
       visual.rotation.y = Math.PI; // Animundo's GLB faces +Z; the game world faces -Z.
       const bounds = new (THREE as any).Box3().setFromObject(visual);
       const dimensions = bounds.getSize(new THREE.Vector3());
-      const scale = 1.28 / (dimensions.y || 1.56);
-      visual.scale.setScalar(scale);
-      visual.position.y = -bounds.min.y * scale;
+      // The previous 1.28-unit target read as a small, light-bodied cat at
+      // normal gameplay distance. Give the adult lion a stronger, more
+      // imposing silhouette while retaining the source rig and its animations.
+      const scale = 1.58 / (dimensions.y || 1.56);
+      visual.scale.set(scale * 1.12, scale * 1.08, scale * 1.16);
+      visual.position.y = -bounds.min.y * scale * 1.08;
       visual.traverse((object: THREE.Object3D) => {
         const mesh = object as THREE.Mesh;
         if (mesh.isMesh) mesh.castShadow = mesh.receiveShadow = !isTouchDevice;
@@ -2106,6 +2109,9 @@ export default function ImpalaHuntGame() {
       tail.position.set(0, .92, .58); tail.rotation.x = -.72; root.add(tail);
       const tailTuft = new THREE.Mesh(new THREE.ConeGeometry(.075, .2, 6), mane);
       tailTuft.position.set(0, 1.19, .8); tailTuft.rotation.x = -.72; root.add(tailTuft);
+      // Keep the offline fallback visually consistent with the larger adult
+      // lion asset: broader shoulders, deeper chest and a heavier overall frame.
+      root.scale.set(1.2, 1.16, 1.2);
       root.traverse((object: THREE.Object3D) => {
         const mesh = object as THREE.Mesh;
         if (mesh.isMesh) mesh.castShadow = mesh.receiveShadow = !isTouchDevice;
