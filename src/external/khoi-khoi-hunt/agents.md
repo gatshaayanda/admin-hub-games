@@ -83,3 +83,12 @@ The available Dropbox integration can generate temporary download links and repo
 - Slightly softened the shadow. Text colour, border, layout, screen tracking, health/status content, and pointer behaviour are unchanged.
 - This is a presentation-only CSS change. No gameplay, Three.js scene, movement, camera, or wildlife logic was changed.
 - Build/deployment and installed-device visual QA are not claimed by this source commit.
+
+
+## Hunter flight locomotion — restore visible leg movement — January 1, 2027
+
+- Owner reported that the imported hunter appeared statue-still during flight despite the previous Mixamo leg-overlay implementation.
+- Root cause identified in the animation path: flight-leg motion depended on a separately retargeted subset of Running.fbx tracks being recognised and bound to the Grab3D skeleton. If that subset did not bind, the hunter retained the static freehang pose with no leg movement.
+- Replaced the fragile retargeted leg-only overlay with a small procedural flight gait applied directly to the detected left/right upper-leg, lower-leg and foot bones after the AnimationMixer update. The imported Dropbox freehang animation continues to provide the upper-body flight pose; the game now drives the leg joints independently.
+- Leg motion is active during takeoff/ascending/hovering/descending flight and scales its cycle rate with horizontal speed. Ground locomotion, archer pose, spear throwing, camera, and flight lean/bank are not intentionally changed.
+- This is a source-level correction only. Do not claim deployed or device QA until the owner confirms the hunter visibly moves in the installed PWA. Specifically QA takeoff, forward flight, hovering, steering, descent and landing; check both legs and feet remain attached and that grounded walking/running are unaffected.
