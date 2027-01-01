@@ -341,3 +341,16 @@ The previous free-asset shortlist included collection pages and links that did n
 ### Work log
 
 - 2027-01-01: Corrected the free asset shortlist after checking the live download pages. Replaced non-actionable collection references with exact direct GLB URLs for a free animated warthog and free static/animated seagull options. Removed the extra licence-verification gate for owner-supplied Dropbox assets as requested.
+
+
+## Full flight-stage animation integration — January 1, 2027
+
+- Owner's immediate priority is complete, expressive hunter flight across take-off, ascent, sustained cruise, fast cruise, banking turns, hover, descent/dive and landing. Do not divert to spear work until the owner has device-QA'd this flight pass.
+- Inspected both bundled Mesh2Motion GLBs directly from the repository. Each is a valid GLB with `EXT_meshopt_compression`, a glTF skin containing 67 ordered joints, and one full-body animation clip (198 samplers/channels): `Flying Forward` and `Flying Forward Super`. They are animation-only files: the skeleton/joint hierarchy and skin definition exist, but there is no visible skinned mesh. This is why the old loader's `scene.traverse(isSkinnedMesh)` check incorrectly rejected them.
+- Loader now reconstructs a `THREE.Skeleton` from the glTF skin's joint indices in the declared order, using the animation scene's Bone objects, when no SkinnedMesh exists. It validates usable retargeted tracks, strips source root/pelvis translation so flight physics retains world movement, and reports source-bone/source-track/target-track counts.
+- Added a one-shot `takeoff` action from the existing Stand-To-Freehang FBX while retaining it as the normal-flight fallback. Sustained normal and super-flight remain the two authored Mesh2Motion GLB actions. Landing continues to use the existing Hard-Landing FBX.
+- Flight body pitch now distinguishes launch, ascent, hover, cruise and descent. Wind slipstream is active across the airborne arc, including vertical climb/dive and stationary hover at reduced intensity. Existing banking remains driven by steering; fast-flight action selection begins at 7.1 world units/sec.
+- Existing controls, flight physics, camera, hunter model, wind-particle pool and offline GLB runtime-cache approach remain in place. No new framework or gameplay controls were introduced.
+- Required QA: take-off animation, climb, level cruise, fast cruise, left/right banking, neutral hover, controlled descent/dive, landing. Confirm both GLBs report `FLIGHT ANIMATION READY` with non-zero target tracks; confirm wind is visible through climb/descent and softer during hover. Repeat after one online asset load in offline mode.
+- These are code/CI integration claims only. Device appearance, frame rate and offline replay are not considered verified until owner QA.
+
