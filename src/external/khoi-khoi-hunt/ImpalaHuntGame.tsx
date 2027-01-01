@@ -1027,6 +1027,7 @@ export default function ImpalaHuntGame() {
     const nameplateWorldPosition = new THREE.Vector3();
     const updateNameplatePosition = () => {
       if (!startedRef.current) { nameplate.style.display = "none"; return; }
+      hunter.updateWorldMatrix(true, false);
       nameplateWorldPosition.set(0, 2.55, 0);
       hunter.localToWorld(nameplateWorldPosition);
       nameplateWorldPosition.project(camera);
