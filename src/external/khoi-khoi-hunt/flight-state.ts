@@ -32,13 +32,12 @@ const clamp = (value: number, min: number, max: number) =>
 
 /**
  * Running-leg overlay weight. Neutral hover relaxes the legs; horizontal
- * movement progressively blends the authored run cycle. Take-off gets a
- * small powered push without delaying the physics response.
+ * movement progressively blends the authored run cycle. Take-off preserves
+ * its authored jump pose without a competing running-leg overlay.
  */
 export function getFlightLegDrive(speed: number, state: FlightState): number {
   if (state === "grounded" || state === "landing" || state === "takeoff") return 0;
   const horizontalSpeed = clamp(speed, 0, 14);
-  if (state === "takeoff") return clamp(0.42 + horizontalSpeed * 0.075, 0.42, 1);
   return clamp((horizontalSpeed - 0.25) / 4.25, 0, 1);
 }
 
