@@ -48,3 +48,29 @@ The available Dropbox integration can generate temporary download links and repo
 - 2026-12-31: Inspected current wildlife roster, procedural fallback, and GLTF integration entry point.
 - 2026-12-31: Resolved temporary Dropbox download-link metadata for the four supplied GLBs; binary transfer and model inspection are still pending.
 - 2026-12-31: Added this status handoff to accurately record the current state and avoid implying completed integration.
+
+
+## Khoi Khoi Hunt — Living Fire Pits, Observable Lion Behaviour & Adult Lion Silhouette — January 1, 2027
+
+### Owner-approved next gameplay direction
+
+- Fire pits must respond to the world clock: gentle upward smoke during daylight; embers and animated flame as dusk falls; a clear, warm, flickering fire at night.
+- Time determines whether a fire is lit. Player proximity increases presentation detail (flame/smoke movement, light flicker and optional sound) rather than abruptly switching the fire on. Effects reduce gracefully with distance.
+- Lions should feel like independent wildlife, not stationary combat encounters. Observable states include sleeping/resting, territorial patrol, observing a nearby herd, stalking, hunting/pursuit, feeding after a successful kill, and returning to rest or patrol.
+- Encounters should be discoverable in progress. A player may observe and move on, follow at a safe distance, or intervene. Intervention can disrupt a hunt and may cause the lion to redirect attention toward the player; do not force every encounter into combat.
+- Use distance-tiered simulation: far territories remain deterministic and inexpensive; nearby lions expose readable state and animation; close encounters enable full interaction and richer presentation. Keep the established mobile wildlife cadence and mixer limits; do not create three always-on full-rate animated predators.
+- Herd alarm/flight and actual prey-kill/carcass/feeding outcomes must be connected to real simulation events. Never display a successful hunt or feeding state based only on proximity or a guessed outcome.
+- Preserve offline play, local predator persistence, the three den reservations, camp/village exclusion zones, spear collision and carcass lifecycle unless a separately scoped change demonstrates a necessary adjustment.
+
+### Implemented in this checkpoint
+
+- Increased the imported adult lion's target height from 1.28 to 1.58 world units and widened/deepened its visual silhouette modestly. The existing rig and animation clips remain in use.
+- Increased the procedural offline fallback's overall frame so it remains closer in scale to the bundled lion.
+- This is a visual-scale adjustment only. It does not yet implement the new fire-pit time-of-day effects or the expanded sleeping/observing/hunting/feeding behaviour cycle.
+
+### QA boundary
+
+- Compare the adult lion against the previous build at normal encounter distance and close range. Check that its feet remain grounded, proportions remain natural through idle/walk/run/attack clips, and it reads as a mature powerful lion rather than an oversized or distorted model.
+- Verify the fallback path separately if the bundled GLB is unavailable.
+- Capture the same mobile PERF diagnostics and compare frame pacing, draw calls, geometries, textures, mixers, scene objects and long tasks with the owner-supplied baseline (44.6 FPS average, 33.3 ms p95, 4.6 ms wildlife step).
+- GitHub source/CI verification is not a substitute for installed Android QA. Do not claim device validation until the owner tests the deployed PWA.
