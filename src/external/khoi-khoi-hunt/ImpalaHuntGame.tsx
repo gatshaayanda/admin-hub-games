@@ -1028,7 +1028,7 @@ export default function ImpalaHuntGame() {
     const updateNameplatePosition = () => {
       if (!startedRef.current) { nameplate.style.display = "none"; return; }
       hunter.updateWorldMatrix(true, false);
-      nameplateWorldPosition.set(0, 2.55, 0);
+      nameplateWorldPosition.set(0, 2.18, 0);
       hunter.localToWorld(nameplateWorldPosition);
       nameplateWorldPosition.project(camera);
       const inFront = nameplateWorldPosition.z > -1 && nameplateWorldPosition.z < 1;
