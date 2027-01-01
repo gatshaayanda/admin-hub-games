@@ -3013,7 +3013,6 @@ export default function ImpalaHuntGame() {
           || flightMotion.state === "descending" || flightMotion.state === "takeoff";
         if (flying) {
           flightGaitPhase += dt * clamp(actualSpeed * 1.35, 2.8, 8.5);
-          const stride = Math.sin(flightGaitPhase);
           for (const part of flightLegBones) {
             const phase = part.side === "left" ? flightGaitPhase : flightGaitPhase + Math.PI;
             const swing = Math.sin(phase);
