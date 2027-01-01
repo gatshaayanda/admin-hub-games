@@ -1,4 +1,4 @@
-const CACHE_NAME = 'admin-hub-games-v53';
+const CACHE_NAME = 'admin-hub-games-v54';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -54,7 +54,7 @@ self.addEventListener('fetch', (event) => {
 
   const destination = request.destination;
   const pathname = new URL(request.url).pathname.toLowerCase();
-  const staticExtension = /\.(?:js|mjs|css|png|jpe?g|webp|gif|svg|ico|avif|mp3|wav|ogg|m4a|fbx|woff2?|ttf|json|webmanifest)$/i.test(pathname);
+  const staticExtension = /\.(?:js|mjs|css|png|jpe?g|webp|gif|svg|ico|avif|mp3|wav|ogg|m4a|fbx|glb|woff2?|ttf|json|webmanifest)$/i.test(pathname);
   const cacheable = destination === 'script'
     || destination === 'style'
     || destination === 'image'
