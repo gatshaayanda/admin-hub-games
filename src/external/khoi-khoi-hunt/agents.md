@@ -142,3 +142,73 @@ The available Dropbox integration can generate temporary download links and repo
 - Found a dedicated right-handed `Spear Throw` motion in Mint's free Roblox animation library. The page states its motion comes from Mesh2Motion under CC0; the offered download is Roblox KeyframeSequence (.rbxmx), not a ready-to-use GLB/FBX. It needs a conversion/export step and rig validation before Three.js integration: https://mint.gg/roblox-animation-editor.
 - Found dedicated javelin actions from PlayerMotion, including `Javelin plant and throw Right` (1.53 s / 46 frames) and `Implements demo: javelin throw` (2.8 s / 84 frames), offered as FBX/GLB with a 65-bone humanoid rig. PlayerMotion allows free preview but charges for downloads; these are not free assets: https://playermotion.games/animations/track-and-field/javelin-plant-and-throw-right and https://playermotion.games/animations/football/implements-demo-javelin-throw.
 - The current game still uses its existing generic Mixamo `Throwing.fbx` action plus the procedural archer pose. Do not describe that as a dedicated spear/javelin throw. Next best free path is to obtain/convert Mint's CC0 spear-throw KeyframeSequence into a local GLB/FBX, inspect the rig and weapon release timing, then retarget and align the spear projectile release frame to `SPEAR_THROW_RELEASE_AT`. If conversion is not clean, use a properly licensed dedicated PlayerMotion javelin clip only after owner approval for its paid licence/download.
+
+
+## South African West Coast Expansion — approved direction and asset research — January 1, 2027
+
+### Owner-approved expansion
+
+- Expand the existing southern coastline into a recognisable South African West Coast / Namaqualand-inspired region. The intended progression is Botswana savanna/Kalahari -> southern rocky scrub -> a legible South African territory/border transition -> semi-arid Namaqualand coastal scrub -> dunes, rocky Atlantic headlands, sandy beach and open ocean.
+- Botswana is landlocked. The playable geography may be compressed for fun, but the transition should communicate crossing into South Africa and travelling through a distinct semi-arid region before reaching the sea. Do not imply that Botswana itself has a coastline.
+- Preserve the existing beach/dune/wave assets and scene placement. Current source already contains beach-segment, ocean-wave-tile and sand-dune GLB references, and the v92 service worker includes these three paths in CORE_ASSETS. The current water is still principally a flat coloured plane with subtle wave-group motion; upgrade this existing foundation rather than replace the coastline.
+- The first implementation milestone is a convincing lightweight ocean and shore: animated water surface, gentle waves, a moving shoreline foam band, wet-sand transition, depth colour, distant sea/horizon and optional surf/wind/seabird ambience.
+- Keep the current mobile WebGL profile first. Avoid expensive real-time planar reflections, high-resolution FFT ocean simulation, excessive transparent layers, or dense high-poly shoreline meshes. Prefer a small number of materials, reused geometry, instancing, modest texture sizes and distance-tiered effects.
+- The regional identity should be semi-arid Atlantic West Coast/Namaqualand, not a tropical palm beach. Use weathered coastal rocks, dunes, sparse scrub/succulents, seasonal wildflowers in suitable areas, wind-shaped vegetation and seabirds. A future KwaZulu-Natal/Indian Ocean biome would be a separate, more tropical region, not a substitute for this first coast.
+- Future coastal wildlife candidates include seabirds (first), dolphins offshore, African penguins and Cape fur seals in suitable South African habitats, then tide-pool crabs/fish. Keep species habitat-specific; do not scatter marine animals indiscriminately or place offshore animals on land.
+- Add optional observation/discovery activities (tracks, animal records, tide-pool discoveries, tide awareness and environmental clues) so the player can observe and explore without every encounter becoming combat or a mandatory mission.
+- Environmental psychology design principles to consider: fascination/soft attention, coherent sense of place, freedom of choice, learning/competence and connection to the living world. These are design inspirations, not claims that the game provides clinical or therapeutic outcomes.
+
+### Existing integration facts
+
+- Main game source inspected on 2027-01-01: `src/external/khoi-khoi-hunt/ImpalaHuntGame.tsx`.
+- Existing local coastal assets referenced by source and included in v92 CORE_ASSETS:
+  - `/assets/khoi-khoi-hunt/environment/beach-segment/beach-segment.glb`
+  - `/assets/khoi-khoi-hunt/environment/ocean-wave-tile/ocean-wave-tile.glb`
+  - `/assets/khoi-khoi-hunt/environment/sand-dune/sand-dune.glb`
+- Existing touch-device GLTF loading concurrency is deliberately bounded at two. Preserve this limit unless measured evidence justifies a change.
+- Do not change the current terrain layout, coastline dimensions, world bounds, spawn/den locations, wildlife populations or travel routes as part of a water shader task. Keep the first water upgrade scoped to materials/animation/shore presentation and verify the shoreline remains aligned with the existing beach assets.
+- The current v92 service-worker CORE_ASSETS already includes the three existing coastal GLBs. Any new bundled local assets must be added to CORE_ASSETS with a cache-version bump; document whether they are install-time core assets or runtime-cached optional assets. Never depend on a remote model URL at gameplay time. Verify first-load offline behavior explicitly.
+- Performance acceptance: compare with the owner-supplied mobile baseline (44.6 FPS average, 33.3 ms p95, 64 draw calls, 55,229 submitted triangles, 4.6 ms wildlife step, 476 geometries, 101 textures). Capture the same diagnostics after each scoped milestone. No new long tasks, no unbounded geometry/texture growth, and no unexplained material/shader proliferation. Do not promise identical FPS, but investigate material regressions before adding wildlife.
+
+### Free asset sources identified for evaluation
+
+The following are candidate sources, not yet integrated into the game. Verify the licence on each exact asset/download page and retain attribution/asset provenance in the repository before bundling.
+
+1. **Poly Haven Namaqualand collection** — South African desert scans, useful for regional vegetation, rocks, branches and ground details: https://blog.polyhaven.com/namaqualand . Poly Haven assets are offered under CC0: https://polyhaven.com/license . Prefer selected low/medium-detail models; scanned source meshes may need decimation, texture resizing and LODs.
+2. **Poly Haven Coastal Rocks collection** — coastal rock formations for headlands and rocky shore: https://polyhaven.com/models/nature/rocks-stone/coastal-rocks . CC0 source: https://polyhaven.com/license . Inspect individual model polygon/texture budgets before selecting.
+3. **Quaternius Stylized Nature MegaKit** — 116 trees/plants/flowers/rocks and other nature props; candidate for quickly filling gaps if its stylised art direction matches the current world: https://quaternius.com/packs/stylizednaturemegakit.html . Check and archive the exact pack licence before download; do not assume every Quaternius pack shares the same licence.
+4. **Ocean Wildlife pack** — candidate GLBs: Great white shark (~1.3 MB), spinner dolphin (~684 KB), rigged flying seagull (~1.7 MB); pack page: https://voyager.so/vault/packs/examples/ocean-wildlife . The listing identifies the pack as CC0. Confirm individual download URLs, actual GLB integrity, animation clips/rigs, triangle counts, textures and licence metadata before committing. Seagull is the preferred first candidate; dolphin is offshore-only. Shark is deferred until an intentional marine encounter design exists.
+5. **Three.js Ocean Scene reference** — https://github.com/Nugget8/Three.js-Ocean-Scene . Use as a technical reference for procedural/mobile-conscious water and sky effects, not as an automatic code dependency. Inspect its source and licence before copying any code or assets.
+
+### Geography and habitat references
+
+- Botswana location/geography reference: https://botswanatourism.co.bw/location . Keep the landlocked geography clear in the fictional route.
+- South African West Coast regional character: https://weskustourism.org.za/your-perfect-west-coast-getaway and https://namakwa-dm.gov.za/tourism .
+- South African coastal wildlife reference: SANParks Addo marine conservation overview https://sanparks.org/parks/addo/conservation/ff/marine.php and BirdLife South Africa African Penguin profile https://birdlife.org.za/red-list/african-penguin . Use these to guide species/habitat placement, not to imply every listed species occurs at every West Coast beach.
+
+### Research-informed experience principles
+
+- Attention Restoration Theory / nature-walking research (2018): https://pmc.ncbi.nlm.nih.gov/articles/PMC6218585/ . Design implications to explore: effortless fascination, coherent extent, a sense of being away and compatibility with player intent.
+- Nature and basic psychological needs research (Journal of Environmental Psychology, 2022): https://doi.org/10.1016/j.jenvp.2022.101872 . Design implications: player autonomy (observe/intervene/leave), competence (learn tracks, species, tides and environmental clues) and relatedness (a connected village, wildlife and landscape). These are inspiration for game design only, not medical/therapeutic claims.
+
+### Recommended delivery sequence
+
+1. **Coast water/shore polish:** inspect current water, wave and beach material code; implement one bounded water/foam treatment with a daylight/night lighting check. No new animal models in this first code change.
+2. **Namaqualand visual transition:** select a very small set of low-cost regional assets, validate exact CC0 terms, optimise mesh/texture sizes, then integrate with instancing and offline caching. Preserve existing world geometry and performance budgets.
+3. **First coastal wildlife:** inspect and integrate a rigged seagull only if the downloaded GLB has a usable compatible rig/clip and passes mobile budget. Add dolphin offshore as a separate follow-up after validating swim animation and water depth.
+4. **Discovery loop:** only after environment/wildlife foundations are stable, add optional observation/track/tide-pool interactions.
+5. **Later biome systems:** tides, coastal weather, wind and further marine life after the first coast milestone has been tested.
+
+### Required verification before calling any asset integrated
+
+- Download exact asset bytes; verify GLB magic/header, file size and parseability.
+- Inspect meshes, material count, texture dimensions, triangle count, transforms, skeleton and animation clips. A preview page or listing is not proof that a model is rigged or animated.
+- Verify exact asset licence and preserve source URL/licence in a repository asset manifest or this document.
+- Confirm no external runtime dependency; add offline cache entries and bump service-worker version for new local assets.
+- Run repository checks, typecheck/tests/build and GitHub CI; inspect deployment state. Then owner tests installed Android PWA and supplies comparable PERF diagnostics.
+- Never claim a candidate asset has been downloaded, integrated, cached, animated or QA-tested until that exact step is complete.
+
+### Work log
+
+- 2027-01-01: Inspected current game source, existing coast asset references and service-worker v92 precache. Confirmed the coastline has a beach/dune/wave foundation but water remains visually simple.
+- 2027-01-01: Researched free candidate asset sources and regional/habitat references. This is an approved expansion plan and candidate shortlist only; no new coastal asset has yet been committed or integrated.
