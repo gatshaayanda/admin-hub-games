@@ -978,40 +978,65 @@ export default function ImpalaHuntGame() {
     const hunterFallback = makeHunter();
     const hunter = new THREE.Group();
     hunter.add(hunterFallback);
-    // Player identity floats above the avatar and remains readable as the camera follows.
-    const nameCanvas = document.createElement("canvas");
-    nameCanvas.width = 1024; nameCanvas.height = 256;
-    const nameContext = nameCanvas.getContext("2d");
-    const drawNameTag = (visibleName: string, playerHealth = 100, playerSpears = 12) => {
-      if (!nameContext) return;
-      nameContext.clearRect(0, 0, nameCanvas.width, nameCanvas.height);
-      nameContext.fillStyle = "rgba(20, 31, 23, 0.88)";
-      nameContext.beginPath(); nameContext.roundRect(40, 12, 944, 232, 44); nameContext.fill();
-      nameContext.strokeStyle = "rgba(215, 237, 171, 0.92)"; nameContext.lineWidth = 7; nameContext.stroke();
-      nameContext.textAlign = "center"; nameContext.textBaseline = "middle";
-      nameContext.font = "bold 92px system-ui, sans-serif"; nameContext.fillStyle = "#f4f3e7";
-      nameContext.fillText(visibleName.slice(0, 18) || "Hunter", 512, 91, 860);
-      nameContext.font = "bold 54px system-ui, sans-serif"; nameContext.fillStyle = "#d7edab";
-      nameContext.fillText(`♥ ${Math.max(0, Math.min(100, Math.round(playerHealth)))}%   ·   SPEARS ${Math.max(0, Math.floor(playerSpears))}/12`, 512, 184, 860);
-    };
+    // Keep identity/status as browser text rather than a low-resolution WebGL canvas texture.
+    // DOM text is rasterised at the device's native display density without raising scene DPR.
     let initialHunterName = "Hunter"; let tagHealth = 100; let tagSpears = 12;
     try { initialHunterName = (window.localStorage.getItem("khoi-hunt-player-name") || "Hunter").slice(0, 18); } catch { /* default identity */ }
-    drawNameTag(initialHunterName);
-    const nameTexture = new THREE.CanvasTexture(nameCanvas);
-    nameTexture.colorSpace = THREE.SRGBColorSpace;
+    const nameplate = document.createElement("div");
+    nameplate.setAttribute("aria-label", "Hunter identity, health and spear count");
+    nameplate.style.cssText = "position:absolute;left:0;top:0;z-index:5;display:flex;flex-direction:column;gap:4px;min-width:116px;max-width:190px;padding:6px 9px;border:1px solid rgba(215,237,171,.42);border-radius:8px;background:rgba(16,27,20,.88);box-shadow:0 2px 8px rgba(0,0,0,.28);color:#f4f3e7;font:600 12px/1.15 system-ui,-apple-system,sans-serif;letter-spacing:.01em;white-space:nowrap;pointer-events:none;contain:layout paint;transform:translate(-50%,-100%);";
+    const nameLabel = document.createElement("div");
+    nameLabel.style.cssText = "overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:750;line-height:1.2;";
+    const statusRow = document.createElement("div");
+    statusRow.style.cssText = "display:flex;align-items:center;gap:7px;font-size:10px;font-weight:700;color:#e0e9d3;";
+    const healthGroup = document.createElement("div");
+    healthGroup.style.cssText = "display:flex;align-items:center;gap:4px;min-width:0;";
+    const healthIcon = document.createElement("span"); healthIcon.textContent = "♥"; healthIcon.style.color = "#f18b80";
+    const healthValue = document.createElement("span");
+    const healthTrack = document.createElement("span");
+    healthTrack.style.cssText = "display:inline-block;width:35px;height:4px;overflow:hidden;border-radius:4px;background:rgba(255,255,255,.2);";
+    const healthFill = document.createElement("span");
+    healthFill.style.cssText = "display:block;width:100%;height:100%;border-radius:4px;background:#9bc879;transition:width .12s linear;";
+    healthTrack.appendChild(healthFill);
+    healthGroup.append(healthIcon, healthValue, healthTrack);
+    const separator = document.createElement("span"); separator.textContent = "·"; separator.style.opacity = ".55";
+    const spearValue = document.createElement("span");
+    statusRow.append(healthGroup, separator, spearValue);
+    nameplate.append(nameLabel, statusRow);
+    host.appendChild(nameplate);
+    const updateNameplateContent = () => {
+      nameLabel.textContent = initialHunterName || "Hunter";
+      const health = Math.max(0, Math.min(100, Math.round(tagHealth)));
+      healthValue.textContent = `${health}%`;
+      healthFill.style.width = `${health}%`;
+      healthFill.style.background = health <= 25 ? "#e4776c" : health <= 55 ? "#e3bd69" : "#9bc879";
+      spearValue.textContent = `SPEARS ${Math.max(0, Math.floor(tagSpears))}/12`;
+    };
     const updateHunterNameTag = (event: Event) => {
-      drawNameTag((event as CustomEvent<string>).detail || "Hunter", tagHealth, tagSpears);
-      nameTexture.needsUpdate = true;
+      initialHunterName = ((event as CustomEvent<string>).detail || "Hunter").slice(0, 18);
+      updateNameplateContent();
     };
     const updateHunterStatusTag = (event: Event) => {
       const detail = (event as CustomEvent<{ health: number; spears: number }>).detail;
       tagHealth = detail?.health ?? tagHealth; tagSpears = detail?.spears ?? tagSpears;
-      drawNameTag(initialHunterName, tagHealth, tagSpears); nameTexture.needsUpdate = true;
+      updateNameplateContent();
     };
+    updateNameplateContent();
     window.addEventListener("khoi-hunt-name-update", updateHunterNameTag);
     window.addEventListener("khoi-hunt-status-update", updateHunterStatusTag);
-    const nameTag = new (THREE as any).Sprite(new (THREE as any).SpriteMaterial({ map: nameTexture, transparent: true, depthTest: true, depthWrite: false }));
-    nameTag.scale.set(2.05, .51, 1); nameTag.position.set(0, 2.18, 0); hunter.add(nameTag);
+    const nameplateWorldPosition = new THREE.Vector3();
+    const updateNameplatePosition = () => {
+      if (!startedRef.current) { nameplate.style.display = "none"; return; }
+      nameplateWorldPosition.set(0, 2.55, 0);
+      hunter.localToWorld(nameplateWorldPosition);
+      nameplateWorldPosition.project(camera);
+      const inFront = nameplateWorldPosition.z > -1 && nameplateWorldPosition.z < 1;
+      const onScreen = Math.abs(nameplateWorldPosition.x) <= 1.08 && Math.abs(nameplateWorldPosition.y) <= 1.08;
+      if (!inFront || !onScreen) { nameplate.style.display = "none"; return; }
+      nameplate.style.display = "flex";
+      nameplate.style.left = `${(nameplateWorldPosition.x * .5 + .5) * host.clientWidth}px`;
+      nameplate.style.top = `${(-nameplateWorldPosition.y * .5 + .5) * host.clientHeight}px`;
+    };
     // Spawn on the clear south side of the field camp, not in the hut/doorway cluster.
     // Keep this offset inside the camp recovery radius and reuse it for every respawn.
     const campSpawnOffset = new THREE.Vector3(0, 0, 6);
@@ -3509,6 +3534,7 @@ export default function ImpalaHuntGame() {
       camera.position.lerp(desiredCamera, 1 - Math.exp(-dt * 8.5));
       cameraLookTarget.lerp(target, 1 - Math.exp(-dt * 10));
       camera.lookAt(cameraLookTarget);
+      updateNameplatePosition();
       // Gradual recovery: carcasses remain counted against the species cap
       // until they naturally age out, preventing kills from bypassing limits.
       populationClock += dt;
@@ -4175,7 +4201,7 @@ export default function ImpalaHuntGame() {
     const resize = () => { const w = host.clientWidth || 900, h = host.clientHeight || 560; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const observer = new ResizeObserver(resize); observer.observe(host); resize();
     raf = requestAnimationFrame(render);
-    return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener("khoi-hunt-name-update", updateHunterNameTag); window.removeEventListener("khoi-hunt-status-update", updateHunterStatusTag); window.removeEventListener("error", onWindowError); window.removeEventListener("unhandledrejection", onUnhandledRejection); longTaskObserver?.disconnect(); if (console.error === wrappedConsoleError) console.error = originalConsoleError; if (diagnosticsRoot.parentElement) diagnosticsRoot.parentElement.removeChild(diagnosticsRoot); scene.traverse((o: THREE.Object3D) => { const mesh = o as THREE.Mesh; if (mesh.geometry) mesh.geometry.dispose(); if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m: THREE.Material) => m.dispose()); }); renderer.dispose(); if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement); };
+    return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener("khoi-hunt-name-update", updateHunterNameTag); window.removeEventListener("khoi-hunt-status-update", updateHunterStatusTag); window.removeEventListener("error", onWindowError); window.removeEventListener("unhandledrejection", onUnhandledRejection); longTaskObserver?.disconnect(); if (console.error === wrappedConsoleError) console.error = originalConsoleError; if (diagnosticsRoot.parentElement) diagnosticsRoot.parentElement.removeChild(diagnosticsRoot); if (nameplate.parentElement === host) host.removeChild(nameplate); scene.traverse((o: THREE.Object3D) => { const mesh = o as THREE.Mesh; if (mesh.geometry) mesh.geometry.dispose(); if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m: THREE.Material) => m.dispose()); }); renderer.dispose(); if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement); };
   }, []);
 
   useEffect(() => {
