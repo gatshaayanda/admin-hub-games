@@ -6678,3 +6678,5 @@ Status: implementation committed to main; automated checks and deployed/device v
 - Add a separate slow-playback hover action from the existing retargeted flight pose. It is selected only while hovering at near-zero horizontal speed; forward flight and super-flight retain their existing speed-driven selection and running-leg overlay.
 - No flight physics, movement speed, steering, camera, controls, wildlife, world, save data, model geometry, textures, particles or recurring scene work is changed.
 - Automated source checks and owner Android QA are separate. Verify take-off, ascent, stationary hover, acceleration into forward flight, descent, landing recovery, and rapid repeated transitions on the installed mobile PWA. Do not call visual QA complete from CI alone.
+
+- Advanced the installed-PWA cache identifier to `admin-hub-games-v95` so the animation controller update is eligible for an installed-app refresh.
