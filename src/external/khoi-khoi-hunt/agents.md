@@ -232,3 +232,5 @@ Binary handoff boundary: the connected GitHub repository file API available for 
 - Official API reference: https://threejs.org/docs/pages/GLTFLoader.html and https://threejs.org/docs/pages/module-MeshoptDecoder.html .
 - No asset binaries or flight retarget mappings were changed in this fix. The fix addresses the exact decoder error in the supplied device report; actual skeleton alignment and animation playback still require device QA after Build and Verify pass.
 - Offline note: decoder code is imported from the locally installed Three.js dependency and bundled by Vite; the two animation GLBs remain same-origin assets handled by the service worker's `.glb` runtime cache. Each GLB still needs one successful fetch before offline replay is guaranteed.
+
+- CI follow-up: the repository's installed `@types/three` declaration for GLTFLoader does not expose the runtime `setMeshoptDecoder` method even though Three.js GLTFLoader implements it. Kept the GLTFLoader variable strongly typed for its `load()` callback inference and isolated a narrow structural cast only at decoder registration. This avoids weakening the shared loader's callback types.
