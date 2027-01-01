@@ -36,7 +36,7 @@ const clamp = (value: number, min: number, max: number) =>
  * small powered push without delaying the physics response.
  */
 export function getFlightLegDrive(speed: number, state: FlightState): number {
-  if (state === "grounded" || state === "landing") return 0;
+  if (state === "grounded" || state === "landing" || state === "takeoff") return 0;
   const horizontalSpeed = clamp(speed, 0, 14);
   if (state === "takeoff") return clamp(0.42 + horizontalSpeed * 0.075, 0.42, 1);
   return clamp((horizontalSpeed - 0.25) / 4.25, 0, 1);

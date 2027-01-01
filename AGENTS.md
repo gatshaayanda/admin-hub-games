@@ -6680,3 +6680,11 @@ Status: implementation committed to main; automated checks and deployed/device v
 - Automated source checks and owner Android QA are separate. Verify take-off, ascent, stationary hover, acceleration into forward flight, descent, landing recovery, and rapid repeated transitions on the installed mobile PWA. Do not call visual QA complete from CI alone.
 
 - Advanced the installed-PWA cache identifier to `admin-hub-games-v95` so the animation controller update is eligible for an installed-app refresh.
+
+
+## Khoi Khoi Hunt — Upright Flight Transitions — January 1, 2027
+
+- Owner QA confirms horizontal forward flight is correct; preserve its retargeted flight clips, speed selection, running-leg overlay, facing and physics.
+- Stationary airborne phases (ascending, hovering and descending below 0.55 horizontal speed) use the character's upright idle/breathing animation, not a slowed copy of the horizontal flight clip. A subtle visual-only bob is applied to the loaded model; the gameplay root and flight physics remain unchanged.
+- Prioritise the take-off one-shot and suppress the running-leg overlay during take-off so the authored launch/freehang pose is visible. Keep the landing one-shot and its recovery window.
+- Owner QA must specifically inspect take-off, upright stationary hover, descent and landing, as well as confirm horizontal flight is unchanged. CI does not constitute visual QA.

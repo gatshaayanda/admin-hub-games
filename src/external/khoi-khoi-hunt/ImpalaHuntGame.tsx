@@ -2186,6 +2186,7 @@ export default function ImpalaHuntGame() {
         const modelScale = dimensions.y > 0 ? 1.55 / dimensions.y : 1;
         visual.scale.setScalar(modelScale);
         visual.position.y = -bounds.min.y * modelScale;
+        visual.userData.hunterBaseY = visual.position.y;
         visual.traverse((object: THREE.Object3D) => {
           const mesh = object as THREE.Mesh;
           if (mesh.isMesh) {
@@ -2237,6 +2238,9 @@ export default function ImpalaHuntGame() {
         if (idle) hunterActions.idle = hunterMixer.clipAction(idle);
         if (walk) hunterActions.walk = hunterMixer.clipAction(walk);
         if (run) hunterActions.run = hunterMixer.clipAction(run);
+        // Stationary airborne hover should use the hunter's upright breathing
+        // idle pose, not the horizontal freehang/forward-flight animation.
+        if (hunterActions.idle) hunterActions.hover = hunterActions.idle;
         if (fly) {
           // Keep the authored freehang upper-body pose, but leave the legs
           // available for the retargeted running cycle during forward flight.
@@ -2332,16 +2336,6 @@ export default function ImpalaHuntGame() {
                 const action = hunterRetargetMixer.clipAction(actionClip);
                 action.setLoop(repeats ? (THREE as any).LoopRepeat : (THREE as any).LoopOnce, repeats ? Infinity : 1);
                 action.clampWhenFinished = !repeats;
-                // Hover is a distinct, slower playback of the authored flight
-                // pose, keeping the hunter subtly animated at near-zero speed.
-                if (actionName === "fly") {
-                  const hoverClip = actionClip.clone();
-                  hoverClip.name = "hunter-hover-upper-body";
-                  const hoverAction = hunterRetargetMixer.clipAction(hoverClip);
-                  hoverAction.setLoop((THREE as any).LoopRepeat, Infinity);
-                  hoverAction.clampWhenFinished = false;
-                  hunterActions.hover = hoverAction;
-                }
                 const previous = hunterActions[actionName];
                 hunterActions[actionName] = action;
                 if (activeHunterAction === actionName) {
@@ -2444,14 +2438,6 @@ export default function ImpalaHuntGame() {
                 const action = hunterRetargetMixer.clipAction(clip);
                 action.setLoop((THREE as any).LoopRepeat, Infinity);
                 action.clampWhenFinished = false;
-                if (actionName === "fly") {
-                  const hoverClip = clip.clone();
-                  hoverClip.name = "hunter-hover-upper-body";
-                  const hoverAction = hunterRetargetMixer.clipAction(hoverClip);
-                  hoverAction.setLoop((THREE as any).LoopRepeat, Infinity);
-                  hoverAction.clampWhenFinished = false;
-                  hunterActions.hover = hoverAction;
-                }
                 const previous = hunterActions[actionName];
                 hunterActions[actionName] = action;
                 if (activeHunterAction === actionName) {
@@ -3157,14 +3143,15 @@ export default function ImpalaHuntGame() {
         else if (actualSpeed < 6.7) superFlightSelected = false;
         const readyOneShot = flightOneShotAction && hunterActions[flightOneShotAction]
           ? flightOneShotAction : null;
+        const stationaryAirborne = airborne && actualSpeed < 0.55 && !!hunterActions.hover;
         const desiredAction = now < hunterDeathUntil && hunterActions.death ? "death"
           : throwElapsed >= 0 && hunterActions.throw ? "throw"
           : readyOneShot ? readyOneShot
-          : flightMotion.state === "takeoff" ? (hunterActions.takeoff ? "takeoff" : hunterActions.fly ? "fly" : "idle")
+          : flightMotion.state === "takeoff" ? (hunterActions.takeoff ? "takeoff" : stationaryAirborne ? "hover" : hunterActions.fly ? "fly" : "idle")
+          : stationaryAirborne ? "hover"
           : flightMotion.state === "ascending" ? (hunterActions.flySuper ? "flySuper" : hunterActions.fly ? "fly" : hunterActions.run ? "run" : "idle")
           : airborne ? (superFlightSelected && hunterActions.flySuper ? "flySuper" : hunterActions.fly ? "fly" : hunterActions.run ? "run" : hunterActions.idle ? "idle" : "run")
           : flightMotion.state === "landing" ? (hunterActions.land ? "land" : "idle")
-          : flightMotion.state === "hovering" && actualSpeed < 0.55 && hunterActions.hover ? "hover"
           : sprinting && hunterActions.run ? "run" : moving && hunterActions.walk ? "walk" : hunterActions.idle ? "idle" : hunterActions.walk ? "walk" : "run";
         if ((desiredAction !== activeHunterAction || flightOneShotRestart) && hunterActions[desiredAction]) {
           const next = hunterActions[desiredAction];
@@ -3191,6 +3178,16 @@ export default function ImpalaHuntGame() {
       }
       hunterMixer?.update(dt);
       hunterRetargetMixer?.update(dt);
+      // The standing idle action supplies the upright hover pose. Add only a
+      // tiny visual bob; the gameplay root remains owned by flight physics.
+      const hunterVisual = hunter.children.find((child: any) => child.userData?.hunterBaseY !== undefined) as THREE.Group | undefined;
+      if (hunterVisual) {
+        const hoveringStill = flightMotion.height > 0.25
+          && (flightMotion.state === "ascending" || flightMotion.state === "hovering" || flightMotion.state === "descending")
+          && actualSpeed < 0.55;
+        const baseY = hunterVisual.userData.hunterBaseY as number;
+        hunterVisual.position.y = baseY + (hoveringStill ? Math.sin(now * 0.0022) * 0.022 : 0);
+      }
       // Blend the authored Running leg cycle over the flight upper body.
       // Player speed drives both effort and cadence; stationary hover relaxes.
       const flightLegDrive = getFlightLegDrive(actualSpeed, flightMotion.state);

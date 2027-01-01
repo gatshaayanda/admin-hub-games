@@ -93,7 +93,8 @@ describe("flight presentation helpers", () => {
     expect(getFlightLegDrive(0, "ascending")).toBe(0);
     expect(getFlightLegDrive(4.5, "hovering")).toBe(1);
     expect(getFlightLegDrive(3, "descending")).toBeGreaterThan(0);
-    expect(getFlightLegDrive(0, "takeoff")).toBeGreaterThan(0);
+    // Preserve the authored jump/freehang leg pose during take-off.
+    expect(getFlightLegDrive(0, "takeoff")).toBe(0);
     expect(getFlightLegDrive(10, "grounded")).toBe(0);
     expect(getFlightLegDrive(10, "landing")).toBe(0);
   });
