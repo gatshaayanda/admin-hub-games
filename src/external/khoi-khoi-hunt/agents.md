@@ -104,3 +104,25 @@ The available Dropbox integration can generate temporary download links and repo
 - Owner requested a very small additional transparency increase, not a major visual change.
 - Reduced the dark background opacity from 54% to 48% (a six-percentage-point adjustment). Border, blur, text, dimensions, placement and shadow remain unchanged.
 - Presentation-only change; no gameplay or performance logic changed. Await deployment and owner visual QA.
+
+## Hunter flight animation — rig binding and free flight asset investigation — January 1, 2027
+
+### Root causes found and corrected
+
+- The Grab3D target-rig mapping already identifies its leg bones as `upperLeg.L/R`, `lowerLeg.L/R`, and `foot.L/R`. The flight-bone discovery code stripped punctuation (for example, `upperLeg.L` became `upperlegl`) but its side matcher only accepted left/right words and arm/hand suffixes. As a result, the procedural flight gait silently skipped the target rig's leg and foot bones. The matcher now recognises left/right suffixes for thighs, upper/lower legs, calves, shins, feet and toes as well as arms/hands.
+- The retargeted Mixamo FBX clips were being added to an AnimationMixer rooted at the outer GLTF scene group. Three.js `SkeletonUtils.retargetClip()` emits tracks addressed through the target `SkinnedMesh` skeleton (`.bones[BoneName]`); those tracks must be evaluated by a mixer rooted at that SkinnedMesh. Added a dedicated `hunterRetargetMixer` rooted at `targetSkin`, routed retargeted actions through it, and update it alongside the embedded-GLTF mixer. This also fixes the same binding path for the retargeted run, death, landing and throw clips, not only flight.
+- These were source-level animation binding defects. Do not claim the hunter animation is verified until the owner confirms the deployed game shows the motion on device.
+
+### Free authored flight animation research
+
+- Best candidate located: [Mesh2Motion](https://mesh2motion.org/), an open-source browser animation library. Its project states that its art assets and animations are CC0, permits personal and commercial use, supports pre-rigged GLB/GLTF imports, and exports bundled animated GLB/FBX files. The application source is MIT; the art assets are CC0.
+- Two actual human flight clips were inspected from the project's public asset repository: [Flying Forward](https://github.com/Mesh2Motion/mesh2motion-app/blob/main/static/assets/human/animations/flying-forward.glb) (~57.9 KB) and [Flying Forward Super](https://github.com/Mesh2Motion/mesh2motion-app/blob/main/static/assets/human/animations/flying-forward-super.glb) (~58.5 KB). Both contain a 66-joint human skeleton and 198 animation channels. The source rig uses names such as `pelvis`, `spine_01`, `upperarm_l`, `thigh_l`, `calf_l`, and `foot_l`.
+- Recommended next animation upgrade: retarget these CC0 clips to the existing Grab3D rig using the corrected SkinnedMesh-rooted retarget mixer and an explicit target-to-source bone map (for example, `upperLeg.L -> thigh_l`, `lowerLeg.L -> calf_l`, `foot.L -> foot_l`). Use the standard clip for sustained forward flight and evaluate the Super clip as a faster/powered variant. Keep the game controller authoritative for world position and vertical motion; discard/neutralise source root translation so animation cannot fight flight physics.
+- No dedicated human hover, takeoff and landing clips were confirmed in the inspected Mesh2Motion human flight assets. Keep takeoff and hard-landing as distinct one-shots; create a controlled hover blend/pose and a descent blend rather than mislabelling a forward-flight loop as all four phases. Do not bundle these external GLBs into the game until retargeted preview confirms bone alignment, orientation, loop seam, and acceptable mobile cost.
+- Mixamo remains a useful free source with an Adobe ID and royalty-free personal/commercial project use, but its indexed catalogue did not establish a dedicated continuous flying loop. The existing `Stand-To-Freehang` clip is a transition/freehang pose, not a convincing sustained flight cycle by itself.
+
+### Owner QA for this correction
+
+- Verify the hunter's upper body and both legs visibly animate during takeoff, ascending, forward flight, hover, descent and landing.
+- Check steering/banking while moving, and ensure the hunter returns cleanly to the grounded run/walk and spear-throw actions.
+- If any part remains static, capture the diagnostics panel and a short screen recording; next investigation should log the detected target leg-bone names/count and the active action/mixer so the exact remaining rig mismatch is observable.
