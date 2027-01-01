@@ -2158,6 +2158,8 @@ export default function ImpalaHuntGame() {
     let hunterActions: Record<string, any> = {};
     const archerBones: Array<{ bone: any; rest: any; side: "left" | "right"; forearm: boolean }> = [];
     let activeHunterAction = "";
+    // Keep fast-flight selection stable around the transition speed.
+    let superFlightSelected = false;
     let flightGaitPhase = 0;
     const flightLegBones: Array<{ bone: any; rest: any; side: "left" | "right"; role: "upper" | "lower" | "foot" }> = [];
     const flightLegAxis = new THREE.Vector3(1, 0, 0);
@@ -2404,7 +2406,7 @@ export default function ImpalaHuntGame() {
                   previous?.fadeOut(.16);
                 }
                 finishFlightAsset("loaded");
-                recordRuntimeError("FLIGHT ANIMATION READY · " + actionName + " · sourceBones=" + sourceSkeleton.bones.length + " · sourceTracks=" + sourceClip.tracks.length + " · targetTracks=" + tracks.length);
+                console.info("[Khoi Hunt] Flight animation ready", { action: actionName, sourceBones: sourceSkeleton.bones.length, sourceTracks: sourceClip.tracks.length, targetTracks: tracks.length });
               } catch (error) {
                 finishFlightAsset("failed");
                 recordRuntimeError("FLIGHT ANIMATION RETARGET ERROR · " + actionName + " · " + (error instanceof Error ? error.message : String(error)));
@@ -3083,10 +3085,12 @@ export default function ImpalaHuntGame() {
         }
       } else {
         const airborne = flightMotion.state === "ascending" || flightMotion.state === "hovering" || flightMotion.state === "descending";
+        if (actualSpeed > 7.6) superFlightSelected = true;
+        else if (actualSpeed < 6.7) superFlightSelected = false;
         const desiredAction = now < hunterDeathUntil && hunterActions.death ? "death"
           : throwElapsed >= 0 && hunterActions.throw ? "throw"
           : flightMotion.state === "takeoff" ? (hunterActions.takeoff ? "takeoff" : hunterActions.fly ? "fly" : "idle")
-          : airborne ? (actualSpeed > 7.1 && hunterActions.flySuper ? "flySuper" : hunterActions.fly ? "fly" : hunterActions.run ? "run" : hunterActions.idle ? "idle" : "run")
+          : airborne ? (superFlightSelected && hunterActions.flySuper ? "flySuper" : hunterActions.fly ? "fly" : hunterActions.run ? "run" : hunterActions.idle ? "idle" : "run")
           : flightMotion.state === "landing" ? (hunterActions.land ? "land" : "idle")
           : sprinting && hunterActions.run ? "run" : moving && hunterActions.walk ? "walk" : hunterActions.idle ? "idle" : hunterActions.walk ? "walk" : "run";
         if (desiredAction !== activeHunterAction && hunterActions[desiredAction]) {
@@ -3612,8 +3616,9 @@ export default function ImpalaHuntGame() {
       // Airflow is present through the complete airborne arc: climb and dive
       // create vertical slipstream even at low horizontal speed; hover retains
       // a softer breeze rather than abruptly switching all wind off.
-      const flyingWithMotion = flightMotion.height > .35
-        && (moving || Math.abs(flightMotion.verticalVelocity) > .25 || flightMotion.state === "hovering");
+      const flyingWithMotion = flightMotion.state !== "grounded"
+        && (moving || Math.abs(flightMotion.verticalVelocity) > .25
+          || flightMotion.state === "hovering" || flightMotion.state === "takeoff" || flightMotion.state === "landing");
       const flightWindIntensity = clamp((actualSpeed + Math.abs(flightMotion.verticalVelocity) * .8) / 8.2, .18, 1);
       if (flyingWithMotion) {
         flightGustClock += dt;
