@@ -2190,12 +2190,13 @@ export default function ImpalaHuntGame() {
           const bone = object as any;
           if (!bone.isBone) return;
           const name = bone.name.toLowerCase().replace(/[^a-z]/g, "");
-          // Normalise first, then recognise both Mixamo names (LeftHand) and
-          // common Blender names (hand_l / hand_r). The old _l/_r checks ran
-          // after underscores had already been stripped, so they never matched.
-          const side = /left/.test(name) || /(arm|shoulder|forearm|hand)l$/.test(name)
+          // Normalise first, then recognise Mixamo names (LeftHand/LeftUpLeg)
+          // and Blender/Grab3D names (upperLeg.L, thigh_l, foot_r). Include
+          // leg and foot suffixes: stripping punctuation turns upperLeg.L into
+          // upperlegl, which the old arm-only suffix matcher silently skipped.
+          const side = /left/.test(name) || /(arm|shoulder|forearm|hand|thigh|upleg|upperleg|lowerleg|calf|shin|leg|foot|toe)l$/.test(name)
             ? "left"
-            : /right/.test(name) || /(arm|shoulder|forearm|hand)r$/.test(name)
+            : /right/.test(name) || /(arm|shoulder|forearm|hand|thigh|upleg|upperleg|lowerleg|calf|shin|leg|foot|toe)r$/.test(name)
               ? "right"
               : null;
           if (!side) return;
