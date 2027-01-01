@@ -2274,7 +2274,7 @@ export default function ImpalaHuntGame() {
               });
             }, launchDelay);
           };
-          const dropbox = "https://www.dropbox.com/scl/fi/";
+          const dropbox = "https://dl.dropboxusercontent.com/scl/fi/";
           loadMixamoAction("death", `${dropbox}26vicb5s4y7b1fixnan5i/Dying.fbx?rlkey=e4290o4off7vstis6bmeu78cn&dl=1`, false);
           loadMixamoAction("land", `${dropbox}3qlehfrj59l8rglg4b56y/Hard-Landing.fbx?rlkey=4vwnxuyfqjrh5q6xy9q69xcj5&dl=1`, false);
           loadMixamoAction("run", `${dropbox}otkwaxjkohqqgani5nvj4/Running.fbx?rlkey=p7kirornty2sn5m93hsigd7zo&dl=1`, true);
@@ -2729,9 +2729,9 @@ export default function ImpalaHuntGame() {
             scene.remove(animal);
             const visual = animal.userData.modelVisual as THREE.Object3D | undefined;
             if (visual) {
-              const skeletons = new Set<THREE.Skeleton>();
+              const skeletons = new Set<any>();
               visual.traverse((object: THREE.Object3D) => {
-                const mesh = object as THREE.SkinnedMesh;
+                const mesh = object as any;
                 if (mesh.isSkinnedMesh && mesh.skeleton) skeletons.add(mesh.skeleton);
               });
               skeletons.forEach((skeleton) => skeleton.dispose());
