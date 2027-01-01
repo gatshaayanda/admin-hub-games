@@ -92,3 +92,9 @@ The available Dropbox integration can generate temporary download links and repo
 - Replaced the fragile retargeted leg-only overlay with a small procedural flight gait applied directly to the detected left/right upper-leg, lower-leg and foot bones after the AnimationMixer update. The imported Dropbox freehang animation continues to provide the upper-body flight pose; the game now drives the leg joints independently.
 - Leg motion is active during takeoff/ascending/hovering/descending flight and scales its cycle rate with horizontal speed. Ground locomotion, archer pose, spear throwing, camera, and flight lean/bank are not intentionally changed.
 - This is a source-level correction only. Do not claim deployed or device QA until the owner confirms the hunter visibly moves in the installed PWA. Specifically QA takeoff, forward flight, hovering, steering, descent and landing; check both legs and feet remain attached and that grounded walking/running are unaffected.
+
+## Hunter flight locomotion — Three.js namespace typing correction — January 1, 2027
+
+- GitHub Actions and Vercel builds exposed a TypeScript error because this repository's installed Three.js namespace declarations do not expose `Quaternion` as a typed namespace member, even though the runtime constructor is used by the library.
+- Kept the existing procedural flight-gait behavior and instantiated the runtime constructor through the same narrow namespace cast pattern already used elsewhere in this file (`new (THREE as any).Quaternion()`). The reusable offset is explicitly typed `any` to match the existing Three.js compatibility boundary.
+- No gameplay logic or animation timing was changed. This is a compile-time compatibility correction; wait for CI/deployment and owner device QA before declaring the flight animation verified.
