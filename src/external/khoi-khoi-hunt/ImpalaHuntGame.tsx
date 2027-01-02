@@ -791,20 +791,37 @@ export default function ImpalaHuntGame() {
     // One continuous wave surface follows the same world-space shoreline and
     // bathymetry used by swimming and the seabed. Shader displacement keeps the
     // mobile geometry static while producing two intersecting swell directions.
-    const oceanGeometry = new THREE.PlaneGeometry(OCEAN_EAST - OCEAN_WEST, OCEAN_SHORE_Z - OCEAN_SOUTH, 64, 124);
+    const oceanGeometry = new THREE.PlaneGeometry(OCEAN_EAST - OCEAN_WEST, OCEAN_SHORE_Z - OCEAN_SOUTH, 96, 180);
+    const oceanPositions = oceanGeometry.attributes.position as any;
+    const oceanColours: number[] = [];
+    const shallowWater = new THREE.Color("#58aeb0");
+    const shelfWater = new THREE.Color("#287f91");
+    const deepWater = new THREE.Color("#123f58");
+    for (let i = 0; i < oceanPositions.count; i++) {
+      const x = oceanPositions.getX(i);
+      const z = (OCEAN_SHORE_Z + OCEAN_SOUTH) / 2 - oceanPositions.getY(i);
+      const depth = sampleOceanDepth(x, z);
+      const colour = shallowWater.clone()
+        .lerp(shelfWater, THREE.MathUtils.smoothstep(depth, 2, 24))
+        .lerp(deepWater, THREE.MathUtils.smoothstep(depth, 38, 150));
+      const variation = 0.985 + 0.015 * Math.sin(x * .035 + z * .022);
+      colour.multiplyScalar(variation);
+      oceanColours.push(colour.r, colour.g, colour.b);
+    }
+    oceanGeometry.setAttribute("color", new (THREE as any).Float32BufferAttribute(oceanColours, 3));
     const oceanTimeUniform = { value: 0 };
-    const oceanMaterial = new (THREE as any).MeshPhongMaterial({ color: "#286d82", specular: "#8ebbc5", shininess: 28, transparent: false, opacity: 1, side: (THREE as any).DoubleSide });
+    const oceanMaterial = new (THREE as any).MeshPhongMaterial({ vertexColors: true, specular: "#9fcbd0", shininess: 34, transparent: false, opacity: 1, side: (THREE as any).DoubleSide });
     oceanMaterial.onBeforeCompile = (shader: any) => {
       shader.uniforms.uOceanTime = oceanTimeUniform;
       shader.vertexShader = "uniform float uOceanTime;\n" + shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
         float oceanWorldZ = -1100.0 - position.y;
-        float oceanA = sin(position.x * 0.021 + oceanWorldZ * 0.012 + uOceanTime * 0.48) * 0.075;
-        float oceanB = sin(position.x * 0.009 - oceanWorldZ * 0.019 + uOceanTime * 0.31) * 0.045;
-        float oceanC = sin((position.x * 0.7 + oceanWorldZ) * 0.031 - uOceanTime * 0.58) * 0.018;
+        float oceanA = sin(position.x * 0.035 + oceanWorldZ * 0.018 + uOceanTime * 0.72) * 0.11;
+        float oceanB = sin(position.x * 0.014 - oceanWorldZ * 0.031 + uOceanTime * 0.43) * 0.075;
+        float oceanC = sin((position.x + oceanWorldZ) * 0.052 - uOceanTime * 0.91) * 0.035;
         transformed.z += oceanA + oceanB + oceanC;`);
     };
-    oceanMaterial.customProgramCacheKey = () => "khoi-ocean-swell-v1";
+    oceanMaterial.customProgramCacheKey = () => "khoi-ocean-swell-v2";
     const ocean = new THREE.Mesh(oceanGeometry, oceanMaterial);
     ocean.rotation.x = -Math.PI / 2;
     ocean.position.set(0, 0, (OCEAN_SHORE_Z + OCEAN_SOUTH) / 2);
@@ -1942,18 +1959,22 @@ export default function ImpalaHuntGame() {
       addProjectileBlocker(51.5, -145, 1.7, 5.2);
     });
 
-    // These Grab3D modules are authored as 4 m Y-up tiles. Instancing shares
-    // their geometry/materials instead of adding dozens of independent meshes.
+    // The CC0 beach tile is a single textured mesh: its wet sand and shallow
+    // water are part of the same geometry/material as the beach details. Keep
+    // that authored shoreline intact and align its seaward edge to the one
+    // authoritative ocean surface at z=-600 (rather than leaving a 6 m gap).
+    // The open-ocean shader owns all water beyond that edge; do not stack a
+    // second wave-tile water mesh over it.
     loadGrab3D(ASSET_URLS.beachSegment, (beach) => {
       const placements: StaticModelPlacement[] = [];
       for (let column = 0; column < 18; column++) {
-        placements.push({ x: (column - 8.5) * 4, y: -.19, z: -592 });
+        placements.push({ x: (column - 8.5) * 4, y: -.19, z: -598 });
       }
       addInstancedModelGrid(beach, placements);
     }, () => {
       const fallbackBeach = new THREE.Mesh(new THREE.PlaneGeometry(72, 4), new THREE.MeshStandardMaterial({ color: "#d6c39b", roughness: 1 }));
       fallbackBeach.rotation.x = -Math.PI / 2;
-      fallbackBeach.position.set(0, -.035, -592);
+      fallbackBeach.position.set(0, -.035, -598);
       scene.add(fallbackBeach);
     });
     // No detached shoreline ribbon or foam decals: the water boundary is defined by the continuous ocean surface.
