@@ -490,3 +490,141 @@ The owner remains the final visual reviewer. Do not move to Step 2 (sky/lighting
 ### Work log
 
 - 2027-01-02: Owner explicitly reset the first development priority to the **entire continent environment, every region and every inch of the playable world**. The earlier terrain-material-only first-task proposal is superseded. This section is the active scope and acceptance contract for Step 1.
+
+
+## OWNER-APPROVED DIRECTION — CONTINENT TERRAIN, OCEAN-TO-MOUNTAIN WORLD & PROXIMITY ENVIRONMENT — January 2, 2027
+
+### Owner's intended experience
+
+The environment must support a continuous, believable exploration journey: travel from the existing Botswana-inspired interior through the southern rocky and Namaqualand-inspired regions, reach the Atlantic coast, enter and swim across the ocean, dive into genuinely deep water, return to land, climb substantial mountains, and enjoy distinct views, horizons, weather and sunsets from different elevations.
+
+This is an environment/world-building priority within Step 1, not permission to begin unrelated character, wildlife, combat, UI, audio or gameplay feature work. The world must feel realistic, responsive and geographically coherent while retaining the established game architecture and mobile constraints.
+
+### Source-audit findings to guide implementation
+
+The January 2, 2027 source inspection of `ImpalaHuntGame.tsx` found:
+
+- The main land surface is currently a single `PlaneGeometry(460, 1000, 1, 400)` with regional vertex-colour variation. It is not yet a continuous, meaningful elevation/heightfield terrain system.
+- Existing escarpment/hill forms are largely separate decorative formations; they do not constitute a connected climbable mountain and valley system.
+- The current ocean is a flat plane (approximately 460 × 280 world units, positioned around Z = -740 and Y = -0.035) with a group of 54 placed wave-tile instances/objects. This is not a deep-water simulation.
+- The coastal movement path supports shoreline/wading behaviour, but the inspected implementation does not provide a complete surface-swimming, diving, underwater locomotion, underwater visibility or seabed exploration system.
+- Existing day/night and weather cycles provide a useful integration point, but the sky/atmosphere is not yet a complete cloud, horizon and physically coherent sunset presentation.
+- Existing environment instancing/chunking and wildlife distance tiers are useful foundations. They must not be described as complete proximity-streamed terrain: static batches can remain in the scene and the terrain is still one large mesh.
+- The repository already contains local environment GLBs and a service-worker precache list. Reuse and validate suitable local assets before asking the owner to source replacements.
+
+These findings describe the inspected source, not a claim of deployed visual QA. Re-check current main before implementation because source may have changed.
+
+### Required architecture direction
+
+Build a connected environment data model that is authoritative for terrain elevation, regional identity, water depth and spatial chunk coverage. Visual rendering, player ground contact and environment queries must agree about the same world.
+
+1. **Continuous terrain foundation**
+   - Replace the single effectively flat terrain surface with a chunked terrain representation covering the full existing playable continent and its required distant horizon.
+   - Define a deterministic, shared elevation source (heightfield or equivalent sampled terrain function/data) with region-aware shaping and stable world-coordinate sampling.
+   - Form connected plains, rolling savanna, ridgelines, escarpments, mountain masses, climbable slopes, cliffs, saddles, valleys, depressions, dry river courses and drainage channels. Avoid decorative isolated mounds being mistaken for mountains.
+   - Preserve the current world coordinate frame and established playable routes unless a separately justified migration is documented and approved.
+   - Use overlap/skirt or equivalent seam treatment so neighbouring chunks never expose cracks, height discontinuities or gaps during LOD changes.
+   - Make terrain sampling available to player ground contact, collision, navigation/environment placement and water/shoreline calculations. Do not let rendered terrain and physical terrain disagree.
+   - Keep collision representation appropriately simplified; do not use dense visual meshes as expensive per-frame collision geometry.
+
+2. **Regional material and biome system**
+   - Use blended, regionally appropriate ground materials for Kalahari/Botswana-inspired sandy soils and dry grasses, rocky southern scrub, Namaqualand gravel/scrub, exposed mountain geology, dry riverbeds, dunes, beach sand and wet shoreline.
+   - Drive material blending from stable world-space biome masks, elevation, slope and suitable environmental factors rather than hard rectangular colour bands.
+   - Distribute vegetation and rocks according to biome, slope, elevation, moisture/drainage and local density rules. Vary scale, rotation and clustering while avoiding obvious repetition, floating objects and ecological mismatches.
+   - Integrate village/camp clearings, paths and tracks with the same terrain sampling and material system.
+   - Preserve the geographic truth that Botswana is landlocked; retain a legible compressed transition into the South African West Coast/Namaqualand-inspired coastal region.
+
+3. **Real mountains and viewpoints**
+   - Create multiple mountain ranges/landmarks with distinct silhouettes, heights, slopes, rock strata and surrounding foothills, rather than scaling up the existing decorative spheres.
+   - Provide physically traversable routes where slopes are intended to be climbed; cliffs must read as cliffs and block traversal consistently.
+   - Ensure mountain tops, ridges and coastal headlands provide meaningful views across the landscape and toward the horizon.
+   - Adapt vegetation, exposed rock, soil and atmospheric visibility to elevation and slope.
+   - Verify views from ground level, mountain summit and existing flight camera. The far landscape must retain recognisable silhouettes without rendering every distant prop at full detail.
+
+4. **Complete ocean and underwater environment**
+   - Establish an explicit water surface and a continuous bathymetry/depth field connected to the beach, coastal shelf and deep ocean.
+   - Create a gradual shoreline transition, shallow seabed, deeper shelf and genuinely deep-water region. The visible surface, underwater volume, seabed, depth queries and swimming movement must share the same water/depth definition.
+   - Implement surface swimming, dive/submerge, depth-aware underwater movement and ascent/return to shore as a distinct locomotion state. Do not reuse or corrupt the existing flight controller; define and test explicit transitions between grounded, swimming/submerged and flight states.
+   - Underwater presentation should include distance/depth-dependent light attenuation and colour absorption, underwater fog, restrained surface distortion, optional economical caustic patterns, a readable view of the surface when looking upward, and a seabed with regionally coherent sand, rock and selected marine detail.
+   - Make the waterline crossing visually continuous: no abrupt camera flash, black view, sky/underwater mismatch, or exposed underside of a flat plane.
+   - Ocean waves, foam and shoreline motion should respond to a coherent low-cost wave model; avoid 54 isolated decorative tiles being the only indication of an ocean.
+   - Do not introduce expensive multi-pass HDR/refraction/volumetric rendering by default. Prototype the least expensive convincing WebGL-compatible approach first and profile on the supported Android device. Advanced effects require measured justification.
+
+5. **Sky, weather, lighting and time-of-day integration**
+   - Extend the existing day/night and weather systems rather than replacing their clocks or state.
+   - Deliver recognisable sunrise, warm golden hour, sunset, dusk, night and dawn, with a coherent sun direction, horizon gradient, distance haze and region-appropriate light response.
+   - Add layered, moving cloud presentation and sky detail using a mobile-conscious approach; weather should affect cloud cover, ambient light, fog and surface conditions consistently.
+   - Make elevated viewpoints and coastlines especially compelling at sunset while retaining visibility and contrast at normal exploration distance.
+   - Avoid high-cost full volumetric clouds or atmospheric ray marching unless measured profiling demonstrates the device can sustain them.
+
+### Proximity rendering: required extension, not replacement
+
+Preserve the current Three.js scene, instancing, spatial grids, wildlife distance tiers and existing proximity logic. Extend the environment architecture into a consistent multi-scale system:
+
+- **Near field:** full terrain detail, nearby vegetation/rocks, local surface effects and interactions.
+- **Exploration field:** medium terrain LOD and grouped vegetation/rock detail, with reduced update frequency for non-interactive environment effects.
+- **Regional field:** simplified terrain and material detail, recognisable biome patterns, ridges and mountain forms.
+- **Horizon field:** inexpensive distant landforms, mountain silhouettes and atmospheric depth.
+
+Implementation requirements:
+- Chunk activation/deactivation and LOD must be based on player/camera proximity plus view visibility where appropriate; frustum culling alone is not proximity streaming.
+- Use stable chunk IDs and deterministic placement so travelling away and returning does not reshuffle the world or create duplicate objects.
+- Use instancing for repeated static props, spatially bounded batches, sensible geometry/material reuse and explicit resource disposal for streamed chunks.
+- Use terrain LOD with crack prevention and controlled transitions. Do not make one huge terrain mesh the permanent solution.
+- Retain collision, navigation and important world-state data independently of visual LOD, so hiding distant visuals never removes required physical or gameplay information.
+- Keep wildlife simulation and occupancy boundaries independent of environment visual streaming.
+- Prevent visible popping, holes, seams, sudden vegetation walls and loading stalls. Use preloading margins and transition/fade strategies where affordable.
+- Do not introduce a new rendering framework or migrate to WebGPU-only dependencies. The current project uses Three.js 0.180.0 and must retain its supported WebGL/mobile path unless the owner approves a separate platform change.
+
+### Asset acquisition and owner-download policy
+
+First complete everything possible with the existing repository, procedural generation and free tools/assets accessible to the development workflow. Do not ask the owner to download or upload assets merely because a potentially useful asset exists online.
+
+- Inspect and reuse suitable bundled GLBs, textures and existing procedural systems first.
+- Prototype terrain geometry, heightfield generation, biome masks, chunk streaming, LOD, water depth, swimming/underwater rendering and sky/lighting with procedural or existing local resources wherever practical.
+- Use free tools such as Blender and verified free/CC0 asset sources such as Poly Haven and ambientCG when an actual asset gap remains. Verify each asset's direct download, format, licence, size and suitability before recommending it.
+- Prefer assets that can be fetched and validated directly in the repository workspace. If binary transfer or validation is unavailable through the connected tools, state the exact limitation and provide the owner with the precise direct download link, required filename/format and Dropbox destination. Do not imply that a Dropbox link alone places the binary in the repository.
+- Ask the owner to download/upload only the specific assets that cannot be obtained and validated on the development side. Avoid broad asset shopping lists and avoid asking for duplicate assets.
+- No paid subscriptions, paid credits, paid asset packs or ambiguous free tiers.
+
+### Mobile, memory and offline budgets
+
+- Profile on the owner's established Android touch-device class and compare against a recorded same-device baseline; do not promise a fixed FPS without measurement.
+- Track average and percentile frame time, draw calls, triangles, geometries, textures, scene objects, memory indicators, asset load/decode time, long tasks and chunk transition hitches.
+- Keep texture sizes, terrain mesh density, vegetation instance counts, shadowing and water/sky effects within measured mobile budgets.
+- Prioritise stable frame pacing over maximum detail. Provide appropriate quality scaling for touch/mobile devices without making the world visually incoherent.
+- Keep required runtime assets local and preserve offline play. Update service-worker cache version and precache/runtime-cache policy for newly added local assets; verify first-load and repeat-load offline expectations honestly.
+- Avoid unbounded chunk, geometry, material, texture, render-target, animation or particle accumulation. Dispose resources when safe and reuse shared resources.
+
+### Controlled implementation sequence
+
+The complete environment remains one owner-approved Step 1. Work in small, independently verifiable increments:
+
+1. **Baseline and coordinate inventory:** re-inspect current main; record actual world bounds, player boundaries, terrain and water extents, region placements, routes, collision assumptions, existing proximity radii, assets and mobile diagnostics.
+2. **Terrain data and chunk prototype:** implement a small representative chunk system with deterministic height sampling, adjacent chunk seam tests, LOD transitions and terrain queries. Validate movement/collision compatibility before continent-wide rollout.
+3. **Continent landform coverage:** extend the terrain data across every existing region, adding real elevation, mountains, valleys, drainage, climbable routes and distant silhouettes.
+4. **Biome/material and environment placement:** add blended ground materials and terrain-aware vegetation/geology distribution across the full continent.
+5. **Coast, bathymetry and underwater system:** connect beach, shallow shelf and deep ocean; implement and test surface swimming, diving, underwater visibility and return to land without regressing flight.
+6. **Atmosphere and environmental time-of-day:** integrate clouds, horizon, haze, sunlight and sunsets with existing day/night and weather cycles.
+7. **Proximity/LOD and mobile optimisation:** complete multi-scale terrain/prop streaming, disposal, offline coverage and profiling across all regions.
+8. **Owner acceptance tour:** provide a clear route to inspect every region, mountain summit views, sunset, coastline, surface swimming, deep-water dive and underwater return. Owner Android PWA QA is mandatory before acceptance.
+
+Each increment must state exactly which files changed, what remains untouched, automated tests/build/CI results, performance measurements and the specific owner QA still required. Do not claim visual or device QA from source inspection or CI.
+
+### Acceptance standard
+
+The world is not complete until the owner can:
+- Traverse the complete existing continent without encountering obvious unfinished terrain, missing chunks or abrupt biome seams.
+- Walk across natural slopes and climb intended mountain routes with grounded movement and consistent collision.
+- Reach meaningful high viewpoints and see coherent distant terrain, coastline and horizon.
+- Experience sunrise/sunset and changing weather integrated with the existing world clock.
+- Enter the ocean, swim away from shore, dive into genuinely deep water, see a convincing underwater environment, ascend and return to land.
+- Move between ground, water and flight states without controller conflicts or broken camera behaviour.
+- Explore at ground level, from elevated viewpoints and in flight without obvious LOD popping, floating assets, terrain gaps or implausible scale.
+- Maintain responsive Android performance and reliable offline behaviour under measured conditions.
+
+The owner is the final visual reviewer. No Step 2 or unrelated roadmap work begins until the entire environment meets this acceptance standard and the owner explicitly accepts it.
+
+### Work log
+
+- 2027-01-02: Added the owner-confirmed ocean-to-mountain exploration experience and the recommended terrain, bathymetry, swimming, underwater, atmosphere, proximity-LOD, mobile and offline architecture. This is a direction/specification update only; no game code, terrain, assets, movement or rendering implementation is changed by this documentation entry.
