@@ -811,8 +811,7 @@ export default function ImpalaHuntGame() {
     const oceanMaterial = new THREE.MeshPhongMaterial({ color: "#367f91", specular: "#9fc9d2", shininess: 48, transparent: true, opacity: .94, side: (THREE as any).DoubleSide });
     oceanMaterial.onBeforeCompile = (shader) => {
       shader.uniforms.uOceanTime = oceanTimeUniform;
-      shader.vertexShader = "uniform float uOceanTime;
-" + shader.vertexShader;
+      shader.vertexShader = "uniform float uOceanTime;\n" + shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
         float oceanA = sin(position.x * 0.035 + position.y * -0.018 + uOceanTime * 0.72) * 0.11;
         float oceanB = sin(position.x * 0.014 - position.y * -0.031 + uOceanTime * 0.43) * 0.075;
