@@ -14,6 +14,7 @@ import { segmentSphereEntryT } from "./projectile-collision";
 import { generateVillageTasks, getVillageTaskActionLabel, type VillageTask } from "./village-eco-monitor";
 import { LION_CARCASS_LIFETIME_MS, LION_MAX_HEALTH, getCarcassDecayProgress, getLegacyCarcassStartedAt } from "./predator-lifecycle";
 import { addCareerReward, EMPTY_HUNTER_CAREER, getEcosystemReading, readHunterCareer, type HunterCareerRecord } from "./wildlife-ecosystem";
+import { createKhoiTerrainGeometry, sampleKhoiTerrainHeight } from "./terrain";
 
 type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean; lift: number; aimX: number; aimY: number };
 type TouchOrigin = { x: number; y: number; pointerId: number };
@@ -768,22 +769,7 @@ export default function ImpalaHuntGame() {
       { z: -535, color: "#c4ad7b" }, { z: -595, color: "#c4ad7b" },
       { z: -620, color: "#d6c39b" }, { z: -750, color: "#d6c39b" },
     ].map((stop) => ({ z: stop.z, color: new THREE.Color(stop.color) }));
-    const groundGeometry = new THREE.PlaneGeometry(460, 1000, 1, 400);
-    const groundPositions = groundGeometry.attributes.position as any;
-    const terrainColors: number[] = [];
-    const terrainColor = new THREE.Color();
-    for (let vertex = 0; vertex < groundPositions.count; vertex++) {
-      const worldZ = -250 - groundPositions.getY(vertex);
-      let stopIndex = terrainStops.length - 2;
-      for (let index = 0; index < terrainStops.length - 1; index++) {
-        if (worldZ <= terrainStops[index].z && worldZ >= terrainStops[index + 1].z) { stopIndex = index; break; }
-      }
-      const from = terrainStops[stopIndex], to = terrainStops[stopIndex + 1];
-      const blend = clamp((from.z - worldZ) / Math.max(.001, from.z - to.z), 0, 1);
-      terrainColor.copy(from.color).lerp(to.color, blend);
-      terrainColors.push(terrainColor.r, terrainColor.g, terrainColor.b);
-    }
-    groundGeometry.setAttribute("color", new (THREE as any).Float32BufferAttribute(terrainColors, 3));
+    const groundGeometry = createKhoiTerrainGeometry(terrainStops);
     const ground = new THREE.Mesh(groundGeometry, new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }));
     ground.rotation.x = -Math.PI / 2; ground.position.set(0, -.08, -250); ground.receiveShadow = true; scene.add(ground);
     // A single triangulated ribbon follows the natural gap between dune banks.
@@ -839,6 +825,40 @@ export default function ImpalaHuntGame() {
     const trunkMat = new THREE.MeshStandardMaterial({ color: "#55412e", roughness: 1 });
     let seed = 19;
     const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    // Shared, instanced geological outcrops reinforce the two southern escarpments.
+    const mountainRockGeometry = new (THREE as any).IcosahedronGeometry(1, 1);
+    const mountainRockPositions = mountainRockGeometry.attributes.position as any;
+    for (let vertex = 0; vertex < mountainRockPositions.count; vertex++) {
+      const x = mountainRockPositions.getX(vertex), y = mountainRockPositions.getY(vertex), z = mountainRockPositions.getZ(vertex);
+      const variation = 0.88 + 0.09 * Math.sin(vertex * 2.17) + 0.05 * Math.cos(vertex * 1.31);
+      mountainRockPositions.setXYZ(vertex, x * variation, y * (0.92 + 0.08 * Math.sin(vertex * 1.73)), z * variation);
+    }
+    mountainRockGeometry.computeVertexNormals();
+    const mountainRockMaterial = new THREE.MeshStandardMaterial({ color: "#777367", roughness: 1, flatShading: true });
+    const mountainRockPlacements: Array<{ x: number; z: number; sx: number; sy: number; sz: number }> = [
+      { x: -145, z: -424, sx: 4.2, sy: 2.7, sz: 3.2 }, { x: -135, z: -448, sx: 3.2, sy: 2.1, sz: 2.7 },
+      { x: -103, z: -455, sx: 4.8, sy: 3.1, sz: 3.4 }, { x: -88, z: -420, sx: 2.8, sy: 1.9, sz: 2.5 },
+      { x: -128, z: -390, sx: 3.1, sy: 2.2, sz: 2.6 }, { x: -91, z: -390, sx: 2.5, sy: 1.7, sz: 2.2 },
+      { x: 91, z: -430, sx: 3.4, sy: 2.2, sz: 2.9 }, { x: 105, z: -457, sx: 4.8, sy: 3.2, sz: 3.7 },
+      { x: 137, z: -450, sx: 3.8, sy: 2.5, sz: 3.1 }, { x: 153, z: -420, sx: 4.5, sy: 2.9, sz: 3.4 },
+      { x: 119, z: -386, sx: 3.1, sy: 2.1, sz: 2.6 }, { x: 151, z: -386, sx: 2.7, sy: 1.8, sz: 2.4 },
+    ];
+    const mountainRocks = new (THREE as any).InstancedMesh(mountainRockGeometry, mountainRockMaterial, mountainRockPlacements.length);
+    const mountainRockTransform = new THREE.Object3D();
+    mountainRockPlacements.forEach((rock, index) => {
+      const groundY = sampleKhoiTerrainHeight(rock.x, rock.z);
+      mountainRockTransform.position.set(rock.x, groundY + rock.sy * 0.58, rock.z);
+      mountainRockTransform.rotation.set(index * 0.13, index * 0.71, index * 0.09);
+      mountainRockTransform.scale.set(rock.sx, rock.sy, rock.sz);
+      mountainRockTransform.updateMatrix();
+      mountainRocks.setMatrixAt(index, mountainRockTransform.matrix);
+      addCollider(rock.x, rock.z, Math.max(rock.sx, rock.sz) * 0.62, groundY + rock.sy * 1.55, 0, rock.sx * 0.72, rock.sz * 0.72);
+      addProjectileBlocker(rock.x, rock.z, Math.max(rock.sx, rock.sz) * 0.62, groundY + rock.sy * 1.55, rock.sx * 0.72, rock.sz * 0.72, 0, groundY + rock.sy * 0.58, rock.sy * 1.05, true);
+    });
+    mountainRocks.instanceMatrix.needsUpdate = true;
+    mountainRocks.computeBoundingSphere();
+    mountainRocks.castShadow = mountainRocks.receiveShadow = !isTouchDevice;
+    scene.add(mountainRocks);
     // Natural rock walls make the east/west edge legible without a square fence.
     // They sit just outside the movement bounds and use matching projectile
     // blockers, leaving the central route and all existing gameplay lanes open.
@@ -915,11 +935,12 @@ export default function ImpalaHuntGame() {
       const x = (random() - .5) * 340, z = -20 - random() * 340;
       if (Math.abs(x) < 9 && z > -70) continue;
       if (Math.hypot(x - waterhole.x, z - waterhole.z) < waterhole.shoreRadius + 4) continue;
-      vegetationTransform.position.set(x, 1.6, z); vegetationTransform.rotation.set(0, 0, 0); vegetationTransform.scale.set(1, 1, 1); vegetationTransform.updateMatrix();
+      const groundY = sampleKhoiTerrainHeight(x, z);
+      vegetationTransform.position.set(x, groundY + 1.6, z); vegetationTransform.rotation.set(0, 0, 0); vegetationTransform.scale.set(1, 1, 1); vegetationTransform.updateMatrix();
       treeTrunkPlacements.push({ x, z, matrix: vegetationTransform.matrix.clone() });
-      vegetationTransform.position.set(x, 3.5, z); vegetationTransform.scale.set(2.8 + random() * 2.5, .8 + random() * .5, 1.8 + random() * 1.5); vegetationTransform.updateMatrix();
+      vegetationTransform.position.set(x, groundY + 3.5, z); vegetationTransform.scale.set(2.8 + random() * 2.5, .8 + random() * .5, 1.8 + random() * 1.5); vegetationTransform.updateMatrix();
       treeCrownPlacements.push({ x, z, matrix: vegetationTransform.matrix.clone() });
-      addCollider(x, z, .68, 3.2); addCollider(x, z, 3.25, 4.6, 2.6); addProjectileBlocker(x, z, 3.25, 4.6);
+      addCollider(x, z, .68, groundY + 3.2, 0); addCollider(x, z, 3.25, groundY + 4.6, groundY + 2.6); addProjectileBlocker(x, z, 3.25, groundY + 4.6, 3.25, 3.25, groundY);
     }
     addSpatialInstancedMesh(treeTrunkGeometry, trunkMat, treeTrunkPlacements, true);
     addSpatialInstancedMesh(treeCrownGeometry, treeMat, treeCrownPlacements, true);
@@ -930,7 +951,7 @@ export default function ImpalaHuntGame() {
     for (let i = 0; i < 1800; i++) {
       const x = (random() - .5) * 340, z = -20 - random() * 470;
       if (z < -470 || Math.hypot(x - waterhole.x, z - waterhole.z) < waterhole.shoreRadius + 1.5) continue;
-      vegetationTransform.position.set(x, .28, z);
+      vegetationTransform.position.set(x, sampleKhoiTerrainHeight(x, z) + .28, z);
       vegetationTransform.rotation.set(0, 0, (random() - .5) * .4);
       vegetationTransform.scale.set(1, 1, 1); vegetationTransform.updateMatrix();
       grassPlacements.push({ x, z, matrix: vegetationTransform.matrix.clone() });
@@ -1193,7 +1214,7 @@ export default function ImpalaHuntGame() {
         const radius = plan.radius * Math.sqrt((index + .5) / plan.count);
         const x = plan.center[0] + Math.cos(angle) * radius;
         const z = plan.center[1] + Math.sin(angle) * radius;
-        animal.position.set(x, 0, z);
+        animal.position.set(x, sampleKhoiTerrainHeight(x, z), z);
         const bodyWidth = plan.species === "elephant" ? 1.18 : plan.species === "rhino" ? 1.12 : plan.species === "giraffe" ? 1.04 : 1.16;
         animal.scale.set(bodyWidth, plan.species === "giraffe" ? 1.04 : 1.1, bodyWidth);
         animal.rotation.y = Math.atan2(-(plan.center[0] - x), -(plan.center[1] - z));
@@ -1529,7 +1550,7 @@ export default function ImpalaHuntGame() {
         placementChunks.forEach((chunkPlacements) => {
           const instances = new (THREE as any).InstancedMesh(mesh.geometry, mesh.material, chunkPlacements.length);
           chunkPlacements.forEach((placement, index) => {
-            transform.position.set(placement.x, placement.y, placement.z);
+            transform.position.set(placement.x, placement.y + sampleKhoiTerrainHeight(placement.x, placement.z), placement.z);
             transform.rotation.set(0, placement.rotationY || 0, 0);
             transform.scale.setScalar(placement.scale || 1);
             transform.updateMatrix();
@@ -2586,7 +2607,7 @@ export default function ImpalaHuntGame() {
       const animal = new THREE.Group(); animal.add(fallback);
       const bodyWidth = species === "elephant" ? 1.18 : species === "rhino" ? 1.12 : species === "giraffe" ? 1.04 : 1.16;
       animal.scale.set(bodyWidth, species === "giraffe" ? 1.04 : 1.1, bodyWidth);
-      animal.position.set(x, 0, z);
+      animal.position.set(x, sampleKhoiTerrainHeight(x, z), z);
       const phase = random() * Math.PI * 2;
       animal.userData = { ...animal.userData, species, herdId: species, homeX: x, homeZ: z, herdOriginX: x, herdOriginZ: z,
         state: "graze", stateTimer: 3 + random() * 7, phase, alertDelay: random() * .8,
@@ -2708,15 +2729,15 @@ export default function ImpalaHuntGame() {
     teleportToRef.current = (destination) => {
       const coast = destination === "coast";
       const x = 0, z = coast ? -576 : 6, heading = coast ? 0 : Math.PI;
-      hunter.position.set(x, 0, z);
+      hunter.position.set(x, sampleKhoiTerrainHeight(x, z), z);
       hunter.rotation.set(0, heading, 0);
       yaw = moveYaw = heading;
       throttle = vx = vz = 0;
       flightMotion = { height: 0, verticalVelocity: 0, state: "grounded" };
       inputRef.current = { ...inputRef.current, steer: 0, throttle: 0, sprint: false, lift: 0 };
       forward.set(-Math.sin(heading), 0, -Math.cos(heading));
-      camera.position.set(x - forward.x * 12.5, 6.2, z - forward.z * 12.5);
-      cameraLookTarget.set(x + forward.x * 14, 1.6, z + forward.z * 14);
+      camera.position.set(x - forward.x * 12.5, sampleKhoiTerrainHeight(x, z) + 6.2, z - forward.z * 12.5);
+      cameraLookTarget.set(x + forward.x * 14, sampleKhoiTerrainHeight(x, z) + 1.6, z + forward.z * 14);
       camera.lookAt(cameraLookTarget);
       setWorldMapPlayer({ x, z, forwardX: forward.x, forwardZ: forward.z, moveX: 0, moveZ: 0 });
       setMessage(coast
@@ -2726,9 +2747,9 @@ export default function ImpalaHuntGame() {
     // Initialize the chase camera behind the hunter's starting heading,
     // using the original GGL Space camera's forward-facing setup.
     forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-    camera.position.set(hunter.position.x - forward.x * 12.5, 6.2, hunter.position.z - forward.z * 12.5);
-    camera.lookAt(hunter.position.x + forward.x * 14, 1.6, hunter.position.z + forward.z * 14);
-    cameraLookTarget.set(hunter.position.x + forward.x * 14, 1.6, hunter.position.z + forward.z * 14);
+    camera.position.set(hunter.position.x - forward.x * 12.5, hunter.position.y + 6.2, hunter.position.z - forward.z * 12.5);
+    camera.lookAt(hunter.position.x + forward.x * 14, hunter.position.y + 1.6, hunter.position.z + forward.z * 14);
+    cameraLookTarget.set(hunter.position.x + forward.x * 14, hunter.position.y + 1.6, hunter.position.z + forward.z * 14);
     const wildlifeCanOccupy = (x: number,z: number,radius: number,height: number) => {
       if(x<worldBounds.west||x>worldBounds.east||z>worldBounds.north||z<worldBounds.south)return false;
       // Wild animals (including predators) cannot enter inhabited camp or village space.
@@ -2790,6 +2811,7 @@ export default function ImpalaHuntGame() {
       }
       // Feed a successful alternate heading back into AI. Otherwise the next
       // update simply aims at the same wall again.
+      position.y = sampleKhoiTerrainHeight(position.x, position.z);
       const requestedDistance = Math.hypot(dx, dz);
       const actualDistance = Math.hypot(position.x - startX, position.z - startZ);
       if (allowDetour && requestedDistance > .0001 && actualDistance < Math.min(requestedDistance * .35, .05)) {
@@ -2801,6 +2823,7 @@ export default function ImpalaHuntGame() {
           if (clearAt(nextX, nextZ)) {
             position.x = nextX;
             position.z = nextZ;
+            position.y = sampleKhoiTerrainHeight(position.x, position.z);
             return detour;
           }
         }
@@ -3093,7 +3116,7 @@ export default function ImpalaHuntGame() {
       // Axis-separated sliding keeps movement responsive instead of snagging on props.
       const clearAt = (x: number, z: number) => {
         if (x < playerWorldBounds.west || x > playerWorldBounds.east || z > playerWorldBounds.north || z < playerWorldBounds.south) return false;
-        const playerBottom = flightMotion.height, playerTop = playerBottom + 1.55;
+        const playerBottom = flightMotion.height + sampleKhoiTerrainHeight(x, z), playerTop = playerBottom + 1.55;
         const nearby = nearbyColliders(x, z);
         for (let i = 0; i < nearby.length; i++) {
           const obstacle = nearby[i];
@@ -3131,7 +3154,7 @@ export default function ImpalaHuntGame() {
         return true;
       };
       flightMotion = updateFlightMotion(flightMotion, input.lift, dt);
-      hunter.position.y = flightMotion.height;
+      hunter.position.y = flightMotion.height + sampleKhoiTerrainHeight(hunter.position.x, hunter.position.z);
       const moveX = vx * dt, moveZ = vz * dt;
       const substeps = Math.max(1, Math.ceil(Math.max(Math.abs(moveX), Math.abs(moveZ)) / .18));
       const stepX = moveX / substeps, stepZ = moveZ / substeps;
@@ -3572,7 +3595,7 @@ export default function ImpalaHuntGame() {
           spawnImpact((hit.userData.impactPoint as THREE.Vector3) || hit.position.clone().add(new THREE.Vector3(0, 1.02, 0)));
           scene.remove(arrow.mesh); arrows.splice(i, 1); continue;
         }
-        if (blockedBySolid || arrow.age > 3 || arrow.mesh.position.y < .08 || arrow.mesh.position.x < worldBounds.west || arrow.mesh.position.x > worldBounds.east || arrow.mesh.position.z > worldBounds.north || arrow.mesh.position.z < worldBounds.south) {
+        if (blockedBySolid || arrow.age > 3 || arrow.mesh.position.y < sampleKhoiTerrainHeight(arrow.mesh.position.x, arrow.mesh.position.z) + .08 || arrow.mesh.position.x < worldBounds.west || arrow.mesh.position.x > worldBounds.east || arrow.mesh.position.z > worldBounds.north || arrow.mesh.position.z < worldBounds.south) {
           scene.remove(arrow.mesh); arrows.splice(i, 1);
         }
       }
@@ -3816,12 +3839,14 @@ export default function ImpalaHuntGame() {
           predator.visual.position.y = moving ? Math.abs(Math.sin(predator.walkPhase)) * .022 : Math.sin(now * .0012) * .006;
         }
       }
+      lion.position.y = sampleKhoiTerrainHeight(lion.position.x, lion.position.z);
+      extraLions.forEach((predator) => { predator.root.position.y = sampleKhoiTerrainHeight(predator.root.position.x, predator.root.position.z); });
       if (boosting && flightMotion.height <= 1.35) {
         dustClock += dt;
         if (dustClock > .045) {
           dustClock = 0;
           const puff = dustPool.find(p => !p.visible);
-          if (puff) { puff.visible = true; puff.position.set(hunter.position.x - movementForward.x * 1.1 + (Math.random() - .5) * .5, .12, hunter.position.z - movementForward.z * 1.1 + (Math.random() - .5) * .5); puff.userData.life = .65; puff.scale.setScalar(.5 + Math.random() * .5); }
+          if (puff) { puff.visible = true; puff.position.set(hunter.position.x - movementForward.x * 1.1 + (Math.random() - .5) * .5, sampleKhoiTerrainHeight(hunter.position.x, hunter.position.z) + .12, hunter.position.z - movementForward.z * 1.1 + (Math.random() - .5) * .5); puff.userData.life = .65; puff.scale.setScalar(.5 + Math.random() * .5); }
         }
       }
       dustPool.forEach(puff => { if (!puff.visible) return; const life = (puff.userData.life as number) - dt; puff.userData.life = life; puff.position.y += dt * ((puff.userData.riseSpeed as number) || .65); puff.scale.multiplyScalar(1 + dt * 1.8); (puff.material as THREE.MeshBasicMaterial).opacity = Math.max(0, life / .65) * .3; if (life <= 0) puff.visible = false; });
@@ -4070,7 +4095,7 @@ export default function ImpalaHuntGame() {
                 animal.rotation.y = data.fallRotationY as number;
                 animal.rotation.x = Math.sin(hitElapsed * 0.035) * 0.055;
                 animal.rotation.z = (data.fallRotation as number) + Math.sin(hitElapsed * 0.04) * 0.035;
-                animal.position.y = 0.035 + Math.sin(hitElapsed * 0.045) * 0.025;
+                        animal.position.y = sampleKhoiTerrainHeight(animal.position.x, animal.position.z) + 0.035 + Math.sin(hitElapsed * 0.045) * 0.025;
               } else {
                 const fallProgress = clamp((now - (data.fallStart as number)) / 820, 0, 1);
                 const easedFall = fallProgress * fallProgress * (3 - 2 * fallProgress);
@@ -4079,7 +4104,7 @@ export default function ImpalaHuntGame() {
                 animal.rotation.x = damp(animal.rotation.x, 0, 9, wildlifeStepDt);
                 animal.position.x = damp(animal.position.x, hitOrigin.x - hitDirection.x * 0.22, 8, wildlifeStepDt);
                 animal.position.z = damp(animal.position.z, hitOrigin.z - hitDirection.z * 0.22, 8, wildlifeStepDt);
-                animal.position.y = 0.025;
+                animal.position.y = sampleKhoiTerrainHeight(animal.position.x, animal.position.z) + 0.025;
                 if (fallProgress >= 1) {
                   data.fallComplete = true;
                   animal.rotation.z = (data.fallRotation as number) + fallDirection * Math.PI / 2;
@@ -4444,9 +4469,10 @@ export default function ImpalaHuntGame() {
             modelVisual.position.y = baseY + bob;
             modelVisual.rotation.x = moving ? Math.sin(now * .012 + data.phase) * .012 : 0;
           }
-          animal.position.y = moving && data.state === "flee" && species !== "elephant" && species !== "rhino" && !mixer
+          const animalGroundY = sampleKhoiTerrainHeight(animal.position.x, animal.position.z);
+          animal.position.y = animalGroundY + (moving && data.state === "flee" && species !== "elephant" && species !== "rhino" && !mixer
             ? Math.abs(Math.sin(now * .014 + data.phase)) * .16
-            : damp(animal.position.y, 0, 5, wildlifeStepDt);
+            : damp(animal.position.y - animalGroundY, 0, 5, wildlifeStepDt));
   
           if (trackingModeRef.current && flightMotion.height < 1.2 && data.state !== "hunted") {
             const dx = animal.position.x - (data.trackLastX as number);
