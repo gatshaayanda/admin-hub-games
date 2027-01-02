@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import { sampleKhoiTerrainHeight } from "./terrain";
 
 describe("Khoi Khoi terrain heightfield", () => {
-  it("keeps established village, waterhole and coast approach areas at their current elevation", () => {
+  it("keeps established camp, village, waterhole and central coast approach at their current elevation", () => {
+    expect(sampleKhoiTerrainHeight(0, 5)).toBe(0);
     expect(sampleKhoiTerrainHeight(-96, -58)).toBe(0);
     expect(sampleKhoiTerrainHeight(24, -92)).toBe(0);
     expect(sampleKhoiTerrainHeight(0, -576)).toBe(0);
+    expect(sampleKhoiTerrainHeight(0, -740)).toBe(0);
   });
 
   it("creates deterministic positive elevation across both southern escarpment massifs", () => {
@@ -16,9 +18,23 @@ describe("Khoi Khoi terrain heightfield", () => {
     expect(sampleKhoiTerrainHeight(122, -418)).toBe(east);
   });
 
-  it("transitions back to the existing flat gameplay terrain outside the massifs", () => {
-    expect(sampleKhoiTerrainHeight(0, -250)).toBe(0);
-    expect(sampleKhoiTerrainHeight(0, -740)).toBe(0);
+  it("adds rolling interior landforms outside protected village and waterhole clearings", () => {
+    expect(sampleKhoiTerrainHeight(-92, -235)).toBeGreaterThan(1.5);
+    expect(sampleKhoiTerrainHeight(112, -278)).toBeGreaterThan(1.2);
+    expect(sampleKhoiTerrainHeight(0, -250)).toBeLessThan(2.2);
+  });
+
+  it("keeps the central southern saddle lower than the adjacent massif peaks", () => {
+    const saddle = sampleKhoiTerrainHeight(0, -416);
+    expect(saddle).toBeLessThan(sampleKhoiTerrainHeight(-116, -424));
+    expect(saddle).toBeLessThan(sampleKhoiTerrainHeight(122, -418));
+  });
+
+  it("transitions to the established flat coastal corridor and rejects invalid coordinates", () => {
+    expect(sampleKhoiTerrainHeight(0, -450)).toBe(0);
+    expect(sampleKhoiTerrainHeight(54, -480)).toBe(0);
+    expect(sampleKhoiTerrainHeight(90, -510)).toBe(0);
     expect(sampleKhoiTerrainHeight(Number.NaN, 0)).toBe(0);
+    expect(sampleKhoiTerrainHeight(0, Number.POSITIVE_INFINITY)).toBe(0);
   });
 });
