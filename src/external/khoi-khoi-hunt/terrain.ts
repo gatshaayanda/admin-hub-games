@@ -61,6 +61,12 @@ export function sampleKhoiTerrainHeight(x: number, z: number): number {
 
   const westRidge = 15.5 * westMassif;
   const eastRidge = 21.5 * eastMassif;
+  // Outer shoulder spurs broaden the escarpment into a regional landform rather
+  // than leaving two isolated peaks against an otherwise level scrub plain.
+  const westOuterSpur = 5.2 * gaussian(x, z, -194, -392, 27, 78);
+  const eastOuterSpur = 5.8 * gaussian(x, z, 198, -388, 30, 82);
+  const westBench = 2.0 * gaussian(x, z, -178, -322, 46, 58);
+  const eastBench = 2.2 * gaussian(x, z, 180, -318, 48, 62);
   const foothills = 3.8 * (westShoulder + eastShoulder);
 
   // Broad, low hills give the interior real topography without turning the village
@@ -86,7 +92,10 @@ export function sampleKhoiTerrainHeight(x: number, z: number): number {
   const clearingMask = 1 - Math.max(campClear, villageClear, waterholeClear) * 0.995;
 
   const mountainNoise = fbm(x * 0.047 + 8, z * 0.047 - 16) * (westShoulder + eastShoulder) * 1.15;
-  const landform = westRidge + eastRidge + foothills + mountainNoise;
+  const westWash = 1.25 * gaussian(x, z, -169, -420, 8.5, 76);
+  const eastWash = 1.35 * gaussian(x, z, 171, -416, 9.5, 80);
+  const landform = westRidge + eastRidge + westOuterSpur + eastOuterSpur
+    + westBench + eastBench + foothills + mountainNoise - westWash - eastWash;
   const lowland = (northernRoll + westInteriorHill + eastInteriorHill) * interiorWeight;
   const scrub = scrubRelief * scrubWeight;
   const elevation = Math.max(0, (landform * saddle + lowland + scrub) * clearingMask);
