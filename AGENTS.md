@@ -6811,3 +6811,17 @@ Mobile acceptance:
 - At each milestone: inspect current `main` and this contract, make scoped changes, review the diff, add/update focused tests, run CI/build, checkpoint to `main`, and report exactly what was and was not verified.
 - Do not reopen the completed ocean correction unless a specific new defect is demonstrated.
 - Do not claim visual/Android/offline acceptance from CI, code inspection, or a Vercel build.
+
+
+
+## Khoi Khoi Hunt — follow-up coastal strip and installed-PWA cache correction — January 2, 2027
+
+- Owner Android screenshot showed the detached coastal strip was still visible after the ocean correction, and the previous moving brown surface effect / poor underwater appearance remained reported.
+- Root cause investigation found a second, separate coastal ribbon named `coastTrail` in `ImpalaHuntGame.tsx` (a translucent triangulated ribbon running from Z=-454 to Z=-574). It was not one of the 18 foam planes removed in the ocean correction. The remaining ribbon has now been removed; no replacement strip/foam is added.
+- Critical release-cache issue: `public/sw.js` still used `admin-hub-games-v100` after the ocean correction changed application code. An installed PWA could continue serving cached old JavaScript, making removed foam/caustics appear to remain. The cache key is now `admin-hub-games-v101` so the next service-worker update can replace the stale cache. This cache bump is required for this code release.
+- Current direct-to-main fix commits: `fae8ffcea1d77a7d917a7ca7430b7df6a313f837` (remove coastal ribbon) and `60fd4c0948c8e619e072780ee4dc9a33200228db` (service-worker cache v101).
+- The user's screenshot confirms the strip and generally poor scene presentation, but it does not show the underwater view or identify the moving brown object with certainty. The stale cache is a strong explanation for old effects persisting, not proof that every reported defect is solved.
+- Next owner QA must first confirm the installed app has updated to the v101 worker (close/reopen or accept the app update/reload when prompted), then check the coast and underwater. If the brown object remains on the newly updated build, isolate it by toggling/temporarily disabling candidate underwater fish/particles and inspect the rendered surface from above and below. Do not label fish or particles as the cause without a controlled reproduction.
+- Underwater quality is still an open visual acceptance issue. After cache refresh, inspect actual phone screenshots/video at shallow, mid and maximum dive depth. Evaluate surface visibility, light falloff, seabed scale/material, fog colour/distance, coral/kelp/fish density and character visibility. Avoid adding more decorative assets until the base water colour, visibility, scale and depth layering are convincing.
+- The screenshot also reconfirms that the current sky/horizon implementation is a placeholder and remains a separate planned atmosphere milestone. Do not conflate the coast ribbon/cache fix with completion of horizon/cloud/sunset work.
+- CI/build or a cache-version bump is not proof of Android visual acceptance. Report the fixes as code changes until the owner verifies the updated installed app.
