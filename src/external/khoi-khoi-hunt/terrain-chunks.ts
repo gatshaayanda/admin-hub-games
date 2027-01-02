@@ -50,7 +50,7 @@ function buildChunkGeometry(stops: TerrainColourStop[], centerX: number, centerZ
     colours[i * 3] = colour.r; colours[i * 3 + 1] = colour.g; colours[i * 3 + 2] = colour.b;
   }
   positions.needsUpdate = true;
-  geometry.setAttribute("color", new THREE.BufferAttribute(colours, 3));
+  geometry.setAttribute("color", new (THREE as any).BufferAttribute(colours, 3));
   geometry.computeVertexNormals(); geometry.computeBoundingBox(); geometry.computeBoundingSphere();
   return geometry;
 }
