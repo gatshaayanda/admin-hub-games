@@ -770,7 +770,7 @@ export default function ImpalaHuntGame() {
       { z: -620, color: "#d6c39b" }, { z: -750, color: "#d6c39b" },
     ].map((stop) => ({ z: stop.z, color: new THREE.Color(stop.color) }));
     const groundGeometry = createKhoiTerrainGeometry(terrainStops);
-remove old colour loop    const ground = new THREE.Mesh(groundGeometry, new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }));
+    const ground = new THREE.Mesh(groundGeometry, new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }));
     ground.rotation.x = -Math.PI / 2; ground.position.set(0, -.08, -250); ground.receiveShadow = true; scene.add(ground);
     // A single triangulated ribbon follows the natural gap between dune banks.
     // Shared vertices prevent the coplanar overlap seams of separate plane decals.
