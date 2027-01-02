@@ -826,8 +826,8 @@ export default function ImpalaHuntGame() {
     let seed = 19;
     const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
     // Shared, instanced geological outcrops reinforce the two southern escarpments.
-    const mountainRockGeometry = new THREE.IcosahedronGeometry(1, 1);
-    const mountainRockPositions = mountainRockGeometry.attributes.position as THREE.BufferAttribute;
+    const mountainRockGeometry = new (THREE as any).IcosahedronGeometry(1, 1);
+    const mountainRockPositions = mountainRockGeometry.attributes.position as any;
     for (let vertex = 0; vertex < mountainRockPositions.count; vertex++) {
       const x = mountainRockPositions.getX(vertex), y = mountainRockPositions.getY(vertex), z = mountainRockPositions.getZ(vertex);
       const variation = 0.88 + 0.09 * Math.sin(vertex * 2.17) + 0.05 * Math.cos(vertex * 1.31);
@@ -843,7 +843,7 @@ export default function ImpalaHuntGame() {
       { x: 137, z: -450, sx: 3.8, sy: 2.5, sz: 3.1 }, { x: 153, z: -420, sx: 4.5, sy: 2.9, sz: 3.4 },
       { x: 119, z: -386, sx: 3.1, sy: 2.1, sz: 2.6 }, { x: 151, z: -386, sx: 2.7, sy: 1.8, sz: 2.4 },
     ];
-    const mountainRocks = new THREE.InstancedMesh(mountainRockGeometry, mountainRockMaterial, mountainRockPlacements.length);
+    const mountainRocks = new (THREE as any).InstancedMesh(mountainRockGeometry, mountainRockMaterial, mountainRockPlacements.length);
     const mountainRockTransform = new THREE.Object3D();
     mountainRockPlacements.forEach((rock, index) => {
       const groundY = sampleKhoiTerrainHeight(rock.x, rock.z);
