@@ -94,12 +94,47 @@ export function sampleKhoiTerrainHeight(x: number, z: number): number {
   const mountainNoise = fbm(x * 0.047 + 8, z * 0.047 - 16) * (westShoulder + eastShoulder) * 1.15;
   const westWash = 1.25 * gaussian(x, z, -169, -420, 8.5, 76);
   const eastWash = 1.35 * gaussian(x, z, 171, -416, 9.5, 80);
+  // A linked regional spine now carries the escarpment northward through several
+  // overlapping ridge groups. Curved world-space axes keep the ranges organic rather
+  // than reading as isolated Gaussian mounds.
+  const mountainRegion = smoothRange(z, -478, -425) * (1 - smoothRange(z, -315, -270));
+  const centralSpineX = 24 + Math.sin((z + 382) * 0.016) * 39 + Math.sin((z + 330) * 0.037) * 9;
+  const westSpineX = -151 + Math.sin((z + 365) * 0.019) * 21;
+  const eastSpineX = 164 + Math.sin((z + 372) * 0.017) * 24;
+  const centralSpine = 7.4 * Math.exp(-Math.pow((x - centralSpineX) / 22, 2)) * mountainRegion;
+  const westSpine = 5.1 * Math.exp(-Math.pow((x - westSpineX) / 25, 2)) * mountainRegion;
+  const eastSpine = 5.8 * Math.exp(-Math.pow((x - eastSpineX) / 27, 2)) * mountainRegion;
+  const northwesternShoulder = 4.1 * gaussian(x, z, -202, -326, 28, 64);
+  const northeasternShoulder = 4.4 * gaussian(x, z, 207, -330, 31, 68);
+
+  // Two sinuous drainage valleys cut through the new ridge groups. Their broad,
+  // softened cross-sections preserve walkable valley floors instead of sharp trenches.
+  const westValleyX = -78 + Math.sin((z + 360) * 0.014) * 18;
+  const eastValleyX = 91 + Math.sin((z + 348) * 0.012) * 16;
+  const westDrainage = 2.05 * Math.exp(-Math.pow((x - westValleyX) / 13, 2)) * mountainRegion;
+  const eastDrainage = 1.85 * Math.exp(-Math.pow((x - eastValleyX) / 14, 2)) * mountainRegion;
+  const ridgeDetail = fbm(x * 0.036 + 13, z * 0.036 - 21) * mountainRegion * 1.45;
+
   const landform = westRidge + eastRidge + westOuterSpur + eastOuterSpur
-    + westBench + eastBench + foothills + mountainNoise - westWash - eastWash;
+    + westBench + eastBench + foothills + mountainNoise + centralSpine + westSpine + eastSpine
+    + northwesternShoulder + northeasternShoulder + ridgeDetail - westWash - eastWash
+    - westDrainage - eastDrainage;
   const lowland = (northernRoll + westInteriorHill + eastInteriorHill) * interiorWeight;
   const scrub = scrubRelief * scrubWeight;
   const elevation = Math.max(0, (landform * saddle + lowland + scrub) * clearingMask);
   return elevation < 0.28 ? 0 : elevation;
+}
+
+/** Stable blended surface weights shared by full terrain and proximity chunks. */
+export function getKhoiTerrainSurfaceWeights(x: number, z: number, height: number, slope: number) {
+  const southern = smoothRange(-z, 300, 470);
+  const mountain = smoothRange(height, 3, 20) * southern;
+  const exposed = THREE.MathUtils.clamp(THREE.MathUtils.smoothstep(slope, 0.18, 0.82), 0, 1);
+  const rock = Math.max(exposed * (0.34 + mountain * 0.5), mountain * 0.58);
+  const scrub = southern * (1 - rock * 0.72) * 0.42;
+  const gravel = (1 - southern) * 0.12 + southern * (1 - mountain) * 0.18;
+  const dryGrass = Math.max(0, 1 - rock * 0.72 - scrub * 0.58 - gravel * 0.35);
+  return { rock: THREE.MathUtils.clamp(rock, 0, 1), scrub: THREE.MathUtils.clamp(scrub, 0, 1), gravel: THREE.MathUtils.clamp(gravel, 0, 1), dryGrass: THREE.MathUtils.clamp(dryGrass, 0, 1) };
 }
 
 /**
@@ -114,6 +149,8 @@ export function createKhoiTerrainGeometry(stops: TerrainColourStop[]): THREE.Buf
   const colour = new THREE.Color();
   const rockColour = new THREE.Color("#77766d");
   const drySoil = new THREE.Color("#9b8054");
+  const gravelColour = new THREE.Color("#8b8170");
+  const grassColour = new THREE.Color("#a18b5f");
 
   // First establish the shared heightfield, then derive normals from the actual mesh.
   // This avoids four extra terrain-function evaluations per vertex on mobile startup.
@@ -146,11 +183,11 @@ export function createKhoiTerrainGeometry(stops: TerrainColourStop[]): THREE.Buf
     // The plane is rotated into the XZ world; local normal Z is world-up.
     const slope = Math.hypot(normals.getX(vertex), normals.getY(vertex))
       / Math.max(0.001, Math.abs(normals.getZ(vertex)));
-    const exposedRock = THREE.MathUtils.smoothstep(slope, 0.2, 0.78);
-    const highRock = THREE.MathUtils.smoothstep(height, 5, 16) * 0.34;
-    const scrubSoil = smoothRange(worldZ, -505, -455) * (1 - smoothRange(worldZ, -355, -305)) * 0.16;
-    colour.lerp(rockColour, Math.max(exposedRock, highRock));
-    colour.lerp(drySoil, scrubSoil);
+    const surface = getKhoiTerrainSurfaceWeights(worldX, worldZ, height, slope);
+    colour.lerp(rockColour, surface.rock);
+    colour.lerp(drySoil, surface.scrub);
+    colour.lerp(gravelColour, surface.gravel);
+    colour.lerp(grassColour, surface.dryGrass * 0.12);
 
     // Subtle, broad colour variation avoids a single flat vertex-colour wash.
     const variation = 0.965 + fbm(worldX * 0.035 + 71, worldZ * 0.035 - 29) * 0.055;
