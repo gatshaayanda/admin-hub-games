@@ -870,6 +870,106 @@ export default function ImpalaHuntGame() {
     reefRocks.computeBoundingSphere();
     reefRocks.castShadow = false;
     scene.add(reefRocks);
+
+    // A compact shelf reef gives the first underwater kilometre a readable
+    // habitat gradient: low coral heads, swaying kelp and small schooling fish.
+    // All placement is deterministic and geometry is shared/instanced for phones.
+    const coralGeometry = new (THREE as any).IcosahedronGeometry(1, 1);
+    const coralMaterials = [
+      new THREE.MeshStandardMaterial({ color: "#b66d55", roughness: .88, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: "#d29b63", roughness: .9, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: "#7d9c83", roughness: .92, flatShading: true }),
+    ];
+    const coralHeads = coralMaterials.map((material) => new (THREE as any).InstancedMesh(coralGeometry, material, 22));
+    const coralTransform = new THREE.Object3D();
+    for (let i = 0; i < 66; i++) {
+      const x = -218 + ((i * 47) % 436);
+      const z = -668 - ((i * 61) % 390);
+      const depth = sampleOceanDepth(x, z);
+      const radius = .42 + (i % 5) * .14;
+      coralTransform.position.set(x, -depth + radius * .55, z);
+      coralTransform.scale.set(radius * (1.2 + (i % 3) * .2), radius * (1.7 + (i % 4) * .18), radius);
+      coralTransform.rotation.set((i % 7) * .11, i * .71, (i % 5) * .13);
+      coralTransform.updateMatrix();
+      coralHeads[i % 3].setMatrixAt(Math.floor(i / 3), coralTransform.matrix);
+    }
+    coralHeads.forEach((cluster) => { cluster.instanceMatrix.needsUpdate = true; cluster.computeBoundingSphere(); cluster.castShadow = false; scene.add(cluster); });
+
+    const kelpMat = new THREE.MeshStandardMaterial({ color: "#477b65", roughness: .9, side: (THREE as any).DoubleSide });
+    const kelpGeometry = new THREE.CylinderGeometry(.035, .11, 3.6, 5, 3);
+    const kelpPlants: THREE.Mesh[] = [];
+    for (let i = 0; i < (isTouchDevice ? 20 : 34); i++) {
+      const x = -225 + ((i * 83) % 450);
+      const z = -675 - ((i * 53) % 390);
+      const depth = sampleOceanDepth(x, z);
+      if (depth > 48) continue;
+      const plant = new THREE.Mesh(kelpGeometry, kelpMat);
+      plant.position.set(x, -depth + 1.7, z);
+      plant.scale.set(.8 + (i % 4) * .12, .72 + (i % 5) * .17, .8 + (i % 3) * .14);
+      plant.rotation.z = (i % 5 - 2) * .08;
+      plant.userData.kelpPhase = i * 1.73;
+      kelpPlants.push(plant);
+      scene.add(plant);
+    }
+
+    // A single instanced fish school uses a shared low-poly silhouette.
+    const fishShape = new (THREE as any).BufferGeometry();
+    fishShape.setAttribute("position", new (THREE as any).Float32BufferAttribute([
+      0, 0, -.62, -.22, 0, .08, 0, .12, .27, .22, 0, .08,
+      0, 0, -.62, 0, -.12, .27, 0, .12, .27, -.22, 0, .08,
+      -.22, 0, .08, 0, -.12, .27, .22, 0, .08,
+    ], 3));
+    fishShape.setIndex([0,1,2,0,2,3,4,5,6,4,6,7,1,5,2,1,4,5,2,6,3,3,6,7]);
+    fishShape.computeVertexNormals();
+    const fishMaterial = new THREE.MeshStandardMaterial({ color: "#b8c9a0", roughness: .55, metalness: .08, side: (THREE as any).DoubleSide });
+    const fishSchool = new (THREE as any).InstancedMesh(fishShape, fishMaterial, isTouchDevice ? 12 : 22);
+    const fishData: Array<{ x: number; y: number; z: number; phase: number; radius: number }> = [];
+    const fishTransform = new THREE.Object3D();
+    for (let i = 0; i < fishSchool.count; i++) {
+      const x = -185 + ((i * 59) % 370), z = -735 - ((i * 71) % 760);
+      const depth = sampleOceanDepth(x, z);
+      fishData.push({ x, y: -Math.min(depth - 5, 18 + (i % 4) * 8), z, phase: i * 1.91, radius: 3 + (i % 4) * 1.5 });
+      fishTransform.position.set(x, fishData[i].y, z);
+      fishTransform.scale.setScalar(.75 + (i % 3) * .12);
+      fishTransform.rotation.y = i * .7;
+      fishTransform.updateMatrix();
+      fishSchool.setMatrixAt(i, fishTransform.matrix);
+    }
+    fishSchool.instanceMatrix.needsUpdate = true;
+    fishSchool.computeBoundingSphere();
+    fishSchool.castShadow = false;
+    scene.add(fishSchool);
+
+    // Suspended sediment / plankton: one bounded point cloud, not per-frame
+    // object creation. It is faded in only while the diver is submerged.
+    const underwaterParticleCount = isTouchDevice ? 90 : 170;
+    const underwaterParticlePositions = new Float32Array(underwaterParticleCount * 3);
+    for (let i = 0; i < underwaterParticleCount; i++) {
+      underwaterParticlePositions[i * 3] = -245 + ((i * 97) % 490);
+      underwaterParticlePositions[i * 3 + 1] = -3 - ((i * 31) % 150);
+      underwaterParticlePositions[i * 3 + 2] = -620 - ((i * 67) % 960);
+    }
+    const underwaterParticleGeometry = new (THREE as any).BufferGeometry();
+    underwaterParticleGeometry.setAttribute("position", new (THREE as any).BufferAttribute(underwaterParticlePositions, 3));
+    const underwaterParticles = new THREE.Points(underwaterParticleGeometry, new THREE.PointsMaterial({ color: "#b5d7c9", size: isTouchDevice ? .12 : .16, transparent: true, opacity: .28, depthWrite: false, sizeAttenuation: true }));
+    underwaterParticles.visible = false;
+    scene.add(underwaterParticles);
+
+    // A restrained animated caustic pattern is applied to the seabed material;
+    // it is a single inexpensive fragment expression rather than a render pass.
+    const seabedMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: (THREE as any).DoubleSide });
+    const causticTime = { value: 0 };
+    seabedMaterial.onBeforeCompile = (shader: any) => {
+      shader.uniforms.uCausticTime = causticTime;
+      shader.fragmentShader = "uniform float uCausticTime;\\n" + shader.fragmentShader;
+      shader.fragmentShader = shader.fragmentShader.replace("#include <dithering_fragment>", `
+        float causticA = sin(vViewPosition.x * 0.31 + uCausticTime * 0.7) * sin(vViewPosition.y * 0.24 - uCausticTime * 0.52);
+        float causticB = sin((vViewPosition.x + vViewPosition.y) * 0.19 + uCausticTime * 0.38);
+        gl_FragColor.rgb += vec3(0.035, 0.095, 0.105) * max(0.0, causticA * causticB);
+        #include <dithering_fragment>`);
+    };
+    seabedMaterial.customProgramCacheKey = () => "khoi-seabed-caustics-v1";
+    seabed.material = seabedMaterial;
     const farHillMat = new THREE.MeshStandardMaterial({ color: "#87906a", roughness: 1 });
     for (let i = 0; i < 9; i++) {
       const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), farHillMat);
@@ -3250,6 +3350,31 @@ export default function ImpalaHuntGame() {
         worldFog.near = underwater ? 2 : 18;
         worldFog.far = underwater ? Math.max(24, 92 - oceanSwimState.depth * .22) : 260;
       }
+      else {
+        // Restore the existing day/night/weather atmosphere immediately on
+        // surfacing or returning to land; underwater fog must never leak ashore.
+        worldFog.color.copy(fogDay).lerp(skyDusk, duskFactor * .32).lerp(fogNight, 1 - daylight);
+        worldFog.near = 42 - cloudiness * 10;
+        worldFog.far = 190 - cloudiness * 48 - (1 - daylight) * 12;
+      }
+      causticTime.value = elapsed;
+      underwaterParticles.visible = underwater;
+      (underwaterParticles.material as THREE.PointsMaterial).opacity = underwater ? .12 + Math.min(.22, oceanSwimState.depth * .001) : 0;
+      kelpPlants.forEach((plant) => {
+        plant.rotation.z = Math.sin(elapsed * .72 + (plant.userData.kelpPhase as number)) * .13;
+        plant.rotation.x = Math.cos(elapsed * .48 + (plant.userData.kelpPhase as number)) * .055;
+      });
+      for (let i = 0; i < fishData.length; i++) {
+        const fish = fishData[i], drift = elapsed * .42 + fish.phase;
+        fishTransform.position.set(fish.x + Math.sin(drift) * fish.radius, fish.y + Math.sin(drift * 1.4) * .65, fish.z + Math.cos(drift * .8) * fish.radius);
+        fishTransform.rotation.set(0, Math.atan2(Math.cos(drift) * fish.radius, -Math.sin(drift) * fish.radius), 0);
+        fishTransform.scale.setScalar(.75 + (i % 3) * .12);
+        fishTransform.updateMatrix();
+        fishSchool.setMatrixAt(i, fishTransform.matrix);
+      }
+      fishSchool.instanceMatrix.needsUpdate = true;
+      underwaterParticles.position.x = hunter.position.x * .18;
+      underwaterParticles.position.z = hunter.position.z * .18;
       // Apply one gentle contact response per frame, not one per substep.
       if (blockedX) vx *= .72;
       if (blockedZ) vz *= .72;
