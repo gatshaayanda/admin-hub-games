@@ -981,7 +981,7 @@ export default function ImpalaHuntGame() {
     }
     const underwaterParticleGeometry = new (THREE as any).BufferGeometry();
     underwaterParticleGeometry.setAttribute("position", new (THREE as any).BufferAttribute(underwaterParticlePositions, 3));
-    const underwaterParticles = new THREE.Points(underwaterParticleGeometry, new THREE.PointsMaterial({ color: "#b5d7c9", size: isTouchDevice ? .12 : .16, transparent: true, opacity: .28, depthWrite: false, sizeAttenuation: true }));
+    const underwaterParticles = new (THREE as any).Points(underwaterParticleGeometry, new (THREE as any).PointsMaterial({ color: "#b5d7c9", size: isTouchDevice ? .12 : .16, transparent: true, opacity: .28, depthWrite: false, sizeAttenuation: true }));
     underwaterParticles.visible = false;
     scene.add(underwaterParticles);
 
@@ -3390,7 +3390,7 @@ export default function ImpalaHuntGame() {
       cloudMaterial.opacity = .12 + cloudiness * .24;
       cloudDeck.position.x = Math.sin(elapsed * .018) * 7;
       cloudDeck.position.z = Math.cos(elapsed * .014) * 5;
-      shorelineFoam.children.forEach((foam) => {
+      shorelineFoam.children.forEach((foam: THREE.Object3D) => {
         const phase = foam.userData.foamPhase as number;
         foam.position.y = .025 + Math.sin(elapsed * 2.2 + phase) * .012;
         foam.scale.x = .88 + (Math.sin(elapsed * 1.7 + phase) + 1) * .12;
@@ -3398,7 +3398,7 @@ export default function ImpalaHuntGame() {
       });
       causticTime.value = elapsed;
       underwaterParticles.visible = underwater;
-      (underwaterParticles.material as THREE.PointsMaterial).opacity = underwater ? .12 + Math.min(.22, oceanSwimState.depth * .001) : 0;
+      (underwaterParticles.material as any).opacity = underwater ? .12 + Math.min(.22, oceanSwimState.depth * .001) : 0;
       kelpPlants.forEach((plant) => {
         plant.rotation.z = Math.sin(elapsed * .72 + (plant.userData.kelpPhase as number)) * .13;
         plant.rotation.x = Math.cos(elapsed * .48 + (plant.userData.kelpPhase as number)) * .055;
@@ -3556,7 +3556,7 @@ export default function ImpalaHuntGame() {
           const angle = entry.forearm
             ? (entry.side === "left" ? -.22 + stroke * .24 : -.22 - stroke * .24)
             : (entry.side === "left" ? -.58 + stroke * .62 : -.58 - stroke * .62);
-          entry.bone.quaternion.copy(entry.rest).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), angle));
+          entry.bone.quaternion.copy(entry.rest).multiply(new (THREE as any).Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), angle));
         });
         flightLegBones.forEach((entry) => {
           const side = entry.side === "left" ? 1 : -1;
