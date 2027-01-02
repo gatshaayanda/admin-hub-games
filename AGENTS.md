@@ -6730,3 +6730,84 @@ Status: implementation committed to main; automated checks and deployed/device v
 - Removed animated view-space seabed caustics for this pass. The previous moving pattern could appear through the transparent surface as an unexplained brown moving feature. The seabed remains matte and region-coloured.
 - Ocean entry is contact-based: players retain flight above the water and enter swimming only when they reach the surface. At the surface, an intentional ascend input now initiates takeoff directly from the water; diving still requires surfacing first. Beach exit remains available by swimming to shore.
 - This is a targeted visual/transition correction, not proof of Android visual QA. Recheck the ocean boundary, surface appearance, beach return and device performance on the owner's phone before declaring acceptance.
+
+
+
+## Khoi Khoi Hunt — Atmosphere, animation recovery & mobile optimisation roadmap — January 2, 2027
+
+### Current verified checkpoint
+- Latest inspected `main` checkpoint: `11c5f73d16aafb62fa4e6297ab45b43f2e8f07ee` — ocean surface and flight-transition correction.
+- Build, Verify Admin Hub Games, and Wardrobe Generated Player Assets workflows all completed successfully on this exact main SHA.
+- This is CI evidence only. No current browser visual QA, Vercel deployment verification, Android QA, or offline-device acceptance is claimed.
+- The atmosphere is still a placeholder-quality system, not complete: `ImpalaHuntGame.tsx` currently uses a flat `scene.background` colour interpolation, `THREE.Fog` around 42–190 world units, and only 18 touch / 30 desktop instanced low-poly cloud ellipsoids in a small area around Z=-125. The camera currently has a 260-unit far plane. The day/night/weather loop already drives basic sky/fog/light colours and rain; extend that source of truth rather than creating a competing clock.
+- Renderer baseline is Three.js WebGL, ACES filmic tone mapping, touch pixel ratio capped at 1.0, and touch shadow maps disabled. Preserve WebGL and the phone-first frame budget.
+
+### Next milestone A — real distant horizon and atmosphere (do this before animation/mobile work)
+Goal: the player should see a coherent, atmospheric world edge from the savanna, high ground, coast and ocean, with distant landforms fading naturally into the sky rather than seeing a short fog cutoff or a small local cloud cluster.
+
+Implementation order:
+1. Inspect the actual terrain sampler, terrain chunk LOD, ocean surface bounds, camera follow/altitude and current day/weather loop before changing any rendering ranges. Keep one shared world clock and sun direction.
+2. Establish a world-scale-aware far-view budget. The current 260-unit camera far plane and 42–190 fog range are too short for the intended continent-to-ocean views. Extend useful visibility deliberately, set a sensible near/far pair, and tune distance fog to blend distant terrain/ocean into the horizon. Do not simply set an enormous far plane without checking depth precision, z-fighting, terrain chunk visibility and mobile fill cost.
+3. Add a proper sky dome/sky shader using the official Three.js WebGL `Sky` addon (`three/addons/objects/Sky.js`) as the first candidate, with the existing Three.js version. Drive its sun position and atmospheric parameters from the existing day cycle. Keep a simple shader/gradient fallback if device testing exposes a driver or performance issue.
+4. Build the distant horizon from the actual regional landform language: distant terrain/mesa silhouettes should remain consistent with the existing terrain sampler and region layout. Use a low-detail horizon representation/LOD only where the current terrain chunks do not already cover the view; do not add an arbitrary enclosing wall, cylinder or disconnected backdrop.
+5. Replace the small local cloud cluster with a broad, stable, seeded cloud field: horizon-scale layers plus a restrained overhead layer, varied cloud profiles and soft silhouettes. Use shared geometry/instancing or a small number of shader/billboard layers; avoid one mesh/material/draw call per cloud. Keep clouds world-stable (no obvious orbit around the player), wind-driven, and tied to existing weather cloudiness. Avoid transparent overlap sorting artefacts and sphere-bubble appearance.
+6. Add aerial perspective with distance/height-aware fog and colour desaturation. Use the same atmospheric palette for sky, fog and distant terrain so the horizon does not show a seam. Underwater fog must continue to override the above-water atmosphere only while submerged and restore it on surfacing/shore exit.
+7. Make sunlight physically legible: one coherent sun direction drives the sky, directional light, terrain/cloud tint and ocean highlights. Use warm low-angle sunrise/sunset colour and long readable light direction, a restrained sun disc/glow if it survives mobile testing, cool twilight transition, and a deliberate night state. Keep exposure/ACES consistent; avoid stacking fake glows or expensive bloom.
+8. Sunset must be a visible transition rather than a brief colour lerp: warm horizon band, orange/rose light on clouds, warm low-angle illumination and matching fog/ocean response, then twilight/night. Keep the existing day-cycle duration unless product review explicitly changes it.
+9. Keep rain/weather integration working. Weather changes cloud density/colour and haze gently; it must not abruptly change fog distance or make the world disappear.
+
+Technical constraints:
+- Stay on Three.js WebGLRenderer; do not adopt WebGPU-only packages or `@pmndrs/sky` (its documented renderer target is WebGPU).
+- No paid assets, paid services, new external model dependencies, volumetric raymarching, or mandatory post-processing pipeline for this pass.
+- Prefer official Three.js addons/APIs and small custom GLSL only where required. Keep shader code GLSL-safe; add tests for any extracted pure atmosphere math.
+- Do not modify player movement, camera controls, map-facing, flight/swim transitions, wildlife AI, combat, terrain collision, or world bounds as part of atmosphere work.
+- Keep cloud/sky rendering independent of terrain collision and gameplay simulation.
+- Update `public/sw.js` cache version only if shipped application assets/code require a release cache boundary; an AGENTS-only documentation update does not need a cache bump.
+
+Atmosphere acceptance:
+- Visually inspect at ground level in savanna, from the highest accessible mountain, along the rocky transition, on the beach, while flying above land/ocean, and from the ocean surface.
+- Horizon remains coherent through camera turns and player movement; no visible fog wall, hard sky/terrain seam, cloud orbit, cloud popping, z-fighting or detached cloud strip.
+- Sunrise, midday, sunset, twilight and night are distinct and smoothly connected; sun direction, sky, clouds, terrain, fog and ocean agree.
+- Underwater colour/fog remains isolated and restores correctly on surfacing.
+- Check a real desktop browser and the owner's Android phone. CI alone is not visual acceptance.
+
+### Next milestone B — remaining hunter animation recovery (after atmosphere checkpoint)
+Known outstanding signal from recent device diagnostics: `Running.fbx` fails to load/retarget, with `ANIMATION RETARGET ERROR · run · run retarget produced fewer than two usable leg tracks`. A procedural gait fallback exists; preserve it as a safety net.
+
+1. Inspect every animation source actually used by the hunter (embedded GLB clips, local GLB flight clips and remote FBX fallbacks), source skeleton names, target skin/bones, clip duration and track paths. Do not assume a Mixamo naming scheme without inspecting the loaded source.
+2. Diagnose the run retarget failure from source/target skeleton mapping and track binding. Validate the mapping and usable left/right leg tracks before creating an action; normalise naming only where evidence supports it.
+3. Ensure mixer roots match the target skinned mesh/bone hierarchy. Preserve root-motion ownership in gameplay physics; animation must not move the gameplay root or alter camera/heading.
+4. Audit idle → walk → sprint, takeoff → flight/hover/descent → landing, swim strokes, death and recovery. Prevent competing mixers/actions from writing the same bones unintentionally; use explicit weights/fades and restore rest poses.
+5. Prefer reliable local/free assets already in the repository. Remote animation downloads must fail gracefully; a failed optional clip must never freeze or disable the working procedural fallback.
+6. Add focused tests for pure track classification/mapping/clip acceptance where possible. Verify the actual rendered hunter on desktop and Android; passing a retarget unit test is not proof of correct posing.
+
+Animation acceptance:
+- No missing/failed required animation assets; optional remote failures are clearly reported and have a working fallback.
+- Grounded walk and sprint show a natural alternating leg cycle; flight transitions are readable; swim animation works without corrupting land/flight poses.
+- No root drift, skating beyond expected movement, broken limbs, pose snapping, frozen mixer or console/WebGL errors.
+
+### Next milestone C — measured mobile optimisation (after animation checkpoint)
+Recent owner diagnostics on a 384×750 touch profile / 8 CPU threads / 4 GB device showed about 42 FPS average, 23.8 ms average frame, 33.4 ms p95/worst, 32 draw calls, 79,402 triangles, 290 geometries, 85 textures, 25 shader programs, 1,657 scene objects, 741 meshes, 158 instanced meshes, 66 skinned meshes and ~51 MB JS heap. Treat these as a baseline snapshot, not a guaranteed target or GPU-time measurement. The 3.6 ms render-submit figure is CPU submission time, not GPU frame time.
+
+Optimisation order:
+1. Re-run the same diagnostic workload after atmosphere and animation; compare like-for-like scene, device, viewport and duration. Track average and p95 frame time, dropped frames, CPU update/wildlife/pathfinding/render-submit, draw calls, triangles, geometries, textures, shader programs, scene objects and JS heap.
+2. Profile before cutting quality. Find per-frame allocations, repeated traversals, unnecessary matrix uploads, per-object update loops, shader compile stutter, texture pressure and hidden/offscreen objects.
+3. Use the existing proximity architecture consistently: distance tiers for terrain, vegetation, static props, wildlife, animation and effects; frustum/distance culling; deterministic seeds; shared geometry/materials; instancing for repeated static/animated populations.
+4. Move expensive decorative animation to bounded update rates or distance tiers. Do not update distant kelp/fish/cloud/ambient effects at full frame rate when their visual difference is imperceptible.
+5. Set explicit mobile budgets for visible draw calls, triangles, texture dimensions/memory, skinned characters and active animation mixers. Avoid adding post-processing or expensive transparent layers to solve visual problems.
+6. Keep adaptive quality conservative and observable: reduce optional particles/cloud detail/shadows/vegetation density when sustained frame-time thresholds are exceeded; restore gradually with hysteresis. Never reduce control responsiveness, simulation correctness, collision or essential wildlife behaviour.
+7. Check GPU resource disposal on chunk/scene teardown, texture reuse, shader variant count and context-loss recovery. Avoid per-frame garbage collection pressure.
+8. Keep touch pixel ratio cap at or below the current 1.0 until measurements justify a change. Preserve responsive controls and 60 Hz input/simulation feel; do not impose a blanket 30 FPS cap.
+9. Repeat Android checks at the owner's 384×750 touch profile and on desktop. Separately test install/update/offline behaviour; build success is not PWA acceptance.
+
+Mobile acceptance:
+- Maintain responsive controls and stable movement; no visual popping or missing nearby detail from LOD changes.
+- Demonstrate a measured improvement or a clearly justified quality/performance trade-off against the same baseline workload.
+- No WebGL errors/context loss, shader compilation failures, unbounded scene/resource growth or severe long tasks.
+- Owner's real Android device QA remains mandatory; never report it as complete without actual device evidence.
+
+### Execution sequence and protected boundaries
+- Complete A (atmosphere/horizon) as its own scoped branch/checkpoint and return it to `main); then B (animation), then C (mobile optimisation). Do not bundle all three into one broad refactor.
+- At each milestone: inspect current `main` and this contract, make scoped changes, review the diff, add/update focused tests, run CI/build, checkpoint to `main`, and report exactly what was and was not verified.
+- Do not reopen the completed ocean correction unless a specific new defect is demonstrated.
+- Do not claim visual/Android/offline acceptance from CI, code inspection, or a Vercel build.
