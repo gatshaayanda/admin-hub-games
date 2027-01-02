@@ -2955,11 +2955,8 @@ export default function ImpalaHuntGame() {
       if (heaviestAssets.length) lines.push("HEAVIEST SOURCE MODELS: " + heaviestAssets.join(" · "));
       if (recentRuntimeErrors.length) lines.push("RECENT ERRORS:", ...recentRuntimeErrors.slice(0, 6).map((entry) => "• " + entry));
       else lines.push("RECENT ERRORS: none captured");
-      latestDiagnosticText = "KHOI KHOI HUNT DEVICE DIAGNOSTICS
-" + lines.join("
-");
-      diagnosticsReport.textContent = lines.join("
-");
+      latestDiagnosticText = "KHOI KHOI HUNT DEVICE DIAGNOSTICS\n" + lines.join("\n");
+      diagnosticsReport.textContent = lines.join("\n");
       diagnosticsToggle.textContent = "PERF · " + fps.toFixed(0) + " FPS · " + (recentRuntimeErrors.length ? "ERR " + recentRuntimeErrors.length : "NO ERRORS");
       diagnosticsToggle.style.borderColor = recentRuntimeErrors.length || fps < 20 || p95 > 55 ? "#ff8a70" : "#d9e8bb99";
       diagnosticsToggle.style.color = recentRuntimeErrors.length || fps < 20 || p95 > 55 ? "#ffd5cb" : "#eff6e2";
