@@ -100,7 +100,7 @@ export function sampleKhoiTerrainHeight(x: number, z: number): number {
  */
 export function createKhoiTerrainGeometry(stops: TerrainColourStop[]): THREE.BufferGeometry {
   const geometry = new THREE.PlaneGeometry(460, 1000, 184, 400);
-  const positions = geometry.attributes.position as THREE.BufferAttribute;
+  const positions = geometry.attributes.position as any;
   const colours = new Float32Array(positions.count * 3);
   const colour = new THREE.Color();
   const rockColour = new THREE.Color("#77766d");
@@ -142,7 +142,7 @@ export function createKhoiTerrainGeometry(stops: TerrainColourStop[]): THREE.Buf
   }
 
   positions.needsUpdate = true;
-  geometry.setAttribute("color", new THREE.BufferAttribute(colours, 3));
+  geometry.setAttribute("color", new (THREE as any).BufferAttribute(colours, 3));
   geometry.computeVertexNormals();
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
