@@ -6854,3 +6854,16 @@ Mobile acceptance:
 5. Keep proximity rendering and touch budgets: share geometry/materials, instance repeated static assets, update distant life at reduced rates, and avoid a large transparent particle cloud or full-scene raymarching.
 6. Preserve village and hunter camp assets/placement, player movement, map-facing, wildlife AI, combat, terrain collision and ocean swim/flight transitions.
 7. Do not claim steps 3–7 complete merely because the asset inventory and PWA fix are committed. Visual integration, underwater art direction, tests, CI, deployed update prompt and real Android QA must each be verified independently.
+
+
+## Khoi Khoi Hunt — Coastline / Ocean Surface Contract
+
+- The CC0 Beach Segment GLB is one combined textured mesh (not separately addressable sand and water submeshes). Its 4 m footprint is instanced across the central beach frontage.
+- Beach placements are centred at Z=-598 so the seaward edge meets the continuous ocean surface boundary at Z=-600; avoid leaving a detached 6 m water/terrain gap.
+- The beach tile's glossy shallow-water portion is retained as part of the authored single mesh. Do not add a second overlapping wave-tile water mesh at this boundary.
+- The CC0 Ocean Wave Tile GLB contains separate body and glossy water meshes, 6,254 triangles per tile. It is an inspected reference asset, not currently part of runtime rendering: large repeated fields would add substantial geometry and risk obvious 4 m repetition on mobile.
+- The continuous ocean plane remains the sole authority for surface rendering, swimming and depth. Its vertex shader swell equations must match `sampleOceanSurfaceY` in `ocean-world.ts`; update both together if wave motion changes.
+- Ocean vertex colours encode the shared bathymetry: turquoise shallows transition through shelf teal to deep blue. Keep the surface opaque and double-sided so the underwater seabed does not visually bleed through it.
+- Preserve the shared bathymetry sampler, seabed, beach approach, player swim/flight transitions and proximity-rendered land systems when iterating on coastal appearance.
+- No detached shoreline ribbon or foam decal may be introduced without a demonstrated, camera-tested reason.
+- CI/build success does not establish visual or Android QA. Verify land-to-water transition from beach, waterline, underwater and aerial viewpoints on real devices before calling the coast visually accepted.
