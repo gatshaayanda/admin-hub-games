@@ -15,6 +15,7 @@ import { generateVillageTasks, getVillageTaskActionLabel, type VillageTask } fro
 import { LION_CARCASS_LIFETIME_MS, LION_MAX_HEALTH, getCarcassDecayProgress, getLegacyCarcassStartedAt } from "./predator-lifecycle";
 import { addCareerReward, EMPTY_HUNTER_CAREER, getEcosystemReading, readHunterCareer, type HunterCareerRecord } from "./wildlife-ecosystem";
 import { sampleKhoiTerrainHeight } from "./terrain";
+import { getOceanDepthBand, isInsideOcean, OCEAN_EAST, OCEAN_MAX_DEPTH, OCEAN_SHORE_Z, OCEAN_SOUTH, OCEAN_WEST, sampleOceanDepth, sampleOceanSurfaceY, updateOceanSwimState, type OceanSwimState } from "./ocean-world";
 import { createKhoiTerrainChunkSet, updateKhoiTerrainChunkSet, disposeKhoiTerrainChunkSet } from "./terrain-chunks";
 
 type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean; lift: number; aimX: number; aimY: number };
@@ -761,7 +762,7 @@ export default function ImpalaHuntGame() {
     // One continuous, vertex-coloured terrain surface replaces stacked biome
     // planes. The old coplanar strip edges and overlapping trail segments could
     // shimmer as the camera crossed them on mobile depth buffers.
-    const playerWorldBounds = { ...worldBounds, south: -642 };
+    const playerWorldBounds = { west: OCEAN_WEST, east: OCEAN_EAST, north: worldBounds.north, south: OCEAN_SOUTH };
     const terrainStops = [
       { z: 250, color: "#a58a59" }, { z: -190, color: "#a58a59" },
       { z: -230, color: "#91845a" }, { z: -350, color: "#91845a" },
@@ -802,13 +803,72 @@ export default function ImpalaHuntGame() {
     }));
     scene.add(coastTrail);
 
-    const ocean = new THREE.Mesh(
-      new THREE.PlaneGeometry(460, 280),
-      new THREE.MeshStandardMaterial({ color: "#347985", roughness: .32, metalness: .04 }),
-    );
+    // One continuous wave surface follows the same world-space shoreline and
+    // bathymetry used by swimming and the seabed. Shader displacement keeps the
+    // mobile geometry static while producing two intersecting swell directions.
+    const oceanGeometry = new THREE.PlaneGeometry(OCEAN_EAST - OCEAN_WEST, OCEAN_SHORE_Z - OCEAN_SOUTH, 64, 124);
+    const oceanTimeUniform = { value: 0 };
+    const oceanMaterial = new THREE.MeshPhongMaterial({ color: "#367f91", specular: "#9fc9d2", shininess: 48, transparent: true, opacity: .94, side: (THREE as any).DoubleSide });
+    oceanMaterial.onBeforeCompile = (shader) => {
+      shader.uniforms.uOceanTime = oceanTimeUniform;
+      shader.vertexShader = "uniform float uOceanTime;\n" + shader.vertexShader;
+      shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        float oceanA = sin(position.x * 0.035 + position.y * -0.018 + uOceanTime * 0.72) * 0.11;
+        float oceanB = sin(position.x * 0.014 - position.y * -0.031 + uOceanTime * 0.43) * 0.075;
+        float oceanC = sin((position.x - position.y) * 0.052 - uOceanTime * 0.91) * 0.035;
+        transformed.z += oceanA + oceanB + oceanC;`);
+    };
+    oceanMaterial.customProgramCacheKey = () => "khoi-ocean-swell-v1";
+    const ocean = new THREE.Mesh(oceanGeometry, oceanMaterial);
     ocean.rotation.x = -Math.PI / 2;
-    ocean.position.set(0, -.035, -740);
+    ocean.position.set(0, 0, (OCEAN_SHORE_Z + OCEAN_SOUTH) / 2);
+    ocean.frustumCulled = false;
     scene.add(ocean);
+
+    // A single continuous seabed mesh follows a deterministic continental shelf,
+    // descending slope, broad basin and a subtle offshore trench/ridge system.
+    const seabedGeometry = new THREE.PlaneGeometry(OCEAN_EAST - OCEAN_WEST, OCEAN_SHORE_Z - OCEAN_SOUTH, 64, 124);
+    const seabedPositions = seabedGeometry.attributes.position as THREE.BufferAttribute;
+    const seabedColours: number[] = [];
+    const shelfColour = new THREE.Color("#a28e70"), slopeColour = new THREE.Color("#596b68"), deepColour = new THREE.Color("#273f49");
+    for (let i = 0; i < seabedPositions.count; i++) {
+      const x = seabedPositions.getX(i);
+      const z = (OCEAN_SHORE_Z + OCEAN_SOUTH) / 2 - seabedPositions.getY(i);
+      const depth = sampleOceanDepth(x, z);
+      seabedPositions.setZ(i, -depth);
+      const colour = shelfColour.clone().lerp(slopeColour, THREE.MathUtils.smoothstep(depth, 8, 55)).lerp(deepColour, THREE.MathUtils.smoothstep(depth, 45, 155));
+      const grain = 0.96 + 0.04 * Math.sin(x * .19 + z * .11);
+      colour.multiplyScalar(grain);
+      seabedColours.push(colour.r, colour.g, colour.b);
+    }
+    seabedGeometry.setAttribute("color", new THREE.Float32BufferAttribute(seabedColours, 3));
+    seabedGeometry.computeVertexNormals();
+    const seabed = new THREE.Mesh(seabedGeometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: (THREE as any).DoubleSide }));
+    seabed.rotation.x = -Math.PI / 2;
+    seabed.position.set(0, 0, (OCEAN_SHORE_Z + OCEAN_SOUTH) / 2);
+    seabed.frustumCulled = false;
+    scene.add(seabed);
+
+    // Procedural submerged rock outcrops add scale and readable silhouettes.
+    const reefRockGeometry = new (THREE as any).IcosahedronGeometry(1, 1);
+    const reefRockMaterial = new THREE.MeshStandardMaterial({ color: "#52645f", roughness: 1, flatShading: true });
+    const reefRocks = new (THREE as any).InstancedMesh(reefRockGeometry, reefRockMaterial, 84);
+    const reefRockTransform = new THREE.Object3D();
+    for (let i = 0; i < 84; i++) {
+      const x = OCEAN_WEST + 18 + ((i * 73) % 484);
+      const z = -650 - ((i * 137) % 875);
+      const depth = sampleOceanDepth(x, z);
+      const radius = 1.8 + (i % 6) * .72;
+      reefRockTransform.position.set(x, -depth + radius * .38, z);
+      reefRockTransform.scale.set(radius * 1.35, radius * .7, radius);
+      reefRockTransform.rotation.set(i * .31, i * .73, i * .17);
+      reefRockTransform.updateMatrix();
+      reefRocks.setMatrixAt(i, reefRockTransform.matrix);
+    }
+    reefRocks.instanceMatrix.needsUpdate = true;
+    reefRocks.computeBoundingSphere();
+    reefRocks.castShadow = false;
+    scene.add(reefRocks);
     const coastalWaveGroup = new THREE.Group();
     scene.add(coastalWaveGroup);
     const farHillMat = new THREE.MeshStandardMaterial({ color: "#87906a", roughness: 1 });
@@ -1823,23 +1883,7 @@ export default function ImpalaHuntGame() {
       fallbackBeach.position.set(0, -.035, -592);
       scene.add(fallbackBeach);
     });
-    loadGrab3D(ASSET_URLS.oceanWaveTile, (waveTile) => {
-      const placements: StaticModelPlacement[] = [];
-      for (let column = 0; column < 18; column++) {
-        for (let row = 0; row < 3; row++) {
-          placements.push({ x: (column - 8.5) * 4, y: -.035, z: -594 - row * 4 });
-        }
-      }
-      addInstancedModelGrid(waveTile, placements, coastalWaveGroup);
-    }, () => {
-      for (let row = 0; row < 8; row++) {
-        const fallbackWave = new THREE.Mesh(new THREE.PlaneGeometry(72, .55), new THREE.MeshBasicMaterial({ color: "#d6e4d7", transparent: true, opacity: .26, depthWrite: false }));
-        fallbackWave.rotation.x = -Math.PI / 2;
-        fallbackWave.position.set(0, -.025, -594 - row * 2.2);
-        coastalWaveGroup.add(fallbackWave);
-      }
-    });
-    // Stagger dune groups along both sides of the approach, leaving a generous
+    // Shoreline foam is generated by the continuous ocean surface shader; no tiled wave assets are required.\n    // Stagger dune groups along both sides of the approach, leaving a generous
     // central sightline and walking lane all the way to the beach.
     const dunePositions: Array<[number, number, number, number]> = [
       [-23, -510, -.18, .9], [-31, -526, .12, 1.15], [-25, -544, -.35, .82],
@@ -2720,7 +2764,7 @@ export default function ImpalaHuntGame() {
     const target = new THREE.Vector3();
     const desiredCamera = new THREE.Vector3();
     const cameraLookTarget = new THREE.Vector3();
-    let coastalWadingActive = false;
+    let coastalWadingActive = false;\n    let oceanSwimming = false;\n    let oceanSwimState: OceanSwimState = { depth: 0 };
     const diagnosticDrawingBuffer = { x: 0, y: 0 };
     const forward = new THREE.Vector3();
     const aimDirection = new THREE.Vector3(), movementForward = new THREE.Vector3(), bowWorldOrigin = new THREE.Vector3();
@@ -2998,14 +3042,14 @@ export default function ImpalaHuntGame() {
         displayedCampTier = huntedTier; shelterTier.visible = displayedCampTier >= 1; supplyTier.visible = displayedCampTier >= 2; beaconTier.visible = displayedCampTier >= 3;
         setMessage(displayedCampTier === 1 ? "CAMP UPGRADED · Shade shelter unlocked." : displayedCampTier === 2 ? "CAMP UPGRADED · Supply cache unlocked." : "CAMP UPGRADED · Camp beacon unlocked. Master hunter status earned.");
       }
-      const nearCamp = Math.hypot(hunter.position.x - camp.position.x, hunter.position.z - camp.position.z) < 6.2 && flightMotion.height < 1.2;
-      const nearVillage = Math.hypot(hunter.position.x - villageCenter.x, hunter.position.z - villageCenter.z) < 15 && flightMotion.height < 1.2;
+      const nearCamp = !oceanSwimming && Math.hypot(hunter.position.x - camp.position.x, hunter.position.z - camp.position.z) < 6.2 && flightMotion.height < 1.2;
+      const nearVillage = !oceanSwimming && Math.hypot(hunter.position.x - villageCenter.x, hunter.position.z - villageCenter.z) < 15 && flightMotion.height < 1.2;
       if (nearCamp || nearVillage) { playerHealth = 100; sprintEnergy = 100; campRecoveryClock = 0; } else campRecoveryClock = 0;
 
-      const nearVillageDropoff = Math.hypot(hunter.position.x - villageDropPoint.x, hunter.position.z - villageDropPoint.z) < 4.8 && flightMotion.height < 1.2;
-      const nearVillageCraft = Math.hypot(hunter.position.x - villageCraftPoint.x, hunter.position.z - villageCraftPoint.z) < 4.5 && flightMotion.height < 1.2;
-      const nearSticks = Math.hypot(hunter.position.x - resourceSticksPoint.x, hunter.position.z - resourceSticksPoint.z) < 4.5 && flightMotion.height < 1.2;
-      const nearRocks = Math.hypot(hunter.position.x - resourceRocksPoint.x, hunter.position.z - resourceRocksPoint.z) < 4.5 && flightMotion.height < 1.2;
+      const nearVillageDropoff = !oceanSwimming && Math.hypot(hunter.position.x - villageDropPoint.x, hunter.position.z - villageDropPoint.z) < 4.8 && flightMotion.height < 1.2;
+      const nearVillageCraft = !oceanSwimming && Math.hypot(hunter.position.x - villageCraftPoint.x, hunter.position.z - villageCraftPoint.z) < 4.5 && flightMotion.height < 1.2;
+      const nearSticks = !oceanSwimming && Math.hypot(hunter.position.x - resourceSticksPoint.x, hunter.position.z - resourceSticksPoint.z) < 4.5 && flightMotion.height < 1.2;
+      const nearRocks = !oceanSwimming && Math.hypot(hunter.position.x - resourceRocksPoint.x, hunter.position.z - resourceRocksPoint.z) < 4.5 && flightMotion.height < 1.2;
       const hasResourcesToDeliver = resourceCarryRef.current.sticks > 0 || resourceCarryRef.current.rocks > 0;
       const nextInteraction = nearVillageDropoff && (carriedAnimals.length || hasResourcesToDeliver) ? "dropoff"
         : nearSticks ? "sticks" : nearRocks ? "rocks" : nearVillageCraft ? "craft" : null;
@@ -3098,8 +3142,8 @@ export default function ImpalaHuntGame() {
       forward.copy(movementForward);
       aimDirection.copy(forward);
       const inShallows = flightMotion.height < 1.2 && Math.hypot(hunter.position.x - waterhole.x, hunter.position.z - waterhole.z) < waterhole.radius + 2.4;
-      const inCoastalWater = flightMotion.height < 1.2 && hunter.position.z < -600;
-      const maxSpeed = (boosting ? 8.2 : 5.1) * (inShallows ? .88 : inCoastalWater ? .62 : 1);
+      const inCoastalWater = oceanSwimming || (flightMotion.height < 1.2 && hunter.position.z < OCEAN_SHORE_Z);
+      const maxSpeed = oceanSwimming ? (boosting ? 8.4 : 6.6) : (boosting ? 8.2 : 5.1) * (inShallows ? .88 : inCoastalWater ? .62 : 1);
       const targetSpeed = throttle * maxSpeed;
       // Keep velocity on the current steering axis. World-space X/Z easing
       // retained sideways momentum through turns and made the camera chase a
@@ -3116,6 +3160,7 @@ export default function ImpalaHuntGame() {
       // Axis-separated sliding keeps movement responsive instead of snagging on props.
       const clearAt = (x: number, z: number) => {
         if (x < playerWorldBounds.west || x > playerWorldBounds.east || z > playerWorldBounds.north || z < playerWorldBounds.south) return false;
+        if (oceanSwimming && isInsideOcean(x, z)) return true;
         const playerBottom = flightMotion.height + sampleKhoiTerrainHeight(x, z), playerTop = playerBottom + 1.55;
         const nearby = nearbyColliders(x, z);
         for (let i = 0; i < nearby.length; i++) {
@@ -3153,8 +3198,30 @@ export default function ImpalaHuntGame() {
         }
         return true;
       };
-      flightMotion = updateFlightMotion(flightMotion, input.lift, dt);
-      hunter.position.y = flightMotion.height + sampleKhoiTerrainHeight(hunter.position.x, hunter.position.z);
+      const enteredOcean = !oceanSwimming && hunter.position.z < OCEAN_SHORE_Z && flightMotion.height < .35;
+      if (enteredOcean) {
+        oceanSwimming = true;
+        oceanSwimState = { depth: 0 };
+        flightMotion = { height: 0, verticalVelocity: 0, state: "grounded" };
+        setMessage("ATLANTIC OCEAN · Surface swimming enabled. Hold ↓ to dive and ↑ to return to the surface.");
+      }
+      if (oceanSwimming) {
+        oceanSwimState = updateOceanSwimState(oceanSwimState, input.lift, dt);
+        const surfaceY = sampleOceanSurfaceY(hunter.position.x, hunter.position.z, elapsed);
+        hunter.position.y = surfaceY - 1.22 - oceanSwimState.depth;
+        // The shore is a walkable exit only at the surface. Flight remains
+        // available after leaving the water; it is never updated while diving.
+        if (hunter.position.z > OCEAN_SHORE_Z - 1.5 && oceanSwimState.depth < .35) {
+          oceanSwimming = false;
+          oceanSwimState = { depth: 0 };
+          flightMotion = { height: 0, verticalVelocity: 0, state: "grounded" };
+          hunter.position.y = sampleKhoiTerrainHeight(hunter.position.x, hunter.position.z);
+          setMessage("BACK ON THE BEACH · Flight controls are available again.");
+        }
+      } else {
+        flightMotion = updateFlightMotion(flightMotion, input.lift, dt);
+        hunter.position.y = flightMotion.height + sampleKhoiTerrainHeight(hunter.position.x, hunter.position.z);
+      }
       const moveX = vx * dt, moveZ = vz * dt;
       const substeps = Math.max(1, Math.ceil(Math.max(Math.abs(moveX), Math.abs(moveZ)) / .18));
       const stepX = moveX / substeps, stepZ = moveZ / substeps;
@@ -3170,11 +3237,14 @@ export default function ImpalaHuntGame() {
           else blockedZ = true;
         }
       }
-      const nowWading = flightMotion.height < 1.2 && hunter.position.z < -600;
-      if (nowWading !== coastalWadingActive) {
-        coastalWadingActive = nowWading;
-        if (nowWading) setMessage("SHALLOW COASTAL WATER · Movement slows as you wade. Turn back at the deeper-water edge.");
-        else if (hunter.position.z >= -600) setMessage("BACK ON THE BEACH · Follow the sand track inland.");
+      const nowWading = !oceanSwimming && flightMotion.height < 1.2 && hunter.position.z < OCEAN_SHORE_Z;
+      if (nowWading !== coastalWadingActive) coastalWadingActive = nowWading;
+      oceanTimeUniform.value = elapsed;
+      const underwater = oceanSwimming && oceanSwimState.depth > 1.8;
+      if (oceanSwimming) {
+        worldFog.color.set(underwater ? "#0b3445" : "#4d8792");
+        worldFog.near = underwater ? 2 : 18;
+        worldFog.far = underwater ? Math.max(24, 92 - oceanSwimState.depth * .22) : 260;
       }
       // Apply one gentle contact response per frame, not one per substep.
       if (blockedX) vx *= .72;
@@ -4533,7 +4603,7 @@ export default function ImpalaHuntGame() {
       uiTimer += dt;
       if (uiTimer > .8) {
         setSpeed(Math.round(actualSpeed * 3.6));
-        setFlightStatus(flightMotion.state.toUpperCase());
+        setFlightStatus(oceanSwimming ? (oceanSwimState.depth > 1.8 ? "DIVING" : "SWIMMING") : flightMotion.state.toUpperCase());
         setHealth(Math.round(playerHealth));
         forward.set(0, 0, -1).applyQuaternion(hunter.quaternion).normalize();
         setWorldMapPlayer({ x: hunter.position.x, z: hunter.position.z, forwardX: forward.x, forwardZ: forward.z, moveX: vx, moveZ: vz });
