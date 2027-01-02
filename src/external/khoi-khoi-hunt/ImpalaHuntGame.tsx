@@ -673,6 +673,22 @@ export default function ImpalaHuntGame() {
     // sky, fog, and rainfall together. Day lasts about two minutes per cycle.
     const dayCycleSeconds = 240;
     const weatherCycleSeconds = 300;
+    // A low-poly cloud deck follows the existing weather cycle. Instancing keeps
+    // the horizon populated without creating dozens of independent draw calls.
+    const cloudGeometry = new THREE.SphereGeometry(1, 9, 6);
+    const cloudMaterial = new THREE.MeshBasicMaterial({ color: "#f0eee4", transparent: true, opacity: .28, depthWrite: false });
+    const cloudDeck = new (THREE as any).InstancedMesh(cloudGeometry, cloudMaterial, isTouchDevice ? 18 : 30);
+    const cloudTransform = new THREE.Object3D();
+    for (let i = 0; i < cloudDeck.count; i++) {
+      const angle = i * 2.39996, radius = 42 + (i % 5) * 15;
+      cloudTransform.position.set(Math.cos(angle) * radius, 29 + (i % 4) * 2.2, Math.sin(angle) * radius - 125);
+      cloudTransform.scale.set(9 + (i % 4) * 2.5, 2.2 + (i % 3) * .7, 5 + (i % 5) * 1.5);
+      cloudTransform.updateMatrix(); cloudDeck.setMatrixAt(i, cloudTransform.matrix);
+    }
+    cloudDeck.instanceMatrix.needsUpdate = true;
+    cloudDeck.computeBoundingSphere();
+    scene.add(cloudDeck);
+
     const rainCount = isTouchDevice ? 72 : 144;
     const rainPositions = new Float32Array(rainCount * 6);
     for (let i = 0; i < rainCount; i++) {
@@ -825,6 +841,20 @@ export default function ImpalaHuntGame() {
     ocean.position.set(0, 0, (OCEAN_SHORE_Z + OCEAN_SOUTH) / 2);
     ocean.frustumCulled = false;
     scene.add(ocean);
+
+    // Broken foam patches mark the beach/water boundary. Their low-opacity
+    // geometry is deliberately sparse so it reads as surf, not a white wall.
+    const shorelineFoam = new THREE.Group();
+    const foamMaterial = new THREE.MeshBasicMaterial({ color: "#dcebe4", transparent: true, opacity: .38, depthWrite: false, side: (THREE as any).DoubleSide });
+    for (let i = 0; i < 18; i++) {
+      const foam = new THREE.Mesh(new THREE.PlaneGeometry(3.2 + (i % 4) * 1.1, .22 + (i % 3) * .12), foamMaterial);
+      foam.rotation.x = -Math.PI / 2;
+      foam.position.set(-235 + i * 27.5, .025 + (i % 3) * .002, OCEAN_SHORE_Z - 1.5 - (i % 4) * 1.6);
+      foam.rotation.z = (i % 5 - 2) * .07;
+      foam.userData.foamPhase = i * 1.37;
+      shorelineFoam.add(foam);
+    }
+    scene.add(shorelineFoam);
 
     // A single continuous seabed mesh follows a deterministic continental shelf,
     // descending slope, broad basin and a subtle offshore trench/ridge system.
@@ -3357,6 +3387,15 @@ export default function ImpalaHuntGame() {
         worldFog.near = 42 - cloudiness * 10;
         worldFog.far = 190 - cloudiness * 48 - (1 - daylight) * 12;
       }
+      cloudMaterial.opacity = .12 + cloudiness * .24;
+      cloudDeck.position.x = Math.sin(elapsed * .018) * 7;
+      cloudDeck.position.z = Math.cos(elapsed * .014) * 5;
+      shorelineFoam.children.forEach((foam) => {
+        const phase = foam.userData.foamPhase as number;
+        foam.position.y = .025 + Math.sin(elapsed * 2.2 + phase) * .012;
+        foam.scale.x = .88 + (Math.sin(elapsed * 1.7 + phase) + 1) * .12;
+        (foam.material as THREE.MeshBasicMaterial).opacity = .22 + (Math.sin(elapsed * 2.1 + phase) + 1) * .09;
+      });
       causticTime.value = elapsed;
       underwaterParticles.visible = underwater;
       (underwaterParticles.material as THREE.PointsMaterial).opacity = underwater ? .12 + Math.min(.22, oceanSwimState.depth * .001) : 0;
@@ -3507,6 +3546,25 @@ export default function ImpalaHuntGame() {
       }
       hunterMixer?.update(dt);
       hunterRetargetMixer?.update(dt);
+      // Procedural swim strokes are applied to the existing fully rigged
+      // skeleton after authored mixer updates. Rest quaternions are retained,
+      // so the swim pose blends back cleanly when the player surfaces.
+      if (oceanSwimming && loadStatus.hunter === "loaded") {
+        gaitPhase += dt * (2.8 + actualSpeed * .34);
+        const stroke = Math.sin(gaitPhase), recovery = Math.cos(gaitPhase);
+        archerBones.forEach((entry) => {
+          const angle = entry.forearm
+            ? (entry.side === "left" ? -.22 + stroke * .24 : -.22 - stroke * .24)
+            : (entry.side === "left" ? -.58 + stroke * .62 : -.58 - stroke * .62);
+          entry.bone.quaternion.copy(entry.rest).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), angle));
+        });
+        flightLegBones.forEach((entry) => {
+          const side = entry.side === "left" ? 1 : -1;
+          const kick = Math.sin(gaitPhase * 2 + (side > 0 ? 0 : Math.PI)) * .26;
+          const angle = entry.role === "upper" ? kick : entry.role === "lower" ? Math.max(0, -kick) * .72 : recovery * .045;
+          entry.bone.quaternion.copy(entry.rest).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), angle));
+        });
+      }
       // The standing idle action supplies the upright hover pose. Add only a
       // tiny visual bob; the gameplay root remains owned by flight physics.
       const hunterVisual = hunter.children.find((child: any) => child.userData?.hunterBaseY !== undefined) as THREE.Group | undefined;
