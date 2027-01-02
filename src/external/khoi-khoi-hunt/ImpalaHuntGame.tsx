@@ -3562,7 +3562,7 @@ export default function ImpalaHuntGame() {
           const side = entry.side === "left" ? 1 : -1;
           const kick = Math.sin(gaitPhase * 2 + (side > 0 ? 0 : Math.PI)) * .26;
           const angle = entry.role === "upper" ? kick : entry.role === "lower" ? Math.max(0, -kick) * .72 : recovery * .045;
-          entry.bone.quaternion.copy(entry.rest).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), angle));
+          entry.bone.quaternion.copy(entry.rest).multiply(new (THREE as any).Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), angle));
         });
       }
       // The standing idle action supplies the upright hover pose. Add only a
