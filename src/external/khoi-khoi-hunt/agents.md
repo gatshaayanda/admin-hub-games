@@ -653,3 +653,14 @@ The owner is the final visual reviewer. No Step 2 or unrelated roadmap work begi
 - Limitations: this is the first proximity/LOD terrain increment, not yet crack-free edge stitching, asynchronous background generation, disk-backed region streaming, or the full continent-wide mountain/valley/drainage pass. Chunk data remains resident in memory. Visual seam inspection and Android performance profiling remain required.
 - Ocean bathymetry, surface swimming, diving, underwater rendering, clouds, horizon atmosphere and expanded sunset lighting remain outstanding.
 
+
+
+## Terrain milestone 4 — regional escarpment continuity and LOD seam control — January 2, 2027
+
+- Extended the southern rocky transition with west/east outer spurs and benches, plus two shallow drainage washes. These are deterministic additions to the existing shared heightfield; the camp, village, waterhole and central coast corridor protections remain in place.
+- Replaced per-chunk mesh-normal calculation with fixed-step world-space central-difference normals. Adjacent chunks now derive matching normals at shared world coordinates even when their mesh resolutions differ.
+- Added a 34-unit downward skirt on all four chunk edges to cover residual T-junction gaps between different LOD resolutions. Skirts are part of each chunk geometry and share its material.
+- Added a neighbour-balancing pass so active edge-adjacent chunks cannot differ by more than one LOD tier.
+- Added automated coverage for chunk-neighbour LOD balance, skirt geometry, cross-LOD shared-edge height/normal equality, and the added regional landforms.
+- This remains bounded to the existing 460 × 1000 terrain footprint. It does not yet provide disk-backed region streaming, asynchronous worker generation, full biome ecology, large new mountain systems, or complete erosion/drainage simulation.
+- Ocean depth/swimming/diving, underwater rendering, cloud/horizon atmosphere and expanded sunset lighting remain outstanding. Visual seam inspection and Android performance QA are still required.
