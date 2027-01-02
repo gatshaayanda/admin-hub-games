@@ -396,3 +396,97 @@ The previous free-asset shortlist included collection pages and links that did n
 - Bumped the service-worker cache from `admin-hub-games-v96` to `admin-hub-games-v97` so installed PWAs can receive the source update.
 - **QA status: awaiting owner Android PWA QA.** The GitHub source change does not prove that the deployed build is available or that the hunter can reach the sand on-device.
 - Owner QA route: travel south from the current field world through the southern scrub and dunes; confirm the hunter can stand on the beach/shoreline without being blocked at the former Z = -590 boundary, and cannot walk beyond the shoreline into the ocean. Recheck normal ground movement and flight near the coast. Confirm the installed app receives v97 after the deployment is available.
+
+## OWNER PRIORITY — STEP 1: COMPLETE CONTINENT ENVIRONMENT DEVELOPMENT — January 2, 2027
+
+### Priority and scope
+
+**The first major development stage is the complete environment of the playable continent, from edge to edge and across every traversable region.** This supersedes the narrower earlier suggestion to begin with a terrain-material-only pass. Do not treat Step 1 as a single ground-texture replacement.
+
+The owner wants the whole continent to become a coherent, detailed, believable environment before moving on to other development categories. Environment development remains the active priority until the owner has inspected and accepted the result. Do not start a parallel character, wildlife-roster, animation, audio, combat, survival, UI or unrelated gameplay upgrade during this stage.
+
+### What “the whole continent” means
+
+Inspect and improve the existing world as one connected geographic environment, not as a collection of isolated showcase locations. Cover the full playable landmass and all regions currently represented in the world, including (where present in the current map) the Botswana savanna/Kalahari interior, southern transition and rocky scrub, South African/Namaqualand-inspired semi-arid region, escarpments and hills, riverbeds/waterholes, village and camp surroundings, dunes, rocky Atlantic headlands, beach and coast.
+
+Do not assume these examples are the complete map or limit work to them. First map the actual world coordinates, terrain extents, elevation, existing biome/prop placements and traversal routes from the current source. Identify environmental gaps and inconsistencies across the entire continent. Botswana is landlocked; the existing compressed playable journey to the South African West Coast must retain a geographically legible transition rather than implying Botswana has a coastline.
+
+The environment quality target includes all of the following:
+
+- **Landform and terrain:** believable elevation, ridgelines, escarpments, valleys, plains, slopes, drainage lines, dry riverbeds, depressions, rock shelves and transitions. Terrain should read as a continuous landscape at both ground level and from flight.
+- **Ground surfaces:** regionally appropriate soil, sand, gravel, exposed stone, dry grass, scrub, compacted tracks, riverbed sediment, dune sand, beach sand and wet shoreline. Use layered/blended materials where they improve the result; do not apply one generic texture over the continent.
+- **Vegetation:** coherent regional plant distribution, density, scale, silhouette and spacing. Avoid repetitive grids, obvious cloning, floating plants, vegetation embedded in rocks, and abrupt biome changes. Use suitable local vegetation rather than generic temperate forests or plants that do not belong in the region.
+- **Geological detail:** rocks, boulders, outcrops, cliffs, scree, erosion, formations and coastal headlands should be placed as part of the terrain rather than scattered decoration.
+- **Water and coast:** believable waterholes, riverbeds and coastal water; shoreline gradients, beach/dune transitions, wet sand, wave/foam presentation and depth variation. Preserve existing coastal assets and make the coast read as a natural continuation of the land.
+- **Human/environment traces:** existing village, camp, paths and tracks should sit naturally within the terrain. This stage may improve their environmental integration and surrounding ground, but must not redesign unrelated UI or gameplay systems.
+- **Atmosphere and sky:** regional distance visibility, horizon, haze, cloud presentation and lighting should support the existing day/night and weather systems. Improve the environment's appearance without replacing those systems.
+- **Continuity and scale:** eliminate visible world seams, abrupt material boundaries, terrain intersections, floating or buried assets, implausible scale changes and empty/unintentionally unfinished areas. The continent must look intentional from close range, normal exploration distance and flight altitude.
+
+### Required first action: full-world environment audit
+
+Before making visual changes, inspect the actual terrain and environment implementation in `ImpalaHuntGame.tsx`, supporting local modules/assets, root and game-specific agent instructions, and current service-worker asset coverage.
+
+Create a world coverage map/inventory from the real source. Record:
+1. World coordinate extents and playable boundaries.
+2. Existing terrain generation, height/elevation and material approach.
+3. Regions/biomes and where their transitions occur.
+4. Existing environment asset types, source paths, placement methods and approximate counts where discoverable.
+5. Current ground/water/coast coverage and any visibly or structurally unfinished regions.
+6. Existing rendering/proximity/visibility behaviour and its actual coverage; do not assume that a system exists merely because a plan describes it.
+7. Mobile rendering constraints and the latest owner-supplied performance baseline.
+
+Use that audit to establish a continent-wide implementation plan and measurable coverage checklist. Do not make speculative changes before understanding how the current world is constructed.
+
+### Environment production and asset rules
+
+- Use genuinely free tools and assets only. No paid subscriptions, paid APIs, paid credits, paid asset packs, paid download tiers or assets whose free download status is ambiguous.
+- Prefer Blender and locally processed assets; use verified free/CC0 sources such as Poly Haven and ambientCG where suitable. Check each chosen asset's actual page and direct download before relying on it. Do not send the owner to irrelevant collection pages when an exact usable asset link exists.
+- Build a consistent visual language across terrain, vegetation, rocks, structures and coast. Avoid mixing unrelated asset styles.
+- Prefer a reusable material/placement pipeline over individually hand-authoring thousands of unrelated scene objects. Keep texture resolution, geometry density, draw calls and memory appropriate for the supported Android device.
+- Use baked or precomputed detail where it provides a good visual return. Do not introduce expensive real-time volumetrics, reflections, high-poly blanket coverage or other effects without measured justification.
+- Keep all required assets local to the repository at runtime. Preserve offline play and update service-worker coverage/cache version whenever asset or source changes require it.
+- Do not bundle placeholder paths or claim an asset is integrated until its binary is present, validated, loaded by the actual game and included in the offline strategy.
+
+### Non-negotiable preservation constraints
+
+Environment work must preserve existing gameplay architecture unless the owner separately approves a specifically justified change:
+
+- World coordinates, traversable routes and player movement, including the newly reachable existing coast.
+- Collision behaviour and collision-relevant terrain/obstacle assumptions.
+- Wildlife occupancy/navigation boundaries, simulation cadence, proximity tiers and population rules.
+- Hunting/projectile behaviour, survival systems, village/camp interactions and save/persistence.
+- Flight physics, animation/controller behaviour, camera and controls.
+- Existing day/night and weather mechanics.
+- Installed-PWA offline functionality and the established mobile performance safeguards.
+
+If terrain geometry or materials need a structural change that could affect collision, movement, wildlife navigation or world coordinates, isolate the visual representation from gameplay collision where possible. Do not silently change gameplay semantics to make the environment look better.
+
+### Performance and quality acceptance
+
+The environment must improve visual quality across the full continent without making the Android experience materially worse. Use the owner's actual device diagnostics as the comparison point, not invented benchmark numbers. A previously supplied 384 × 750 touch-device baseline recorded approximately 44.6 FPS average and 33.3 ms p95; other captures differ, so record the exact run and conditions when comparing.
+
+Measure and report relevant values before/after, including FPS/frame-time distribution, draw calls, triangles, geometries, textures, scene objects, memory indicators where available, and long tasks. Prioritise stable frame pacing and sensible asset budgets over an unmeasured claim of 60 FPS.
+
+Acceptance requires:
+- No large region of the playable continent left with an obviously unfinished or placeholder environment.
+- Coherent, legible transitions between every existing biome/region.
+- Terrain and environmental assets sit correctly on the ground and do not float, intersect badly or block established routes unexpectedly.
+- The world reads convincingly from ground level and from the existing flight camera.
+- No regression to movement, collision, wildlife, coast access, flight, weather, day/night or offline operation.
+- Automated checks/build/CI pass and the owner can inspect the deployed result on the Android PWA. CI is not visual QA; do not claim completion before owner review.
+
+### Iteration discipline for this stage
+
+1. **Audit:** map the full existing continent and establish a source-backed baseline.
+2. **Plan:** define regional coverage and the exact visual/technical change boundary for the next increment.
+3. **Implement:** make a controlled environment-only change. Avoid combining unrelated environment subsystems in one risky edit.
+4. **Inspect:** compare the same locations and viewpoints at ground level and from flight; check transitions and asset placement across the affected region.
+5. **Measure:** run relevant checks and compare mobile performance with the recorded baseline.
+6. **Checkpoint:** update this document with exactly what changed, what remains, commit/CI/deployment evidence and explicit owner-QA status.
+7. **Expand coverage:** continue region by region until the entire continent meets the agreed quality bar.
+
+The owner remains the final visual reviewer. Do not move to Step 2 (sky/lighting as a separate development stage), or to characters, wildlife, animation, audio or other roadmap stages, merely because one area or one environment subsystem looks finished. Those stages wait until the owner accepts the complete continent environment.
+
+### Work log
+
+- 2027-01-02: Owner explicitly reset the first development priority to the **entire continent environment, every region and every inch of the playable world**. The earlier terrain-material-only first-task proposal is superseded. This section is the active scope and acceptance contract for Step 1.
