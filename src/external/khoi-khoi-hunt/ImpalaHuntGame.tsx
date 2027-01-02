@@ -769,7 +769,7 @@ export default function ImpalaHuntGame() {
       { z: -620, color: "#d6c39b" }, { z: -750, color: "#d6c39b" },
     ].map((stop) => ({ z: stop.z, color: new THREE.Color(stop.color) }));
     const groundGeometry = new THREE.PlaneGeometry(460, 1000, 1, 400);
-    const groundPositions = groundGeometry.attributes.position as THREE.BufferAttribute;
+    const groundPositions = groundGeometry.attributes.position as any;
     const terrainColors: number[] = [];
     const terrainColor = new THREE.Color();
     for (let vertex = 0; vertex < groundPositions.count; vertex++) {
@@ -783,7 +783,7 @@ export default function ImpalaHuntGame() {
       terrainColor.copy(from.color).lerp(to.color, blend);
       terrainColors.push(terrainColor.r, terrainColor.g, terrainColor.b);
     }
-    groundGeometry.setAttribute("color", new THREE.Float32BufferAttribute(terrainColors, 3));
+    groundGeometry.setAttribute("color", new (THREE as any).Float32BufferAttribute(terrainColors, 3));
     const ground = new THREE.Mesh(groundGeometry, new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }));
     ground.rotation.x = -Math.PI / 2; ground.position.set(0, -.08, -250); ground.receiveShadow = true; scene.add(ground);
     // A single triangulated ribbon follows the natural gap between dune banks.
@@ -808,8 +808,8 @@ export default function ImpalaHuntGame() {
         coastTrailIndices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
       }
     });
-    const coastTrailGeometry = new THREE.BufferGeometry();
-    coastTrailGeometry.setAttribute("position", new THREE.Float32BufferAttribute(coastTrailPositions, 3));
+    const coastTrailGeometry = new (THREE as any).BufferGeometry();
+    coastTrailGeometry.setAttribute("position", new (THREE as any).Float32BufferAttribute(coastTrailPositions, 3));
     coastTrailGeometry.setIndex(coastTrailIndices);
     coastTrailGeometry.computeVertexNormals();
     const coastTrail = new THREE.Mesh(coastTrailGeometry, new THREE.MeshStandardMaterial({
@@ -1744,7 +1744,7 @@ export default function ImpalaHuntGame() {
     scene.add(reedInstances);
     const waterRipples: THREE.Mesh[] = [];
     const coastalPlayerRipple = new THREE.Mesh(
-      new THREE.RingGeometry(.48, .6, 24),
+      new (THREE as any).RingGeometry(.48, .6, 24),
       new THREE.MeshBasicMaterial({ color: "#d2e9df", transparent: true, opacity: .28, depthWrite: false, side: (THREE as any).DoubleSide }),
     );
     coastalPlayerRipple.rotation.x = -Math.PI / 2;
