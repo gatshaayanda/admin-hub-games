@@ -824,15 +824,15 @@ export default function ImpalaHuntGame() {
     // mobile geometry static while producing two intersecting swell directions.
     const oceanGeometry = new THREE.PlaneGeometry(OCEAN_EAST - OCEAN_WEST, OCEAN_SHORE_Z - OCEAN_SOUTH, 64, 124);
     const oceanTimeUniform = { value: 0 };
-    const oceanMaterial = new (THREE as any).MeshPhongMaterial({ color: "#367f91", specular: "#9fc9d2", shininess: 48, transparent: true, opacity: .94, side: (THREE as any).DoubleSide });
+    const oceanMaterial = new (THREE as any).MeshPhongMaterial({ color: "#286d82", specular: "#8ebbc5", shininess: 28, transparent: false, opacity: 1, side: (THREE as any).DoubleSide });
     oceanMaterial.onBeforeCompile = (shader: any) => {
       shader.uniforms.uOceanTime = oceanTimeUniform;
       shader.vertexShader = "uniform float uOceanTime;\n" + shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
         float oceanWorldZ = -1100.0 - position.y;
-        float oceanA = sin(position.x * 0.035 + oceanWorldZ * 0.018 + uOceanTime * 0.72) * 0.11;
-        float oceanB = sin(position.x * 0.014 - oceanWorldZ * 0.031 + uOceanTime * 0.43) * 0.075;
-        float oceanC = sin((position.x + oceanWorldZ) * 0.052 - uOceanTime * 0.91) * 0.035;
+        float oceanA = sin(position.x * 0.021 + oceanWorldZ * 0.012 + uOceanTime * 0.48) * 0.075;
+        float oceanB = sin(position.x * 0.009 - oceanWorldZ * 0.019 + uOceanTime * 0.31) * 0.045;
+        float oceanC = sin((position.x * 0.7 + oceanWorldZ) * 0.031 - uOceanTime * 0.58) * 0.018;
         transformed.z += oceanA + oceanB + oceanC;`);
     };
     oceanMaterial.customProgramCacheKey = () => "khoi-ocean-swell-v1";
@@ -841,20 +841,6 @@ export default function ImpalaHuntGame() {
     ocean.position.set(0, 0, (OCEAN_SHORE_Z + OCEAN_SOUTH) / 2);
     ocean.frustumCulled = false;
     scene.add(ocean);
-
-    // Broken foam patches mark the beach/water boundary. Their low-opacity
-    // geometry is deliberately sparse so it reads as surf, not a white wall.
-    const shorelineFoam = new THREE.Group();
-    const foamMaterial = new THREE.MeshBasicMaterial({ color: "#dcebe4", transparent: true, opacity: .38, depthWrite: false, side: (THREE as any).DoubleSide });
-    for (let i = 0; i < 18; i++) {
-      const foam = new THREE.Mesh(new THREE.PlaneGeometry(3.2 + (i % 4) * 1.1, .22 + (i % 3) * .12), foamMaterial);
-      foam.rotation.x = -Math.PI / 2;
-      foam.position.set(-235 + i * 27.5, .025 + (i % 3) * .002, OCEAN_SHORE_Z - 1.5 - (i % 4) * 1.6);
-      foam.rotation.z = (i % 5 - 2) * .07;
-      foam.userData.foamPhase = i * 1.37;
-      shorelineFoam.add(foam);
-    }
-    scene.add(shorelineFoam);
 
     // A single continuous seabed mesh follows a deterministic continental shelf,
     // descending slope, broad basin and a subtle offshore trench/ridge system.
@@ -985,20 +971,9 @@ export default function ImpalaHuntGame() {
     underwaterParticles.visible = false;
     scene.add(underwaterParticles);
 
-    // A restrained animated caustic pattern is applied to the seabed material;
-    // it is a single inexpensive fragment expression rather than a render pass.
+    // Keep the seabed matte and stable in this pass. Animated caustics were
+    // visible through the transparent surface as an unexplained moving brown patch.
     const seabedMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: (THREE as any).DoubleSide });
-    const causticTime = { value: 0 };
-    seabedMaterial.onBeforeCompile = (shader: any) => {
-      shader.uniforms.uCausticTime = causticTime;
-      shader.fragmentShader = "uniform float uCausticTime;\\n" + shader.fragmentShader;
-      shader.fragmentShader = shader.fragmentShader.replace("#include <dithering_fragment>", `
-        float causticA = sin(vViewPosition.x * 0.31 + uCausticTime * 0.7) * sin(vViewPosition.y * 0.24 - uCausticTime * 0.52);
-        float causticB = sin((vViewPosition.x + vViewPosition.y) * 0.19 + uCausticTime * 0.38);
-        gl_FragColor.rgb += vec3(0.035, 0.095, 0.105) * max(0.0, causticA * causticB);
-        #include <dithering_fragment>`);
-    };
-    seabedMaterial.customProgramCacheKey = () => "khoi-seabed-caustics-v1";
     seabed.material = seabedMaterial;
     const farHillMat = new THREE.MeshStandardMaterial({ color: "#87906a", roughness: 1 });
     for (let i = 0; i < 9; i++) {
@@ -3330,7 +3305,10 @@ export default function ImpalaHuntGame() {
         }
         return true;
       };
-      const enteredOcean = !oceanSwimming && hunter.position.z < OCEAN_SHORE_Z && flightMotion.height < .35;
+      // Ocean is a water volume, not a fly-over zone: any horizontal entry
+      // into its mapped bounds transitions to surface swimming, regardless of
+      // the previous flight height. This prevents the player escaping above it.
+      const enteredOcean = !oceanSwimming && isInsideOcean(hunter.position.x, hunter.position.z);
       if (enteredOcean) {
         oceanSwimming = true;
         oceanSwimState = { depth: 0 };
@@ -3390,13 +3368,6 @@ export default function ImpalaHuntGame() {
       cloudMaterial.opacity = .12 + cloudiness * .24;
       cloudDeck.position.x = Math.sin(elapsed * .018) * 7;
       cloudDeck.position.z = Math.cos(elapsed * .014) * 5;
-      shorelineFoam.children.forEach((foam: THREE.Object3D) => {
-        const phase = foam.userData.foamPhase as number;
-        foam.position.y = .025 + Math.sin(elapsed * 2.2 + phase) * .012;
-        foam.scale.x = .88 + (Math.sin(elapsed * 1.7 + phase) + 1) * .12;
-        (foam.material as THREE.MeshBasicMaterial).opacity = .22 + (Math.sin(elapsed * 2.1 + phase) + 1) * .09;
-      });
-      causticTime.value = elapsed;
       underwaterParticles.visible = underwater;
       (underwaterParticles.material as any).opacity = underwater ? .12 + Math.min(.22, oceanSwimState.depth * .001) : 0;
       kelpPlants.forEach((plant) => {
