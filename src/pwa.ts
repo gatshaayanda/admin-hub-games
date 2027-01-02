@@ -5,6 +5,7 @@ type BeforeInstallPromptEventLike = Event & {
 let deferredInstallPrompt: BeforeInstallPromptEventLike | undefined;
 let registration: ServiceWorkerRegistration | undefined;
 let installSurfaceReady = false;
+let lastUpdateCheckAt = 0;
 
 const dispatchPwaEvent = (name: string, detail?: Record<string, unknown>) => {
   window.dispatchEvent(new CustomEvent(name, { detail }));
@@ -20,13 +21,15 @@ function showUpdateNotice(waiting: ServiceWorker) {
   const notice = document.createElement('div');
   notice.id = 'ahg-pwa-update';
   notice.className = 'ahg-pwa-notice';
-  notice.innerHTML = '<span>NEW VERSION READY</span><button type="button">RELOAD</button>';
+  notice.setAttribute('role', 'status');
+  notice.setAttribute('aria-live', 'polite');
+  notice.innerHTML = '<span>GAME UPDATE READY</span><button type="button">RELOAD GAME</button>';
 
   const button = notice.querySelector('button');
   button?.addEventListener('click', () => {
     waiting.postMessage({ type: 'SKIP_WAITING' });
     button.disabled = true;
-    button.textContent = 'LOADING…';
+    button.textContent = 'UPDATING…';
   }, { once: true });
 
   document.body.append(notice);
@@ -53,6 +56,13 @@ export function showInstallNotice() {
   document.body.append(notice);
 }
 
+function checkForServiceWorkerUpdate(reg: ServiceWorkerRegistration) {
+  const now = Date.now();
+  if (now - lastUpdateCheckAt < 15000) return;
+  lastUpdateCheckAt = now;
+  void reg.update().catch(() => undefined);
+}
+
 function wireServiceWorkerUpdate(reg: ServiceWorkerRegistration) {
   registration = reg;
 
@@ -75,7 +85,7 @@ async function registerServiceWorker() {
   try {
     registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
     wireServiceWorkerUpdate(registration);
-    await registration.update().catch(() => undefined);
+    checkForServiceWorkerUpdate(registration);
   } catch {
     dispatchPwaEvent('admin-hub-games:pwa-unavailable');
   }
@@ -142,6 +152,21 @@ export function registerPwa() {
     dispatchPwaEvent('admin-hub-games:pwa-installed');
   });
 
+  window.addEventListener('pageshow', () => {
+    if (registration) checkForServiceWorkerUpdate(registration);
+    else if (navigator.serviceWorker.controller) {
+      void navigator.serviceWorker.ready.then((reg) => checkForServiceWorkerUpdate(reg));
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (registration) checkForServiceWorkerUpdate(registration);
+    else if (navigator.serviceWorker.controller) {
+      void navigator.serviceWorker.ready.then((reg) => checkForServiceWorkerUpdate(reg));
+    }
+  });
+
   window.addEventListener('online', () => dispatchPwaEvent('admin-hub-games:connectivity', { online: true }));
   window.addEventListener('offline', () => dispatchPwaEvent('admin-hub-games:connectivity', { online: false }));
 
@@ -157,5 +182,5 @@ export function registerPwa() {
     void navigator.serviceWorker.ready.then(wireServiceWorkerUpdate);
   }
 
-  void registration;
+  // Update checks are triggered on registration, page return and foreground resume.
 }
