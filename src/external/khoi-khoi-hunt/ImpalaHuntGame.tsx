@@ -808,8 +808,8 @@ export default function ImpalaHuntGame() {
     // mobile geometry static while producing two intersecting swell directions.
     const oceanGeometry = new THREE.PlaneGeometry(OCEAN_EAST - OCEAN_WEST, OCEAN_SHORE_Z - OCEAN_SOUTH, 64, 124);
     const oceanTimeUniform = { value: 0 };
-    const oceanMaterial = new THREE.MeshPhongMaterial({ color: "#367f91", specular: "#9fc9d2", shininess: 48, transparent: true, opacity: .94, side: (THREE as any).DoubleSide });
-    oceanMaterial.onBeforeCompile = (shader) => {
+    const oceanMaterial = new (THREE as any).MeshPhongMaterial({ color: "#367f91", specular: "#9fc9d2", shininess: 48, transparent: true, opacity: .94, side: (THREE as any).DoubleSide });
+    oceanMaterial.onBeforeCompile = (shader: any) => {
       shader.uniforms.uOceanTime = oceanTimeUniform;
       shader.vertexShader = "uniform float uOceanTime;\n" + shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -829,7 +829,7 @@ export default function ImpalaHuntGame() {
     // A single continuous seabed mesh follows a deterministic continental shelf,
     // descending slope, broad basin and a subtle offshore trench/ridge system.
     const seabedGeometry = new THREE.PlaneGeometry(OCEAN_EAST - OCEAN_WEST, OCEAN_SHORE_Z - OCEAN_SOUTH, 64, 124);
-    const seabedPositions = seabedGeometry.attributes.position as THREE.BufferAttribute;
+    const seabedPositions = seabedGeometry.attributes.position as any;
     const seabedColours: number[] = [];
     const shelfColour = new THREE.Color("#a28e70"), slopeColour = new THREE.Color("#596b68"), deepColour = new THREE.Color("#273f49");
     for (let i = 0; i < seabedPositions.count; i++) {
@@ -842,7 +842,7 @@ export default function ImpalaHuntGame() {
       colour.multiplyScalar(grain);
       seabedColours.push(colour.r, colour.g, colour.b);
     }
-    seabedGeometry.setAttribute("color", new THREE.Float32BufferAttribute(seabedColours, 3));
+    seabedGeometry.setAttribute("color", new (THREE as any).Float32BufferAttribute(seabedColours, 3));
     seabedGeometry.computeVertexNormals();
     const seabed = new THREE.Mesh(seabedGeometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: (THREE as any).DoubleSide }));
     seabed.rotation.x = -Math.PI / 2;
@@ -3699,15 +3699,13 @@ export default function ImpalaHuntGame() {
         ripple.scale.setScalar(.65 + pulse * 1.45);
         (ripple.material as THREE.MeshBasicMaterial).opacity = (1 - pulse) * .34;
       });
-      const playerIsWading = flightMotion.height < 1.2 && hunter.position.z < -600;
+      const playerIsWading = oceanSwimming && oceanSwimState.depth < 1.8;
       coastalPlayerRipple.visible = playerIsWading;
       if (playerIsWading) {
-        coastalPlayerRipple.position.set(hunter.position.x, .006, hunter.position.z);
+        coastalPlayerRipple.position.set(hunter.position.x, sampleOceanSurfaceY(hunter.position.x, hunter.position.z, elapsed) + .006, hunter.position.z);
         coastalPlayerRipple.scale.setScalar(.82 + Math.sin(elapsed * 3.2) * .12);
         (coastalPlayerRipple.material as THREE.MeshBasicMaterial).opacity = .2 + (Math.sin(elapsed * 3.2) + 1) * .07;
       }
-      coastalWaveGroup.position.x = Math.sin(elapsed * .18) * .16;
-      coastalWaveGroup.position.z = Math.sin(elapsed * .14) * .12;
       tumbleweeds.forEach((plant, index) => {
         plant.rotation.z += dt * (0.42 + index * 0.08);
         plant.position.x += Math.sin(now * 0.00045 + index) * dt * 0.18;
