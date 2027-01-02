@@ -6721,3 +6721,12 @@ Status: implementation committed to main; automated checks and deployed/device v
 - Mobile limits: fewer fish and suspended particles on touch devices; coral, kelp, fish and clouds use shared/instanced geometry where possible. No post-processing render pass or new external model dependency was introduced.
 - Acceptance still outstanding: run CI/typecheck/tests and production build; inspect a real browser preview; verify underwater appearance, rigged animation and surface/beach/flight transitions on the owner's Android device; verify an online install/launch followed by airplane-mode reopen. Do not claim visual, mobile or offline acceptance until those tests are actually performed.
 - Atmospheric work remains partial: the cloud deck now responds to the weather cycle, and existing sky/sun/fog continue to follow the day/night cycle. A fully developed horizon/sky gradient, volumetric haze, sun path/reflection and sunset lighting pass remains outstanding.
+
+
+## Ocean correction and transition pass — January 2, 2027
+
+- Replaced the semi-transparent ocean surface with an opaque water surface so the seabed and its details cannot bleed through as surface-level moving patches. Reduced specular intensity and wave amplitude/frequency for a calmer mobile-friendly read.
+- Removed the 18 detached shoreline foam planes; they read as an artificial repeated strip rather than a continuous surf boundary. Shoreline polish is deferred until a coherent shore-following treatment can be implemented and visually reviewed.
+- Removed animated view-space seabed caustics for this pass. The previous moving pattern could appear through the transparent surface as an unexplained brown moving feature. The seabed remains matte and region-coloured.
+- Ocean entry is contact-based: players retain flight above the water and enter swimming only when they reach the surface. At the surface, an intentional ascend input now initiates takeoff directly from the water; diving still requires surfacing first. Beach exit remains available by swimming to shore.
+- This is a targeted visual/transition correction, not proof of Android visual QA. Recheck the ocean boundary, surface appearance, beach return and device performance on the owner's phone before declaring acceptance.
