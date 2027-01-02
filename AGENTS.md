@@ -6701,3 +6701,10 @@ Status: implementation committed to main; automated checks and deployed/device v
 - Verification boundary: run repository CI/build against the exact pushed commit. Owner must visually verify arrow alignment and coast-button visibility/function on the installed Android PWA; source and CI do not prove device QA.
 - Replaced the zero-size CSS border triangle for the world-map player with a 20×26px clipped shape. Its nonzero box gives rotation a real centre; keep the red tip aligned to the hunter's local -Z forward vector using `atan2(-sin(heading), cos(heading))`. The gold movement vector remains independent. Check north/east/south/west headings on Android; CI is not device QA.
 
+
+
+### Khoi Khoi Hunt — World-map forward vector & grounded sprint recovery — January 2, 2027
+- Render a clearly readable arrow with an explicit tip, and derive its map bearing from the hunter root's actual local -Z world-forward vector (quaternion), not a separately inferred heading. Keep the gold movement vector independent.
+- Grounded sprint must remain visibly animated if the optional remote Running.fbx fails or retargets without usable leg tracks. Reject run clips with fewer than two usable leg tracks and drive the mapped hunter leg bones with a speed-driven procedural sprint fallback. Do not disable all grounded gait merely because the character GLB loaded.
+- The sprint hold button captures its pointer until pointer-up/cancel so touch movement outside the button bounds cannot silently cancel sprint.
+- Bump the service-worker cache version for this release so installed PWAs install the new worker and discard the prior app cache. CI/deployment are not Android visual QA.
