@@ -111,8 +111,8 @@ export function sampleKhoiTerrainHeight(x: number, z: number): number {
   // softened cross-sections preserve walkable valley floors instead of sharp trenches.
   const westValleyX = -78 + Math.sin((z + 360) * 0.014) * 18;
   const eastValleyX = 91 + Math.sin((z + 348) * 0.012) * 16;
-  const westDrainage = 2.05 * Math.exp(-Math.pow((x - westValleyX) / 13, 2)) * mountainRegion;
-  const eastDrainage = 1.85 * Math.exp(-Math.pow((x - eastValleyX) / 14, 2)) * mountainRegion;
+  const westDrainage = 3.9 * Math.exp(-Math.pow((x - westValleyX) / 13, 2)) * mountainRegion;
+  const eastDrainage = 3.45 * Math.exp(-Math.pow((x - eastValleyX) / 14, 2)) * mountainRegion;
   const ridgeDetail = fbm(x * 0.036 + 13, z * 0.036 - 21) * mountainRegion * 1.45;
 
   const landform = westRidge + eastRidge + westOuterSpur + eastOuterSpur
