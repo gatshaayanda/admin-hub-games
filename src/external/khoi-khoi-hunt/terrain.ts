@@ -106,11 +106,21 @@ export function createKhoiTerrainGeometry(stops: TerrainColourStop[]): THREE.Buf
   const rockColour = new THREE.Color("#77766d");
   const drySoil = new THREE.Color("#9b8054");
 
+  // First establish the shared heightfield, then derive normals from the actual mesh.
+  // This avoids four extra terrain-function evaluations per vertex on mobile startup.
   for (let vertex = 0; vertex < positions.count; vertex++) {
     const worldX = positions.getX(vertex);
     const worldZ = -250 - positions.getY(vertex);
-    const height = sampleKhoiTerrainHeight(worldX, worldZ);
-    positions.setZ(vertex, height);
+    positions.setZ(vertex, sampleKhoiTerrainHeight(worldX, worldZ));
+  }
+  positions.needsUpdate = true;
+  geometry.computeVertexNormals();
+  const normals = geometry.attributes.normal as any;
+
+  for (let vertex = 0; vertex < positions.count; vertex++) {
+    const worldX = positions.getX(vertex);
+    const worldZ = -250 - positions.getY(vertex);
+    const height = positions.getZ(vertex);
 
     let stopIndex = stops.length - 2;
     for (let index = 0; index < stops.length - 1; index++) {
@@ -124,9 +134,9 @@ export function createKhoiTerrainGeometry(stops: TerrainColourStop[]): THREE.Buf
     const blend = THREE.MathUtils.clamp((from.z - worldZ) / Math.max(0.001, from.z - to.z), 0, 1);
     colour.copy(from.color).lerp(to.color, blend);
 
-    const slopeX = (sampleKhoiTerrainHeight(worldX + 1, worldZ) - sampleKhoiTerrainHeight(worldX - 1, worldZ)) * 0.5;
-    const slopeZ = (sampleKhoiTerrainHeight(worldX, worldZ + 1) - sampleKhoiTerrainHeight(worldX, worldZ - 1)) * 0.5;
-    const slope = Math.hypot(slopeX, slopeZ);
+    // The plane is rotated into the XZ world; local normal Z is world-up.
+    const slope = Math.hypot(normals.getX(vertex), normals.getY(vertex))
+      / Math.max(0.001, Math.abs(normals.getZ(vertex)));
     const exposedRock = THREE.MathUtils.smoothstep(slope, 0.2, 0.78);
     const highRock = THREE.MathUtils.smoothstep(height, 5, 16) * 0.34;
     const scrubSoil = smoothRange(worldZ, -505, -455) * (1 - smoothRange(worldZ, -355, -305)) * 0.16;
@@ -140,10 +150,8 @@ export function createKhoiTerrainGeometry(stops: TerrainColourStop[]): THREE.Buf
     colours[vertex * 3 + 1] = colour.g;
     colours[vertex * 3 + 2] = colour.b;
   }
-
   positions.needsUpdate = true;
   geometry.setAttribute("color", new (THREE as any).BufferAttribute(colours, 3));
-  geometry.computeVertexNormals();
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   return geometry;
