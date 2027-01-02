@@ -756,42 +756,66 @@ export default function ImpalaHuntGame() {
     // Keep terrestrial wildlife/projectiles inside the established land bounds,
     // while allowing the hunter to walk onto the existing beach and shoreline.
     // The ocean begins immediately beyond this player-only southern limit.
-    const playerWorldBounds = { ...worldBounds, south: -598 };
-    // Extend the playable landscape south from Botswana's interior toward a
-    // defined coastal edge. The ground remains level so the existing movement
-    // controller, hunter rig and collision assumptions stay stable.
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(460, 1000), new THREE.MeshStandardMaterial({ color: "#a58a59", roughness: 1 }));
+    // One continuous, vertex-coloured terrain surface replaces stacked biome
+    // planes. The old coplanar strip edges and overlapping trail segments could
+    // shimmer as the camera crossed them on mobile depth buffers.
+    const playerWorldBounds = { ...worldBounds, south: -642 };
+    const terrainStops = [
+      { z: 250, color: "#a58a59" }, { z: -190, color: "#a58a59" },
+      { z: -230, color: "#91845a" }, { z: -350, color: "#91845a" },
+      { z: -385, color: "#77745e" }, { z: -465, color: "#77745e" },
+      { z: -490, color: "#a18b61" }, { z: -510, color: "#a18b61" },
+      { z: -535, color: "#c4ad7b" }, { z: -595, color: "#c4ad7b" },
+      { z: -620, color: "#d6c39b" }, { z: -750, color: "#d6c39b" },
+    ].map((stop) => ({ z: stop.z, color: new THREE.Color(stop.color) }));
+    const groundGeometry = new THREE.PlaneGeometry(460, 1000, 1, 400);
+    const groundPositions = groundGeometry.attributes.position as THREE.BufferAttribute;
+    const terrainColors: number[] = [];
+    const terrainColor = new THREE.Color();
+    for (let vertex = 0; vertex < groundPositions.count; vertex++) {
+      const worldZ = -250 - groundPositions.getY(vertex);
+      let stopIndex = terrainStops.length - 2;
+      for (let index = 0; index < terrainStops.length - 1; index++) {
+        if (worldZ <= terrainStops[index].z && worldZ >= terrainStops[index + 1].z) { stopIndex = index; break; }
+      }
+      const from = terrainStops[stopIndex], to = terrainStops[stopIndex + 1];
+      const blend = clamp((from.z - worldZ) / Math.max(.001, from.z - to.z), 0, 1);
+      terrainColor.copy(from.color).lerp(to.color, blend);
+      terrainColors.push(terrainColor.r, terrainColor.g, terrainColor.b);
+    }
+    groundGeometry.setAttribute("color", new THREE.Float32BufferAttribute(terrainColors, 3));
+    const ground = new THREE.Mesh(groundGeometry, new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }));
     ground.rotation.x = -Math.PI / 2; ground.position.set(0, -.08, -250); ground.receiveShadow = true; scene.add(ground);
-    const addBiomeStrip = (depth: number, color: string, z: number) => {
-      const strip = new THREE.Mesh(new THREE.PlaneGeometry(430, depth), new THREE.MeshStandardMaterial({ color, roughness: 1 }));
-      strip.rotation.x = -Math.PI / 2;
-      strip.position.set(0, -.045, z);
-      strip.receiveShadow = true;
-      scene.add(strip);
-      return strip;
-    };
-    addBiomeStrip(180, "#91845a", -285); // southern thornveld
-    addBiomeStrip(100, "#77745e", -425); // rocky escarpment approach
-    addBiomeStrip(50, "#a18b61", -500); // dry coastal scrub
-    addBiomeStrip(110, "#c4ad7b", -555); // open beach and dunes
-    // A subtle, meandering sand track connects the escarpment gap to the shore.
-    // Short overlapping ground planes keep the route legible without a road-like edge.
-    const coastTrailMaterial = new THREE.MeshStandardMaterial({
-      color: "#d8c39b", roughness: 1, transparent: true, opacity: .34, depthWrite: false,
-    });
-    const coastTrailSegments = [
-      { x: 0, z: -454, angle: .025 },
-      { x: 1.5, z: -484, angle: -.035 },
-      { x: 0, z: -514, angle: -.045 },
-      { x: -1.5, z: -544, angle: .035 },
-      { x: 0, z: -574, angle: .02 },
+    // A single triangulated ribbon follows the natural gap between dune banks.
+    // Shared vertices prevent the coplanar overlap seams of separate plane decals.
+    const coastTrailPoints = [
+      { x: 0, z: -454 }, { x: 1.5, z: -484 }, { x: 0, z: -514 },
+      { x: -1.5, z: -544 }, { x: 0, z: -574 },
     ];
-    coastTrailSegments.forEach(({ x, z, angle }) => {
-      const segment = new THREE.Mesh(new THREE.PlaneGeometry(14, 36), coastTrailMaterial);
-      segment.rotation.set(-Math.PI / 2, angle, 0);
-      segment.position.set(x, -.025, z);
-      scene.add(segment);
+    const coastTrailPositions: number[] = [], coastTrailIndices: number[] = [];
+    coastTrailPoints.forEach((point, index) => {
+      const previous = coastTrailPoints[Math.max(0, index - 1)];
+      const next = coastTrailPoints[Math.min(coastTrailPoints.length - 1, index + 1)];
+      const dx = next.x - previous.x, dz = next.z - previous.z;
+      const length = Math.hypot(dx, dz) || 1;
+      const normalX = -dz / length, normalZ = dx / length;
+      coastTrailPositions.push(
+        point.x + normalX * 7, -.025, point.z + normalZ * 7,
+        point.x - normalX * 7, -.025, point.z - normalZ * 7,
+      );
+      if (index < coastTrailPoints.length - 1) {
+        const base = index * 2;
+        coastTrailIndices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+      }
     });
+    const coastTrailGeometry = new THREE.BufferGeometry();
+    coastTrailGeometry.setAttribute("position", new THREE.Float32BufferAttribute(coastTrailPositions, 3));
+    coastTrailGeometry.setIndex(coastTrailIndices);
+    coastTrailGeometry.computeVertexNormals();
+    const coastTrail = new THREE.Mesh(coastTrailGeometry, new THREE.MeshStandardMaterial({
+      color: "#d8c39b", roughness: 1, transparent: true, opacity: .34, depthWrite: false, side: (THREE as any).DoubleSide,
+    }));
+    scene.add(coastTrail);
 
     const ocean = new THREE.Mesh(
       new THREE.PlaneGeometry(460, 280),
@@ -1719,6 +1743,13 @@ export default function ImpalaHuntGame() {
     reedInstances.castShadow = false;
     scene.add(reedInstances);
     const waterRipples: THREE.Mesh[] = [];
+    const coastalPlayerRipple = new THREE.Mesh(
+      new THREE.RingGeometry(.48, .6, 24),
+      new THREE.MeshBasicMaterial({ color: "#d2e9df", transparent: true, opacity: .28, depthWrite: false, side: (THREE as any).DoubleSide }),
+    );
+    coastalPlayerRipple.rotation.x = -Math.PI / 2;
+    coastalPlayerRipple.visible = false;
+    scene.add(coastalPlayerRipple);
     for (let i = 0; i < 3; i++) {
       const ripple = new THREE.Mesh(new (THREE as any).RingGeometry(.45, .52, 32), new THREE.MeshBasicMaterial({ color: "#c4e0d1", transparent: true, opacity: .42, side: (THREE as any).DoubleSide, depthWrite: false }));
       ripple.rotation.x = -Math.PI / 2; ripple.position.set(waterhole.x + (i - 1) * 1.7, .075 + i * .001, waterhole.z + (i % 2 ? .8 : -.8));
@@ -2668,6 +2699,7 @@ export default function ImpalaHuntGame() {
     const target = new THREE.Vector3();
     const desiredCamera = new THREE.Vector3();
     const cameraLookTarget = new THREE.Vector3();
+    let coastalWadingActive = false;
     const diagnosticDrawingBuffer = { x: 0, y: 0 };
     const forward = new THREE.Vector3();
     const aimDirection = new THREE.Vector3(), movementForward = new THREE.Vector3(), bowWorldOrigin = new THREE.Vector3();
@@ -3042,7 +3074,8 @@ export default function ImpalaHuntGame() {
       forward.copy(movementForward);
       aimDirection.copy(forward);
       const inShallows = flightMotion.height < 1.2 && Math.hypot(hunter.position.x - waterhole.x, hunter.position.z - waterhole.z) < waterhole.radius + 2.4;
-      const maxSpeed = (boosting ? 8.2 : 5.1) * (inShallows ? .88 : 1);
+      const inCoastalWater = flightMotion.height < 1.2 && hunter.position.z < -600;
+      const maxSpeed = (boosting ? 8.2 : 5.1) * (inShallows ? .88 : inCoastalWater ? .62 : 1);
       const targetSpeed = throttle * maxSpeed;
       // Keep velocity on the current steering axis. World-space X/Z easing
       // retained sideways momentum through turns and made the camera chase a
@@ -3112,6 +3145,12 @@ export default function ImpalaHuntGame() {
           if (clearAt(hunter.position.x, z + stepZ)) hunter.position.z = z + stepZ;
           else blockedZ = true;
         }
+      }
+      const nowWading = flightMotion.height < 1.2 && hunter.position.z < -600;
+      if (nowWading !== coastalWadingActive) {
+        coastalWadingActive = nowWading;
+        if (nowWading) setMessage("SHALLOW COASTAL WATER · Movement slows as you wade. Turn back at the deeper-water edge.");
+        else if (hunter.position.z >= -600) setMessage("BACK ON THE BEACH · Follow the sand track inland.");
       }
       // Apply one gentle contact response per frame, not one per substep.
       if (blockedX) vx *= .72;
@@ -3534,6 +3573,13 @@ export default function ImpalaHuntGame() {
         ripple.scale.setScalar(.65 + pulse * 1.45);
         (ripple.material as THREE.MeshBasicMaterial).opacity = (1 - pulse) * .34;
       });
+      const playerIsWading = flightMotion.height < 1.2 && hunter.position.z < -600;
+      coastalPlayerRipple.visible = playerIsWading;
+      if (playerIsWading) {
+        coastalPlayerRipple.position.set(hunter.position.x, .006, hunter.position.z);
+        coastalPlayerRipple.scale.setScalar(.82 + Math.sin(elapsed * 3.2) * .12);
+        (coastalPlayerRipple.material as THREE.MeshBasicMaterial).opacity = .2 + (Math.sin(elapsed * 3.2) + 1) * .07;
+      }
       coastalWaveGroup.position.x = Math.sin(elapsed * .18) * .16;
       coastalWaveGroup.position.z = Math.sin(elapsed * .14) * .12;
       tumbleweeds.forEach((plant, index) => {
@@ -4035,14 +4081,25 @@ export default function ImpalaHuntGame() {
           data.waterNeed = data.thirstNeed;
           data.hungerNeed = Math.min(1, (data.hungerNeed as number) + wildlifeStepDt * (.0022 + (data.temperament as number) * .0008));
           const herdAlarm = alarmedHerds.has(data.herdId);
-          const nearestLion = [
-            { root: lion, loaded: lionLoaded, dead: lionDead },
-            ...extraLions.map((predator) => ({ root: predator.root, loaded: predator.loaded, dead: predator.dead })),
-          ].filter((predator) => predator.loaded && !predator.dead)
-            .map((predator) => ({ ...predator, distance: animal.position.distanceTo(predator.root.position) }))
-            .sort((a, b) => a.distance - b.distance)[0];
-          const lionDistance = nearestLion?.distance ?? Infinity;
-          const lionThreat = Boolean(nearestLion && lionDistance < 12.5 * (data.awareness as number));
+          // Avoid allocating and sorting a temporary predator list for every
+          // prey animal on each 12 Hz wildlife step.
+          let nearestLionRoot: THREE.Group | null = null;
+          let nearestLionDistanceSq = Infinity;
+          if (lionLoaded && !lionDead) {
+            nearestLionRoot = lion;
+            nearestLionDistanceSq = animal.position.distanceToSquared(lion.position);
+          }
+          for (let predatorIndex = 0; predatorIndex < extraLions.length; predatorIndex++) {
+            const predator = extraLions[predatorIndex];
+            if (!predator.loaded || predator.dead) continue;
+            const distanceSq = animal.position.distanceToSquared(predator.root.position);
+            if (distanceSq < nearestLionDistanceSq) {
+              nearestLionRoot = predator.root;
+              nearestLionDistanceSq = distanceSq;
+            }
+          }
+          const lionDistance = Math.sqrt(nearestLionDistanceSq);
+          const lionThreat = Boolean(nearestLionRoot && lionDistance < 12.5 * (data.awareness as number));
           const hunterEyeHeight = flightMotion.height + 1.55;
           const animalEyeHeight = species === "giraffe" ? 2.85 : species === "elephant" ? 2.15 : species === "rhino" ? 1.62 : 1.42;
           const sightRange = detectionBySpecies[species] * (data.awareness as number);
@@ -4140,8 +4197,11 @@ export default function ImpalaHuntGame() {
                   if (wildlifePathSearchBudget > 0) {
                     wildlifePathSearchBudget--;
                     const pathStartedAt = performance.now();
+                    // A slightly coarser grid and a hard node ceiling keep a
+                    // thirsty herd from monopolising a mobile frame while the
+                    // route smoother still checks every shortcut against colliders.
                     route = findWildlifePath(animal.position.x, animal.position.z, targetX, targetZ,
-                      (x, z) => wildlifeCanOccupy(x, z, bodyRadius, bodyHeight), 2.2, 4200) || undefined;
+                      (x, z) => wildlifeCanOccupy(x, z, bodyRadius, bodyHeight), 2.8, 1800) || undefined;
                     const pathElapsed = performance.now() - pathStartedAt;
                     pathSearchCount++;
                     pathSearchTotalMs += pathElapsed;
@@ -4204,7 +4264,7 @@ export default function ImpalaHuntGame() {
             if (data.stateTimer <= 0) {
               data.state = "flee";
               data.stateTimer = 3.8 + (i % 4) * .55;
-              const threatPosition = lionThreat && lionDistance < distance && nearestLion ? nearestLion.root.position : hunter.position;
+              const threatPosition = lionThreat && lionDistance < distance && nearestLionRoot ? nearestLionRoot.position : hunter.position;
               const away = animal.position.clone().sub(threatPosition).setY(0);
               if (away.lengthSq() < .01) away.set(Math.cos(data.phase), 0, Math.sin(data.phase));
               away.normalize();
