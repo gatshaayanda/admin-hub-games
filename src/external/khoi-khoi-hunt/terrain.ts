@@ -15,6 +15,8 @@ const gaussian = (x: number, z: number, centreX: number, centreZ: number, radius
  */
 export function sampleKhoiTerrainHeight(x: number, z: number): number {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return 0;
+  // Preserve the established central beach approach and the dune corridor.
+  if (Math.abs(x) < 55 && z < -440) return 0;
 
   const westMassif = gaussian(x, z, -116, -424, 37, 82);
   const eastMassif = gaussian(x, z, 122, -418, 43, 91);
@@ -29,7 +31,7 @@ export function sampleKhoiTerrainHeight(x: number, z: number): number {
     + 0.045 * Math.cos(x * 0.19 - z * 0.047);
 
   const elevation = Math.max(0, (westRidge + eastRidge) * geologicalVariation + foothills);
-  return elevation < 0.45 ? 0 : elevation;
+  return elevation < 0.6 ? 0 : elevation;
 }
 
 /**
@@ -38,7 +40,7 @@ export function sampleKhoiTerrainHeight(x: number, z: number): number {
  * normals and biome/slope colours all come from the same deterministic world coordinates.
  */
 export function createKhoiTerrainGeometry(stops: TerrainColourStop[]): THREE.BufferGeometry {
-  const geometry = new THREE.PlaneGeometry(460, 1000, 160, 320);
+  const geometry = new THREE.PlaneGeometry(460, 1000, 96, 192);
   const positions = geometry.attributes.position as THREE.BufferAttribute;
   const colours = new Float32Array(positions.count * 3);
   const colour = new THREE.Color();
