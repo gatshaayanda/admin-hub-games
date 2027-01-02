@@ -664,3 +664,13 @@ The owner is the final visual reviewer. No Step 2 or unrelated roadmap work begi
 - Added automated coverage for chunk-neighbour LOD balance, skirt geometry, cross-LOD shared-edge height/normal equality, and the added regional landforms.
 - This remains bounded to the existing 460 × 1000 terrain footprint. It does not yet provide disk-backed region streaming, asynchronous worker generation, full biome ecology, large new mountain systems, or complete erosion/drainage simulation.
 - Ocean depth/swimming/diving, underwater rendering, cloud/horizon atmosphere and expanded sunset lighting remain outstanding. Visual seam inspection and Android performance QA are still required.
+
+
+## Terrain milestone 5 — connected regional mountain systems and surface blending — January 2, 2027
+
+- Expanded the existing shared heightfield with three curved, overlapping ridge spines across the southern interior, plus northwestern/northeastern shoulders. These form connected regional landforms rather than adding standalone decorative peaks.
+- Cut two broad sinuous drainage valleys through the new ridge groups and added filtered ridge-scale noise for natural variation. The established southern massifs, central saddle, camp/village/waterhole clearings and central coastal approach remain protected by the existing sampler logic.
+- Added a shared terrain surface-weight function driven by region, elevation and slope. Full terrain geometry and all proximity LOD chunks now blend the same exposed-rock, scrub-soil, gravel and dry-grass palette, avoiding material shifts when chunk resolution changes.
+- Added automated checks for new ridge elevations, valley/ridge separation, and regional surface-weight behavior.
+- The existing chunk grid, 32/16/8 LOD tiers, neighbour balancing, shared-edge normals, skirts and 680-unit activation radius are unchanged. No player movement, camera, map indicator, wildlife, combat, water/swimming or atmospheric systems were modified.
+- This remains procedural heightfield terrain inside the current 460 × 1000 world footprint. It does not yet add new terrain bounds, asynchronous world streaming, terrain-aware vegetation ecology, ocean depth/swimming/diving, underwater scenery or atmospheric overhaul. Visual/browser and Android QA remain required.

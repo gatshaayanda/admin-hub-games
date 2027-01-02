@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { sampleKhoiTerrainHeight, type TerrainColourStop } from "./terrain";
+import { getKhoiTerrainSurfaceWeights, sampleKhoiTerrainHeight, type TerrainColourStop } from "./terrain";
 
 export type KhoiTerrainLod = 0 | 1 | 2;
 export type KhoiTerrainChunk = { id: string; centerX: number; centerZ: number; mesh: THREE.Mesh; lod: KhoiTerrainLod };
@@ -68,6 +68,8 @@ export function buildKhoiTerrainChunkGeometry(stops: TerrainColourStop[], center
   const colour = new THREE.Color();
   const rock = new THREE.Color("#77766d");
   const drySoil = new THREE.Color("#9b8054");
+  const gravelColour = new THREE.Color("#8b8170");
+  const grassColour = new THREE.Color("#a18b5f");
 
   for (let i = 0; i < baseVertexCount; i++) {
     const x = centerX + positions.getX(i);
@@ -83,15 +85,15 @@ export function buildKhoiTerrainChunkGeometry(stops: TerrainColourStop[], center
     const blend = THREE.MathUtils.clamp((from.z - z) / Math.max(.001, from.z - to.z), 0, 1);
     colour.copy(from.color).lerp(to.color, blend);
     const variation = .965 + Math.sin(x * .035 + z * .017) * .018 + Math.cos(z * .029 - x * .011) * .012;
-    const exposedRock = THREE.MathUtils.smoothstep(height, 7, 19) * .28;
-    const scrub = THREE.MathUtils.smoothstep(-z, 455, 510) * (1 - THREE.MathUtils.smoothstep(-z, 520, 555)) * .14;
-    colour.lerp(rock, exposedRock).lerp(drySoil, scrub).multiplyScalar(variation);
+    const dhdx = (sampleKhoiTerrainHeight(x + TERRAIN_NORMAL_SAMPLE_STEP, z) - sampleKhoiTerrainHeight(x - TERRAIN_NORMAL_SAMPLE_STEP, z)) / (2 * TERRAIN_NORMAL_SAMPLE_STEP);
+    const dhdz = (sampleKhoiTerrainHeight(x, z + TERRAIN_NORMAL_SAMPLE_STEP) - sampleKhoiTerrainHeight(x, z - TERRAIN_NORMAL_SAMPLE_STEP)) / (2 * TERRAIN_NORMAL_SAMPLE_STEP);
+    const slope = Math.hypot(dhdx, dhdz);
+    const surface = getKhoiTerrainSurfaceWeights(x, z, height, slope);
+    colour.lerp(rock, surface.rock).lerp(drySoil, surface.scrub).lerp(gravelColour, surface.gravel).lerp(grassColour, surface.dryGrass * .12).multiplyScalar(variation);
     baseColours[i * 3] = colour.r; baseColours[i * 3 + 1] = colour.g; baseColours[i * 3 + 2] = colour.b;
 
     // Fixed world-space central differences give neighbouring chunks the same edge normal,
     // independent of their mesh resolution (computeVertexNormals cannot guarantee this).
-    const dhdx = (sampleKhoiTerrainHeight(x + TERRAIN_NORMAL_SAMPLE_STEP, z) - sampleKhoiTerrainHeight(x - TERRAIN_NORMAL_SAMPLE_STEP, z)) / (2 * TERRAIN_NORMAL_SAMPLE_STEP);
-    const dhdz = (sampleKhoiTerrainHeight(x, z + TERRAIN_NORMAL_SAMPLE_STEP) - sampleKhoiTerrainHeight(x, z - TERRAIN_NORMAL_SAMPLE_STEP)) / (2 * TERRAIN_NORMAL_SAMPLE_STEP);
     const normal = new THREE.Vector3(-dhdx, dhdz, 1).normalize();
     baseNormals[i * 3] = normal.x; baseNormals[i * 3 + 1] = normal.y; baseNormals[i * 3 + 2] = normal.z;
   }

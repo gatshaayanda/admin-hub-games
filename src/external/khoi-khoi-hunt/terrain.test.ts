@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { sampleKhoiTerrainHeight } from "./terrain";
+import { getKhoiTerrainSurfaceWeights, sampleKhoiTerrainHeight } from "./terrain";
+
+const centralSpineProbeX = () => 24 + Math.sin((-360 + 382) * 0.016) * 39 + Math.sin((-360 + 330) * 0.037) * 9;
 
 describe("Khoi Khoi terrain heightfield", () => {
   it("keeps established camp, village, waterhole and central coast approach at their current elevation", () => {
@@ -29,6 +31,20 @@ describe("Khoi Khoi terrain heightfield", () => {
     expect(sampleKhoiTerrainHeight(198, -388)).toBeGreaterThan(4);
     expect(sampleKhoiTerrainHeight(-178, -322)).toBeGreaterThan(1);
     expect(sampleKhoiTerrainHeight(180, -318)).toBeGreaterThan(1);
+  });
+
+  it("adds connected mountain spines, distinct valley floors and regional surface masks", () => {
+    const ridgeA = sampleKhoiTerrainHeight(centralSpineProbeX(), -360);
+    const ridgeB = sampleKhoiTerrainHeight(150, -360);
+    const valley = sampleKhoiTerrainHeight(-78, -360);
+    expect(ridgeA).toBeGreaterThan(3);
+    expect(ridgeB).toBeGreaterThan(2.5);
+    expect(valley).toBeLessThan(ridgeA);
+    const mountainSurface = getKhoiTerrainSurfaceWeights(centralSpineProbeX(), -360, ridgeA, 0.8);
+    const interiorSurface = getKhoiTerrainSurfaceWeights(0, -180, 1, 0.08);
+    expect(mountainSurface.rock).toBeGreaterThan(interiorSurface.rock);
+    expect(mountainSurface.gravel).toBeGreaterThanOrEqual(0);
+    expect(interiorSurface.dryGrass).toBeGreaterThan(0);
   });
 
   it("keeps the central southern saddle lower than the adjacent massif peaks", () => {
