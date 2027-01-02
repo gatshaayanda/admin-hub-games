@@ -3307,8 +3307,8 @@ export default function ImpalaHuntGame() {
       };
       // Enter swimming only on water contact. Preserve flight above the ocean;
       // the water must never behave like an invisible ceiling or force a flyer down.
-      const enteredOcean = !oceanSwimming && flightMotion.height < .35
-        && isInsideOcean(hunter.position.x, hunter.position.z);
+      const enteredOcean = !oceanSwimming && flightMotion.state === "grounded"
+        && flightMotion.height < .35 && isInsideOcean(hunter.position.x, hunter.position.z);
       if (enteredOcean) {
         oceanSwimming = true;
         oceanSwimState = { depth: 0 };
