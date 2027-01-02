@@ -6690,3 +6690,12 @@ Status: implementation committed to main; automated checks and deployed/device v
 - Owner QA must specifically inspect take-off, upright stationary hover, descent and landing, as well as confirm horizontal flight is unchanged. CI does not constitute visual QA.
 
 - Advanced the installed-PWA cache identifier to `admin-hub-games-v96` for the upright-hover and flight-transition correction.
+
+
+## Khoi Khoi Hunt — World Map Heading & Visible Coast Travel — January 2, 2027
+
+- Correct the north-up world-map player triangle using the hunter's Three.js local -Z forward vector: map bearing is `atan2(-sin(heading), cos(heading))`. Do not add a 180-degree reversal; the CSS triangle's unrotated border shape already points north. Validate all four cardinal headings on Android.
+- Make WORLD MAP a persistent control in the compact HUD rather than hiding it inside the expanded HUD details.
+- Add a persistent COAST fast-travel action beside WORLD MAP. It invokes the existing coast teleport routine and closes the map. Keep the existing TELEPORT TO COAST and RETURN TO CAMP actions inside the map as well.
+- Do not change world coordinates, coast access/wading, camera/teleport mechanics, player movement, wildlife, save data or unrelated HUD content.
+- Verification boundary: run repository CI/build against the exact pushed commit. Owner must visually verify arrow alignment and coast-button visibility/function on the installed Android PWA; source and CI do not prove device QA.
