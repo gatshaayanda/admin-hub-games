@@ -3305,10 +3305,10 @@ export default function ImpalaHuntGame() {
         }
         return true;
       };
-      // Ocean is a water volume, not a fly-over zone: any horizontal entry
-      // into its mapped bounds transitions to surface swimming, regardless of
-      // the previous flight height. This prevents the player escaping above it.
-      const enteredOcean = !oceanSwimming && isInsideOcean(hunter.position.x, hunter.position.z);
+      // Enter swimming only on water contact. Preserve flight above the ocean;
+      // the water must never behave like an invisible ceiling or force a flyer down.
+      const enteredOcean = !oceanSwimming && flightMotion.height < .35
+        && isInsideOcean(hunter.position.x, hunter.position.z);
       if (enteredOcean) {
         oceanSwimming = true;
         oceanSwimState = { depth: 0 };
@@ -3321,9 +3321,15 @@ export default function ImpalaHuntGame() {
         oceanSwimState.depth = Math.min(oceanSwimState.depth, Math.max(0, sampleOceanDepth(hunter.position.x, hunter.position.z) - 2.2));
         const surfaceY = sampleOceanSurfaceY(hunter.position.x, hunter.position.z, elapsed);
         hunter.position.y = surfaceY - 1.22 - oceanSwimState.depth;
-        // The shore is a walkable exit only at the surface. Flight remains
-        // available after leaving the water; it is never updated while diving.
-        if (hunter.position.z > OCEAN_SHORE_Z - 1.5 && oceanSwimState.depth < .35) {
+        // At the surface, an intentional ascend input launches the hunter out
+        // of the water. This is separate from swimming upward from depth.
+        if (input.lift > .25 && oceanSwimState.depth < .35) {
+          oceanSwimming = false;
+          oceanSwimState = { depth: 0 };
+          flightMotion = updateFlightMotion({ height: 0, verticalVelocity: 0, state: "grounded" }, input.lift, dt);
+          hunter.position.y = sampleKhoiTerrainHeight(hunter.position.x, hunter.position.z) + flightMotion.height;
+          setMessage("TAKEOFF · Ascending from the ocean surface.");
+        } else if (hunter.position.z > OCEAN_SHORE_Z - 1.5 && oceanSwimState.depth < .35) {
           oceanSwimming = false;
           oceanSwimState = { depth: 0 };
           flightMotion = { height: 0, verticalVelocity: 0, state: "grounded" };
