@@ -28,7 +28,8 @@ export function sampleKhoiTerrainHeight(x: number, z: number): number {
     + 0.075 * Math.sin(x * 0.115 + z * 0.061)
     + 0.045 * Math.cos(x * 0.19 - z * 0.047);
 
-  return Math.max(0, (westRidge + eastRidge) * geologicalVariation + foothills);
+  const elevation = Math.max(0, (westRidge + eastRidge) * geologicalVariation + foothills);
+  return elevation < 0.45 ? 0 : elevation;
 }
 
 /**
