@@ -6699,3 +6699,5 @@ Status: implementation committed to main; automated checks and deployed/device v
 - Add a persistent COAST fast-travel action beside WORLD MAP. It invokes the existing coast teleport routine and closes the map. Keep the existing TELEPORT TO COAST and RETURN TO CAMP actions inside the map as well.
 - Do not change world coordinates, coast access/wading, camera/teleport mechanics, player movement, wildlife, save data or unrelated HUD content.
 - Verification boundary: run repository CI/build against the exact pushed commit. Owner must visually verify arrow alignment and coast-button visibility/function on the installed Android PWA; source and CI do not prove device QA.
+- Replaced the zero-size CSS border triangle for the world-map player with a 20×26px clipped shape. Its nonzero box gives rotation a real centre; keep the red tip aligned to the hunter's local -Z forward vector using `atan2(-sin(heading), cos(heading))`. The gold movement vector remains independent. Check north/east/south/west headings on Android; CI is not device QA.
+
