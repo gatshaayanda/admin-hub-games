@@ -15,7 +15,7 @@ import { generateVillageTasks, getVillageTaskActionLabel, type VillageTask } fro
 import { LION_CARCASS_LIFETIME_MS, LION_MAX_HEALTH, getCarcassDecayProgress, getLegacyCarcassStartedAt } from "./predator-lifecycle";
 import { addCareerReward, EMPTY_HUNTER_CAREER, getEcosystemReading, readHunterCareer, type HunterCareerRecord } from "./wildlife-ecosystem";
 import { sampleKhoiTerrainHeight } from "./terrain";
-import { getOceanDepthBand, isInsideOcean, OCEAN_EAST, OCEAN_MAX_DEPTH, OCEAN_SHORE_Z, OCEAN_SOUTH, OCEAN_WEST, sampleOceanDepth, sampleOceanSurfaceY, updateOceanSwimState, type OceanSwimState } from "./ocean-world";
+import { getOceanDepthBand, isInsideOcean, OCEAN_EAST, OCEAN_SHORE_Z, OCEAN_SOUTH, OCEAN_WEST, sampleOceanDepth, sampleOceanSurfaceY, updateOceanSwimState, type OceanSwimState } from "./ocean-world";
 import { createKhoiTerrainChunkSet, updateKhoiTerrainChunkSet, disposeKhoiTerrainChunkSet } from "./terrain-chunks";
 
 type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean; lift: number; aimX: number; aimY: number };
@@ -869,8 +869,6 @@ export default function ImpalaHuntGame() {
     reefRocks.computeBoundingSphere();
     reefRocks.castShadow = false;
     scene.add(reefRocks);
-    const coastalWaveGroup = new THREE.Group();
-    scene.add(coastalWaveGroup);
     const farHillMat = new THREE.MeshStandardMaterial({ color: "#87906a", roughness: 1 });
     for (let i = 0; i < 9; i++) {
       const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), farHillMat);
@@ -3207,6 +3205,8 @@ export default function ImpalaHuntGame() {
       }
       if (oceanSwimming) {
         oceanSwimState = updateOceanSwimState(oceanSwimState, input.lift, dt);
+        // Never let the diver pass through the seabed on the shallow shelf.
+        oceanSwimState.depth = Math.min(oceanSwimState.depth, Math.max(0, sampleOceanDepth(hunter.position.x, hunter.position.z) - 2.2));
         const surfaceY = sampleOceanSurfaceY(hunter.position.x, hunter.position.z, elapsed);
         hunter.position.y = surfaceY - 1.22 - oceanSwimState.depth;
         // The shore is a walkable exit only at the surface. Flight remains
@@ -3300,6 +3300,18 @@ export default function ImpalaHuntGame() {
           locomotion.legs[1].rotation.x = 0.08 - swing;
           locomotion.torso.position.y = 1.13 + Math.sin(now * 0.004) * 0.018;
           locomotion.torso.rotation.x = flightMotion.state === "descending" ? 0.06 : -0.035;
+        } else if (oceanSwimming) {
+          // Alternating arm pulls and a compact flutter kick keep the procedural
+          // hunter visibly swimming instead of walking in place underwater.
+          gaitPhase += dt * (3.8 + actualSpeed * .42);
+          const stroke = Math.sin(gaitPhase);
+          const kick = Math.sin(gaitPhase * 2 + .4) * .32;
+          locomotion.arms[0].rotation.x = -.72 + stroke * .48;
+          locomotion.arms[1].rotation.x = -.72 - stroke * .48;
+          locomotion.legs[0].rotation.x = kick;
+          locomotion.legs[1].rotation.x = -kick;
+          locomotion.torso.position.y = 1.13 + Math.sin(gaitPhase * 2) * .012;
+          locomotion.torso.rotation.x = -.08;
         } else if (flightMotion.state === "landing") {
           // Absorb the landing with a brief forward brace and bent-leg pose.
           locomotion.arms[0].rotation.x = -.28;
@@ -3330,6 +3342,7 @@ export default function ImpalaHuntGame() {
           ? flightOneShotAction : null;
         const stationaryAirborne = airborne && actualSpeed < 0.55 && !!hunterActions.hover;
         const desiredAction = now < hunterDeathUntil && hunterActions.death ? "death"
+          : oceanSwimming ? (hunterActions.swim ? "swim" : hunterActions.idle ? "idle" : "walk")
           : throwElapsed >= 0 && hunterActions.throw ? "throw"
           : readyOneShot ? readyOneShot
           : flightMotion.state === "takeoff" ? (hunterActions.takeoff ? "takeoff" : stationaryAirborne ? "hover" : hunterActions.fly ? "fly" : "idle")
@@ -4603,7 +4616,7 @@ export default function ImpalaHuntGame() {
       uiTimer += dt;
       if (uiTimer > .8) {
         setSpeed(Math.round(actualSpeed * 3.6));
-        setFlightStatus(oceanSwimming ? (oceanSwimState.depth > 1.8 ? "DIVING" : "SWIMMING") : flightMotion.state.toUpperCase());
+        setFlightStatus(oceanSwimming ? (oceanSwimState.depth > 1.8 ? "DIVING · " + getOceanDepthBand(sampleOceanDepth(hunter.position.x, hunter.position.z)).toUpperCase() : "SWIMMING") : flightMotion.state.toUpperCase());
         setHealth(Math.round(playerHealth));
         forward.set(0, 0, -1).applyQuaternion(hunter.quaternion).normalize();
         setWorldMapPlayer({ x: hunter.position.x, z: hunter.position.z, forwardX: forward.x, forwardZ: forward.z, moveX: vx, moveZ: vz });
