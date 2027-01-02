@@ -24,6 +24,13 @@ describe("Khoi Khoi terrain heightfield", () => {
     expect(sampleKhoiTerrainHeight(0, -250)).toBeLessThan(2.2);
   });
 
+  it("extends the southern escarpment into connected outer spurs and benches", () => {
+    expect(sampleKhoiTerrainHeight(-194, -392)).toBeGreaterThan(3.5);
+    expect(sampleKhoiTerrainHeight(198, -388)).toBeGreaterThan(4);
+    expect(sampleKhoiTerrainHeight(-178, -322)).toBeGreaterThan(1);
+    expect(sampleKhoiTerrainHeight(180, -318)).toBeGreaterThan(1);
+  });
+
   it("keeps the central southern saddle lower than the adjacent massif peaks", () => {
     const saddle = sampleKhoiTerrainHeight(0, -416);
     expect(saddle).toBeLessThan(sampleKhoiTerrainHeight(-116, -424));
