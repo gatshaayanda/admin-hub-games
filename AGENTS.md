@@ -6708,3 +6708,16 @@ Status: implementation committed to main; automated checks and deployed/device v
 - Grounded sprint must remain visibly animated if the optional remote Running.fbx fails or retargets without usable leg tracks. Reject run clips with fewer than two usable leg tracks and drive the mapped hunter leg bones with a speed-driven procedural sprint fallback. Do not disable all grounded gait merely because the character GLB loaded.
 - The sprint hold button captures its pointer until pointer-up/cancel so touch movement outside the button bounds cannot silently cancel sprint.
 - Bump the service-worker cache version for this release so installed PWAs install the new worker and discard the prior app cache. CI/deployment are not Android visual QA.
+
+
+## Ocean milestone 2 — underwater habitat, atmosphere and swim presentation — January 2, 2027
+
+- Added deterministic, low-poly shelf habitat details to the continuous ocean: three coral colour families, swaying kelp, and an animated instanced fish school. Placement is seeded from world coordinates and the habitat is concentrated on the shelf/upper slope rather than filling the deep basin uniformly.
+- Added a bounded underwater plankton/sediment point cloud that is only visible while the player is submerged. Touch devices use a smaller fish school and particle count.
+- Added a lightweight animated caustic contribution to the seabed material, shoreline foam patches, and an instanced low-poly cloud deck driven by the existing weather-cycle cloudiness.
+- Added procedural swim strokes for the fully rigged hunter using the existing detected arm/forearm and leg bones, applied after animation mixer updates. The rest quaternions are retained so the authored idle/walk/flight animations can resume when leaving the water.
+- Fixed an atmosphere transition defect: the depth-specific underwater fog now restores the existing day/night/weather fog values when the player surfaces or returns to land.
+- Bumped the service-worker cache from v99 to v100 so installed PWAs request the updated application assets. This is a cache-version change, not proof of offline acceptance.
+- Mobile limits: fewer fish and suspended particles on touch devices; coral, kelp, fish and clouds use shared/instanced geometry where possible. No post-processing render pass or new external model dependency was introduced.
+- Acceptance still outstanding: run CI/typecheck/tests and production build; inspect a real browser preview; verify underwater appearance, rigged animation and surface/beach/flight transitions on the owner's Android device; verify an online install/launch followed by airplane-mode reopen. Do not claim visual, mobile or offline acceptance until those tests are actually performed.
+- Atmospheric work remains partial: the cloud deck now responds to the weather cycle, and existing sky/sun/fog continue to follow the day/night cycle. A fully developed horizon/sky gradient, volumetric haze, sun path/reflection and sunset lighting pass remains outstanding.
