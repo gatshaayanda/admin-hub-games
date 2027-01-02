@@ -852,8 +852,8 @@ remove old colour loop    const ground = new THREE.Mesh(groundGeometry, new THRE
       mountainRockTransform.scale.set(rock.sx, rock.sy, rock.sz);
       mountainRockTransform.updateMatrix();
       mountainRocks.setMatrixAt(index, mountainRockTransform.matrix);
-      addCollider(rock.x, rock.z, Math.max(rock.sx, rock.sz) * 0.62, groundY + rock.sy * 1.55, groundY, rock.sx * 0.72, rock.sz * 0.72);
-      addProjectileBlocker(rock.x, rock.z, Math.max(rock.sx, rock.sz) * 0.62, groundY + rock.sy * 1.55, rock.sx * 0.72, rock.sz * 0.72, groundY, groundY + rock.sy * 0.58, rock.sy * 1.05, true);
+      addCollider(rock.x, rock.z, Math.max(rock.sx, rock.sz) * 0.62, groundY + rock.sy * 1.55, 0, rock.sx * 0.72, rock.sz * 0.72);
+      addProjectileBlocker(rock.x, rock.z, Math.max(rock.sx, rock.sz) * 0.62, groundY + rock.sy * 1.55, rock.sx * 0.72, rock.sz * 0.72, 0, groundY + rock.sy * 0.58, rock.sy * 1.05, true);
     });
     mountainRocks.instanceMatrix.needsUpdate = true;
     mountainRocks.computeBoundingSphere();
@@ -940,7 +940,7 @@ remove old colour loop    const ground = new THREE.Mesh(groundGeometry, new THRE
       treeTrunkPlacements.push({ x, z, matrix: vegetationTransform.matrix.clone() });
       vegetationTransform.position.set(x, groundY + 3.5, z); vegetationTransform.scale.set(2.8 + random() * 2.5, .8 + random() * .5, 1.8 + random() * 1.5); vegetationTransform.updateMatrix();
       treeCrownPlacements.push({ x, z, matrix: vegetationTransform.matrix.clone() });
-      addCollider(x, z, .68, groundY + 3.2, groundY); addCollider(x, z, 3.25, groundY + 4.6, groundY + 2.6); addProjectileBlocker(x, z, 3.25, groundY + 4.6, 3.25, 3.25, groundY);
+      addCollider(x, z, .68, groundY + 3.2, 0); addCollider(x, z, 3.25, groundY + 4.6, groundY + 2.6); addProjectileBlocker(x, z, 3.25, groundY + 4.6, 3.25, 3.25, groundY);
     }
     addSpatialInstancedMesh(treeTrunkGeometry, trunkMat, treeTrunkPlacements, true);
     addSpatialInstancedMesh(treeCrownGeometry, treeMat, treeCrownPlacements, true);
