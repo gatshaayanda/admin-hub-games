@@ -806,14 +806,15 @@ export default function ImpalaHuntGame() {
       if (!oceanTilesLoaded || now - oceanTileLastUpdate < 180) return;
       oceanTileLastUpdate = now;
       const anchorX = Math.floor(playerX / oceanTileSpacing) * oceanTileSpacing;
-      const anchorZ = Math.floor(playerZ / oceanTileSpacing) * oceanTileSpacing;
+      const shoreAlignedNorthTile = OCEAN_SHORE_Z - oceanTileSpacing / 2;
+      const anchorZ = shoreAlignedNorthTile - Math.max(0, Math.floor((shoreAlignedNorthTile - playerZ) / oceanTileSpacing)) * oceanTileSpacing;
       let activeCount = 0;
       for (let dz = -oceanTileRadius; dz <= oceanTileRadius; dz++) {
         for (let dx = -oceanTileRadius; dx <= oceanTileRadius; dx++) {
           const x = anchorX + dx * oceanTileSpacing;
           const z = anchorZ + dz * oceanTileSpacing;
-          if (x < OCEAN_WEST - oceanTileSpacing || x > OCEAN_EAST + oceanTileSpacing
-            || z > OCEAN_SHORE_Z + oceanTileSpacing || z < OCEAN_SOUTH - oceanTileSpacing) continue;
+          if (x < OCEAN_WEST + oceanTileSpacing / 2 || x > OCEAN_EAST - oceanTileSpacing / 2
+            || z > OCEAN_SHORE_Z - oceanTileSpacing / 2 || z < OCEAN_SOUTH + oceanTileSpacing / 2) continue;
           oceanTileTransform.position.set(x, sampleOceanSurfaceY(x, z, now / 1000), z);
           oceanTileTransform.rotation.set(0, 0, 0);
           oceanTileTransform.scale.set(3, 1, 3);
