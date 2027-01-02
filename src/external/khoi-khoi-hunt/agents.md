@@ -641,3 +641,15 @@ The owner is the final visual reviewer. No Step 2 or unrelated roadmap work begi
 - Initial CI exposed a TypeScript namespace mismatch for `BufferAttribute`; corrected it using the repository's established `(THREE as any)` compatibility pattern. Latest PR head `04d3fa949ddb10ed5ee6252711623f25c623a9ac`: GitHub Actions Build and Verify both passed; all 77 tests passed and `npm run build` succeeded.
 - This is source/build verification only. No browser visual inspection, deployed preview, Android performance measurement or owner QA has been completed. Vercel's connected-project inventory currently reports no project linked to `gatshaayanda/admin-hub-games`; a preview URL must be established before requesting visual QA.
 - Remaining environment scope: true terrain chunk streaming/LOD, full regional biome material layers and ecological scatter, further mountain ranges and viewpoints, bathymetry/swimming/diving/underwater visuals, sky/weather/atmosphere, and measured mobile/offline validation.
+
+
+## Terrain milestone 3 — proximity terrain chunks and distance LOD — January 2, 2027
+
+- Replaced the single 460 × 1000 terrain surface in the game scene with a stable 4 × 8 grid of deterministic 115 × 125 world-space chunks.
+- Added three geometry detail tiers (32, 16 and 8 subdivisions per chunk), selected from player-to-chunk distance and refreshed at a throttled 250 ms cadence. Chunks beyond the 680-unit active radius are hidden; established far-hill silhouettes remain separate scene landmarks.
+- Chunk geometry samples the same `sampleKhoiTerrainHeight` source used by player ground contact, wildlife, placement and collision, so visual LOD does not change physical terrain elevation.
+- Chunk geometries are regenerated only when a chunk changes LOD; replaced geometries are disposed, and chunk resources are explicitly disposed during scene teardown.
+- Added deterministic chunk-layout and LOD selection tests.
+- Limitations: this is the first proximity/LOD terrain increment, not yet crack-free edge stitching, asynchronous background generation, disk-backed region streaming, or the full continent-wide mountain/valley/drainage pass. Chunk data remains resident in memory. Visual seam inspection and Android performance profiling remain required.
+- Ocean bathymetry, surface swimming, diving, underwater rendering, clouds, horizon atmosphere and expanded sunset lighting remain outstanding.
+
