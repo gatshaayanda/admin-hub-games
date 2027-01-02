@@ -14,7 +14,8 @@ import { segmentSphereEntryT } from "./projectile-collision";
 import { generateVillageTasks, getVillageTaskActionLabel, type VillageTask } from "./village-eco-monitor";
 import { LION_CARCASS_LIFETIME_MS, LION_MAX_HEALTH, getCarcassDecayProgress, getLegacyCarcassStartedAt } from "./predator-lifecycle";
 import { addCareerReward, EMPTY_HUNTER_CAREER, getEcosystemReading, readHunterCareer, type HunterCareerRecord } from "./wildlife-ecosystem";
-import { createKhoiTerrainGeometry, sampleKhoiTerrainHeight } from "./terrain";
+import { sampleKhoiTerrainHeight } from "./terrain";
+import { createKhoiTerrainChunkSet, updateKhoiTerrainChunkSet, disposeKhoiTerrainChunkSet } from "./terrain-chunks";
 
 type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean; lift: number; aimX: number; aimY: number };
 type TouchOrigin = { x: number; y: number; pointerId: number };
@@ -769,9 +770,7 @@ export default function ImpalaHuntGame() {
       { z: -535, color: "#c4ad7b" }, { z: -595, color: "#c4ad7b" },
       { z: -620, color: "#d6c39b" }, { z: -750, color: "#d6c39b" },
     ].map((stop) => ({ z: stop.z, color: new THREE.Color(stop.color) }));
-    const groundGeometry = createKhoiTerrainGeometry(terrainStops);
-    const ground = new THREE.Mesh(groundGeometry, new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }));
-    ground.rotation.x = -Math.PI / 2; ground.position.set(0, -.08, -250); ground.receiveShadow = true; scene.add(ground);
+    const terrainChunkSet = createKhoiTerrainChunkSet(scene, terrainStops);
     // A single triangulated ribbon follows the natural gap between dune banks.
     // Shared vertices prevent the coplanar overlap seams of separate plane decals.
     const coastTrailPoints = [
@@ -2936,6 +2935,7 @@ export default function ImpalaHuntGame() {
       frameSamples.push(rawFrameMs);
       if (frameSamples.length > 180) frameSamples.shift();
       const frameWorkStartedAt = performance.now();
+      if (startedRef.current) updateKhoiTerrainChunkSet(terrainChunkSet, hunter.position.x, hunter.position.z, now, terrainStops);
       const rawSimulationDelta = Math.max(.001, (now - last) / 1000);
       const dt = Math.min(.04, rawSimulationDelta);
       if (rawSimulationDelta > .04) droppedSimulationMs += (rawSimulationDelta - .04) * 1000;
@@ -4596,7 +4596,7 @@ export default function ImpalaHuntGame() {
     const resize = () => { const w = host.clientWidth || 900, h = host.clientHeight || 560; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const observer = new ResizeObserver(resize); observer.observe(host); resize();
     raf = requestAnimationFrame(render);
-    return () => { teleportToRef.current = null; cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener("khoi-hunt-name-update", updateHunterNameTag); window.removeEventListener("khoi-hunt-status-update", updateHunterStatusTag); window.removeEventListener("error", onWindowError); window.removeEventListener("unhandledrejection", onUnhandledRejection); longTaskObserver?.disconnect(); if (console.error === wrappedConsoleError) console.error = originalConsoleError; if (diagnosticsRoot.parentElement) diagnosticsRoot.parentElement.removeChild(diagnosticsRoot); if (nameplate.parentElement === host) host.removeChild(nameplate); scene.traverse((o: THREE.Object3D) => { const mesh = o as THREE.Mesh; if (mesh.geometry) mesh.geometry.dispose(); if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m: THREE.Material) => m.dispose()); }); renderer.dispose(); if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement); };
+    return () => { teleportToRef.current = null; cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener("khoi-hunt-name-update", updateHunterNameTag); window.removeEventListener("khoi-hunt-status-update", updateHunterStatusTag); window.removeEventListener("error", onWindowError); window.removeEventListener("unhandledrejection", onUnhandledRejection); longTaskObserver?.disconnect(); if (console.error === wrappedConsoleError) console.error = originalConsoleError; if (diagnosticsRoot.parentElement) diagnosticsRoot.parentElement.removeChild(diagnosticsRoot); if (nameplate.parentElement === host) host.removeChild(nameplate); disposeKhoiTerrainChunkSet(terrainChunkSet); scene.traverse((o: THREE.Object3D) => { const mesh = o as THREE.Mesh; if (mesh.geometry) mesh.geometry.dispose(); if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m: THREE.Material) => m.dispose()); }); renderer.dispose(); if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement); };
   }, []);
 
   useEffect(() => {
