@@ -7,6 +7,7 @@ export const KHOI_TERRAIN_CHUNK_WIDTH = 115;
 export const KHOI_TERRAIN_CHUNK_DEPTH = 125;
 export const KHOI_TERRAIN_CHUNK_COLUMNS = 4;
 export const KHOI_TERRAIN_CHUNK_ROWS = 8;
+const KHOI_TERRAIN_CHUNK_COUNT = KHOI_TERRAIN_CHUNK_COLUMNS * KHOI_TERRAIN_CHUNK_ROWS;
 
 export function getKhoiTerrainLod(distance: number): KhoiTerrainLod {
   if (distance <= 155) return 0;
@@ -15,7 +16,7 @@ export function getKhoiTerrainLod(distance: number): KhoiTerrainLod {
 }
 
 export function getKhoiTerrainChunkCenters() {
-  return Array.from({ length: KHOI_TERRAIN_CHUNK_CHUNK_COUNT }, (_, index) => {
+  return Array.from({ length: KHOI_TERRAIN_CHUNK_COUNT }, (_, index) => {
     const column = index % KHOI_TERRAIN_CHUNK_COLUMNS;
     const row = Math.floor(index / KHOI_TERRAIN_CHUNK_COLUMNS);
     return { id: `${column}:${row}`, centerX: -230 + KHOI_TERRAIN_CHUNK_WIDTH * (column + .5), centerZ: 250 - KHOI_TERRAIN_CHUNK_DEPTH * (row + .5) };
@@ -72,8 +73,9 @@ export function updateKhoiTerrainChunkSet(set: ReturnType<typeof createKhoiTerra
   for (const chunk of set.chunks) {
     const distance = Math.hypot(chunk.centerX - playerX, chunk.centerZ - playerZ);
     chunk.mesh.visible = distance <= 680;
-    if (!chunk.mesh.visible) continue;
-    const nextLod = getKhoiTerrainLod(distance);
+    // Hidden chunks return to the cheapest geometry tier so exploration does not
+    // leave a trail of high-detail meshes resident behind the player.
+    const nextLod = chunk.mesh.visible ? getKhoiTerrainLod(distance) : 2;
     if (nextLod === chunk.lod) continue;
     const segments = nextLod === 0 ? 32 : nextLod === 1 ? 16 : 8;
     const previous = chunk.mesh.geometry;
