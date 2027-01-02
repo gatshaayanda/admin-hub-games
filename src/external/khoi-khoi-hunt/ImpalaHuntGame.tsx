@@ -788,59 +788,61 @@ export default function ImpalaHuntGame() {
       { z: -620, color: "#d6c39b" }, { z: -750, color: "#d6c39b" },
     ].map((stop) => ({ z: stop.z, color: new THREE.Color(stop.color) }));
     const terrainChunkSet = createKhoiTerrainChunkSet(scene, terrainStops);
-    // One continuous wave surface follows the same world-space shoreline and
-    // bathymetry used by swimming and the seabed. Shader displacement keeps the
-    // mobile geometry static while producing two intersecting swell directions.
-    const oceanGeometry = new THREE.PlaneGeometry(OCEAN_EAST - OCEAN_WEST, OCEAN_SHORE_Z - OCEAN_SOUTH, 96, 180);
-    const oceanPositions = oceanGeometry.attributes.position as any;
-    const oceanColours: number[] = [];
-    const shallowWater = new THREE.Color("#58aeb0");
-    const shelfWater = new THREE.Color("#287f91");
-    const deepWater = new THREE.Color("#123f58");
-    for (let i = 0; i < oceanPositions.count; i++) {
-      const x = oceanPositions.getX(i);
-      const z = (OCEAN_SHORE_Z + OCEAN_SOUTH) / 2 - oceanPositions.getY(i);
-      const depth = sampleOceanDepth(x, z);
-      const colour = shallowWater.clone()
-        .lerp(shelfWater, THREE.MathUtils.smoothstep(depth, 2, 24))
-        .lerp(deepWater, THREE.MathUtils.smoothstep(depth, 38, 150));
-      const variation = 0.985 + 0.015 * Math.sin(x * .035 + z * .022);
-      colour.multiplyScalar(variation);
-      oceanColours.push(colour.r, colour.g, colour.b);
-    }
-    oceanGeometry.setAttribute("color", new (THREE as any).Float32BufferAttribute(oceanColours, 3));
-    const oceanTimeUniform = { value: 0 };
-    const oceanMaterial = new (THREE as any).MeshPhongMaterial({ vertexColors: true, specular: "#9fcbd0", shininess: 34, transparent: false, opacity: 1, side: (THREE as any).DoubleSide });
-    oceanMaterial.onBeforeCompile = (shader: any) => {
-      shader.uniforms.uOceanTime = oceanTimeUniform;
-      shader.vertexShader = "uniform float uOceanTime;\n" + shader.vertexShader;
-      shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
-        float oceanWorldZ = -1100.0 - position.y;
-        float oceanA = sin(position.x * 0.035 + oceanWorldZ * 0.018 + uOceanTime * 0.72) * 0.11;
-        float oceanB = sin(position.x * 0.014 - oceanWorldZ * 0.031 + uOceanTime * 0.43) * 0.075;
-        float oceanC = sin((position.x + oceanWorldZ) * 0.052 - uOceanTime * 0.91) * 0.035;
-        transformed.z += oceanA + oceanB + oceanC;`);
+    // The open ocean is streamed as seamless CC0 wave tiles around the hunter.
+    // Only the water mesh is mounted: the tile's separate underside/body is
+    // intentionally excluded so it cannot appear as a brown slab at the surface.
+    const oceanTileGroup = new THREE.Group();
+    oceanTileGroup.name = "khoi-proximity-ocean-water";
+    scene.add(oceanTileGroup);
+    const oceanTileInstances: THREE.InstancedMesh[] = [];
+    const oceanTileTransform = new THREE.Object3D();
+    const oceanTileMatrix = new (THREE as any).Matrix4();
+    const oceanTileBaseMatrix = new (THREE as any).Matrix4();
+    const oceanTileRadius = 10;
+    const oceanTileSpacing = 12;
+    let oceanTileLastUpdate = -Infinity;
+    let oceanTilesLoaded = false;
+    const updateOceanTileProximity = (playerX: number, playerZ: number, now: number) => {
+      if (!oceanTilesLoaded || now - oceanTileLastUpdate < 180) return;
+      oceanTileLastUpdate = now;
+      const anchorX = Math.floor(playerX / oceanTileSpacing) * oceanTileSpacing;
+      const shoreAlignedNorthTile = OCEAN_SHORE_Z - oceanTileSpacing / 2;
+      const anchorZ = shoreAlignedNorthTile - Math.max(0, Math.floor((shoreAlignedNorthTile - playerZ) / oceanTileSpacing)) * oceanTileSpacing;
+      let activeCount = 0;
+      for (let dz = -oceanTileRadius; dz <= oceanTileRadius; dz++) {
+        for (let dx = -oceanTileRadius; dx <= oceanTileRadius; dx++) {
+          const x = anchorX + dx * oceanTileSpacing;
+          const z = anchorZ + dz * oceanTileSpacing;
+          if (x < OCEAN_WEST + oceanTileSpacing / 2 || x > OCEAN_EAST - oceanTileSpacing / 2
+            || z > OCEAN_SHORE_Z - oceanTileSpacing / 2 || z < OCEAN_SOUTH + oceanTileSpacing / 2) continue;
+          oceanTileTransform.position.set(x, sampleOceanSurfaceY(x, z, now / 1000), z);
+          oceanTileTransform.rotation.set(0, 0, 0);
+          oceanTileTransform.scale.set(3, 1, 3);
+          oceanTileTransform.updateMatrix();
+          oceanTileMatrix.multiplyMatrices(oceanTileTransform.matrix, oceanTileBaseMatrix);
+          oceanTileInstances.forEach((instance) => instance.setMatrixAt(activeCount, oceanTileMatrix));
+          activeCount++;
+        }
+      }
+      oceanTileInstances.forEach((instance) => {
+        instance.count = activeCount;
+        instance.instanceMatrix.needsUpdate = true;
+        instance.computeBoundingSphere();
+      });
     };
-    oceanMaterial.customProgramCacheKey = () => "khoi-ocean-swell-v2";
-    const ocean = new THREE.Mesh(oceanGeometry, oceanMaterial);
-    ocean.rotation.x = -Math.PI / 2;
-    ocean.position.set(0, 0, (OCEAN_SHORE_Z + OCEAN_SOUTH) / 2);
-    ocean.frustumCulled = false;
-    scene.add(ocean);
-
     // A single continuous seabed mesh follows a deterministic continental shelf,
     // descending slope, broad basin and a subtle offshore trench/ridge system.
     const seabedGeometry = new THREE.PlaneGeometry(OCEAN_EAST - OCEAN_WEST, OCEAN_SHORE_Z - OCEAN_SOUTH, 64, 124);
     const seabedPositions = seabedGeometry.attributes.position as any;
     const seabedColours: number[] = [];
-    const shelfColour = new THREE.Color("#a28e70"), slopeColour = new THREE.Color("#596b68"), deepColour = new THREE.Color("#273f49");
+    const shelfColour = new THREE.Color("#49666b"), slopeColour = new THREE.Color("#3e555e"), deepColour = new THREE.Color("#1b3440");
     for (let i = 0; i < seabedPositions.count; i++) {
       const x = seabedPositions.getX(i);
       const z = (OCEAN_SHORE_Z + OCEAN_SOUTH) / 2 - seabedPositions.getY(i);
       const depth = sampleOceanDepth(x, z);
       seabedPositions.setZ(i, -depth);
       const colour = shelfColour.clone().lerp(slopeColour, THREE.MathUtils.smoothstep(depth, 8, 55)).lerp(deepColour, THREE.MathUtils.smoothstep(depth, 45, 155));
-      const grain = 0.96 + 0.04 * Math.sin(x * .19 + z * .11);
+      const grain = 0.99 + 0.01 * Math.sin(x * .19 + z * .11);
       colour.multiplyScalar(grain);
       seabedColours.push(colour.r, colour.g, colour.b);
     }
@@ -1677,6 +1679,29 @@ export default function ImpalaHuntGame() {
       grab3DQueue.push({ url, onReady, onError });
       pumpGrab3DQueue();
     };
+    // Stream the authored seamless 4 m ocean tile as 12 m instances around the
+    // player. The 21 x 21 active window follows the same proximity lifecycle
+    // as terrain chunks; no ocean-wide tile field is kept in memory or rendered.
+    loadGrab3D(ASSET_URLS.oceanWaveTile, (source) => {
+      source.updateMatrixWorld(true);
+      source.traverse((object: THREE.Object3D) => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.name.toLowerCase().includes("water")) return;
+        const instance = new (THREE as any).InstancedMesh(mesh.geometry, mesh.material, (oceanTileRadius * 2 + 1) ** 2);
+        oceanTileBaseMatrix.copy(mesh.matrixWorld);
+        instance.name = "khoi-ocean-water-tile-instances";
+        instance.count = 0;
+        instance.castShadow = false;
+        instance.receiveShadow = false;
+        instance.frustumCulled = false;
+        oceanTileGroup.add(instance);
+        oceanTileInstances.push(instance);
+      });
+      oceanTilesLoaded = oceanTileInstances.length > 0;
+      if (!oceanTilesLoaded) recordRuntimeError("OCEAN TILE · GLB loaded without a water mesh");
+    }, () => {
+      recordRuntimeError("OCEAN TILE · Failed to load the CC0 water surface");
+    });
     type StaticModelPlacement = { x: number; y: number; z: number; rotationY?: number; scale?: number };
     const addInstancedModelGrid = (source: THREE.Object3D, placements: StaticModelPlacement[], target: THREE.Group | THREE.Scene = scene) => {
       // Keep repeated models instanced, but bound each batch to a 64 m world
@@ -3347,7 +3372,7 @@ export default function ImpalaHuntGame() {
       }
       const nowWading = !oceanSwimming && flightMotion.height < 1.2 && hunter.position.z < OCEAN_SHORE_Z;
       if (nowWading !== coastalWadingActive) coastalWadingActive = nowWading;
-      oceanTimeUniform.value = elapsed;
+      updateOceanTileProximity(hunter.position.x, hunter.position.z, now);
       const underwater = oceanSwimming && oceanSwimState.depth > 1.8;
       if (oceanSwimming) {
         worldFog.color.set(underwater ? "#0b3445" : "#4d8792");
