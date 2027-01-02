@@ -23,6 +23,7 @@ export function sampleOceanDepth(x: number, z: number): number {
   return Math.max(2, Math.min(OCEAN_MAX_DEPTH, shelf + basin + ridge - trench));
 }
 
+/** Keep the CPU swim/ripple height exactly aligned with the rendered ocean vertex shader. */
 export function sampleOceanSurfaceY(x: number, z: number, timeSeconds = 0): number {
   const swellA = Math.sin(x * .035 + z * .018 + timeSeconds * .72) * .11;
   const swellB = Math.sin(x * .014 - z * .031 + timeSeconds * .43) * .075;
