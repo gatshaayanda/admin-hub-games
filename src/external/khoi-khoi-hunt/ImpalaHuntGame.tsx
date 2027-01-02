@@ -14,6 +14,7 @@ import { segmentSphereEntryT } from "./projectile-collision";
 import { generateVillageTasks, getVillageTaskActionLabel, type VillageTask } from "./village-eco-monitor";
 import { LION_CARCASS_LIFETIME_MS, LION_MAX_HEALTH, getCarcassDecayProgress, getLegacyCarcassStartedAt } from "./predator-lifecycle";
 import { addCareerReward, EMPTY_HUNTER_CAREER, getEcosystemReading, readHunterCareer, type HunterCareerRecord } from "./wildlife-ecosystem";
+import { createKhoiTerrainGeometry, sampleKhoiTerrainHeight } from "./terrain";
 
 type InputState = { steer: number; throttle: number; sprint: boolean; fire: boolean; lift: number; aimX: number; aimY: number };
 type TouchOrigin = { x: number; y: number; pointerId: number };
@@ -768,23 +769,8 @@ export default function ImpalaHuntGame() {
       { z: -535, color: "#c4ad7b" }, { z: -595, color: "#c4ad7b" },
       { z: -620, color: "#d6c39b" }, { z: -750, color: "#d6c39b" },
     ].map((stop) => ({ z: stop.z, color: new THREE.Color(stop.color) }));
-    const groundGeometry = new THREE.PlaneGeometry(460, 1000, 1, 400);
-    const groundPositions = groundGeometry.attributes.position as any;
-    const terrainColors: number[] = [];
-    const terrainColor = new THREE.Color();
-    for (let vertex = 0; vertex < groundPositions.count; vertex++) {
-      const worldZ = -250 - groundPositions.getY(vertex);
-      let stopIndex = terrainStops.length - 2;
-      for (let index = 0; index < terrainStops.length - 1; index++) {
-        if (worldZ <= terrainStops[index].z && worldZ >= terrainStops[index + 1].z) { stopIndex = index; break; }
-      }
-      const from = terrainStops[stopIndex], to = terrainStops[stopIndex + 1];
-      const blend = clamp((from.z - worldZ) / Math.max(.001, from.z - to.z), 0, 1);
-      terrainColor.copy(from.color).lerp(to.color, blend);
-      terrainColors.push(terrainColor.r, terrainColor.g, terrainColor.b);
-    }
-    groundGeometry.setAttribute("color", new (THREE as any).Float32BufferAttribute(terrainColors, 3));
-    const ground = new THREE.Mesh(groundGeometry, new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }));
+    const groundGeometry = createKhoiTerrainGeometry(terrainStops);
+remove old colour loop    const ground = new THREE.Mesh(groundGeometry, new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }));
     ground.rotation.x = -Math.PI / 2; ground.position.set(0, -.08, -250); ground.receiveShadow = true; scene.add(ground);
     // A single triangulated ribbon follows the natural gap between dune banks.
     // Shared vertices prevent the coplanar overlap seams of separate plane decals.
@@ -1193,7 +1179,7 @@ export default function ImpalaHuntGame() {
         const radius = plan.radius * Math.sqrt((index + .5) / plan.count);
         const x = plan.center[0] + Math.cos(angle) * radius;
         const z = plan.center[1] + Math.sin(angle) * radius;
-        animal.position.set(x, 0, z);
+        animal.position.set(x, sampleKhoiTerrainHeight(x, z), z);
         const bodyWidth = plan.species === "elephant" ? 1.18 : plan.species === "rhino" ? 1.12 : plan.species === "giraffe" ? 1.04 : 1.16;
         animal.scale.set(bodyWidth, plan.species === "giraffe" ? 1.04 : 1.1, bodyWidth);
         animal.rotation.y = Math.atan2(-(plan.center[0] - x), -(plan.center[1] - z));
@@ -2586,7 +2572,7 @@ export default function ImpalaHuntGame() {
       const animal = new THREE.Group(); animal.add(fallback);
       const bodyWidth = species === "elephant" ? 1.18 : species === "rhino" ? 1.12 : species === "giraffe" ? 1.04 : 1.16;
       animal.scale.set(bodyWidth, species === "giraffe" ? 1.04 : 1.1, bodyWidth);
-      animal.position.set(x, 0, z);
+      animal.position.set(x, sampleKhoiTerrainHeight(x, z), z);
       const phase = random() * Math.PI * 2;
       animal.userData = { ...animal.userData, species, herdId: species, homeX: x, homeZ: z, herdOriginX: x, herdOriginZ: z,
         state: "graze", stateTimer: 3 + random() * 7, phase, alertDelay: random() * .8,
@@ -3572,7 +3558,7 @@ export default function ImpalaHuntGame() {
           spawnImpact((hit.userData.impactPoint as THREE.Vector3) || hit.position.clone().add(new THREE.Vector3(0, 1.02, 0)));
           scene.remove(arrow.mesh); arrows.splice(i, 1); continue;
         }
-        if (blockedBySolid || arrow.age > 3 || arrow.mesh.position.y < .08 || arrow.mesh.position.x < worldBounds.west || arrow.mesh.position.x > worldBounds.east || arrow.mesh.position.z > worldBounds.north || arrow.mesh.position.z < worldBounds.south) {
+        if (blockedBySolid || arrow.age > 3 || arrow.mesh.position.y < sampleKhoiTerrainHeight(arrow.mesh.position.x, arrow.mesh.position.z) + .08 || arrow.mesh.position.x < worldBounds.west || arrow.mesh.position.x > worldBounds.east || arrow.mesh.position.z > worldBounds.north || arrow.mesh.position.z < worldBounds.south) {
           scene.remove(arrow.mesh); arrows.splice(i, 1);
         }
       }
@@ -4070,7 +4056,7 @@ export default function ImpalaHuntGame() {
                 animal.rotation.y = data.fallRotationY as number;
                 animal.rotation.x = Math.sin(hitElapsed * 0.035) * 0.055;
                 animal.rotation.z = (data.fallRotation as number) + Math.sin(hitElapsed * 0.04) * 0.035;
-                animal.position.y = 0.035 + Math.sin(hitElapsed * 0.045) * 0.025;
+                        animal.position.y = sampleKhoiTerrainHeight(animal.position.x, animal.position.z) + 0.035 + Math.sin(hitElapsed * 0.045) * 0.025;
               } else {
                 const fallProgress = clamp((now - (data.fallStart as number)) / 820, 0, 1);
                 const easedFall = fallProgress * fallProgress * (3 - 2 * fallProgress);
@@ -4079,7 +4065,7 @@ export default function ImpalaHuntGame() {
                 animal.rotation.x = damp(animal.rotation.x, 0, 9, wildlifeStepDt);
                 animal.position.x = damp(animal.position.x, hitOrigin.x - hitDirection.x * 0.22, 8, wildlifeStepDt);
                 animal.position.z = damp(animal.position.z, hitOrigin.z - hitDirection.z * 0.22, 8, wildlifeStepDt);
-                animal.position.y = 0.025;
+                animal.position.y = sampleKhoiTerrainHeight(animal.position.x, animal.position.z) + 0.025;
                 if (fallProgress >= 1) {
                   data.fallComplete = true;
                   animal.rotation.z = (data.fallRotation as number) + fallDirection * Math.PI / 2;
