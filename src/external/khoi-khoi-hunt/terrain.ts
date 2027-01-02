@@ -130,7 +130,8 @@ export function getKhoiTerrainSurfaceWeights(x: number, z: number, height: numbe
   const southern = smoothRange(-z, 300, 470);
   const mountain = smoothRange(height, 3, 20) * southern;
   const exposed = THREE.MathUtils.clamp(THREE.MathUtils.smoothstep(slope, 0.18, 0.82), 0, 1);
-  const rock = Math.max(exposed * (0.34 + mountain * 0.5), mountain * 0.58);
+  const geologyVariation = 0.94 + fbm(x * 0.019 + 5, z * 0.019 - 11) * 0.08;
+  const rock = Math.max(exposed * (0.34 + mountain * 0.5), mountain * 0.58) * geologyVariation;
   const scrub = southern * (1 - rock * 0.72) * 0.42;
   const gravel = (1 - southern) * 0.12 + southern * (1 - mountain) * 0.18;
   const dryGrass = Math.max(0, 1 - rock * 0.72 - scrub * 0.58 - gravel * 0.35);
