@@ -813,9 +813,10 @@ export default function ImpalaHuntGame() {
       shader.uniforms.uOceanTime = oceanTimeUniform;
       shader.vertexShader = "uniform float uOceanTime;\n" + shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
-        float oceanA = sin(position.x * 0.035 + position.y * -0.018 + uOceanTime * 0.72) * 0.11;
-        float oceanB = sin(position.x * 0.014 - position.y * -0.031 + uOceanTime * 0.43) * 0.075;
-        float oceanC = sin((position.x - position.y) * 0.052 - uOceanTime * 0.91) * 0.035;
+        float oceanWorldZ = -1100.0 - position.y;
+        float oceanA = sin(position.x * 0.035 + oceanWorldZ * 0.018 + uOceanTime * 0.72) * 0.11;
+        float oceanB = sin(position.x * 0.014 - oceanWorldZ * 0.031 + uOceanTime * 0.43) * 0.075;
+        float oceanC = sin((position.x + oceanWorldZ) * 0.052 - uOceanTime * 0.91) * 0.035;
         transformed.z += oceanA + oceanB + oceanC;`);
     };
     oceanMaterial.customProgramCacheKey = () => "khoi-ocean-swell-v1";
